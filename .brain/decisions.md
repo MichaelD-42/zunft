@@ -48,3 +48,6 @@ A graph such as Neo4j is built from the markdown and can be rebuilt from it at a
 
 ## 2026-12-12: dotbrain builds its successors, then is decommissioned
 dotbrain (brain and factory) plans and builds vogt, urbar/kanzlei and zunft; its factory moves into zunft and its project brain into urbar. It is scaffolding, not a product: it gets no new features beyond what building the successors needs. Lost: improvements to dotbrain that the successors don't need.
+
+## 2026-12-12: zunft stays Python, extracted from dotbrain
+The three repos split by language: vogt is TypeScript for the fuller Agent SDK hook set, while zunft keeps dotbrain's stdlib Python so moving it is a split, not a rewrite. The full reasoning is in the vogt repo, `.brain/specs/2026-12-12-stack-findings.md`. Lost: one toolchain across the three repos.
