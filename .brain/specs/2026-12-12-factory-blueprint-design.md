@@ -54,10 +54,10 @@ Each worker declares its report lines in its frontmatter under `x-brain.report`:
 
 `/brain:adapt` refuses to finish unless `factory_check.py` passes on the effective blueprint:
 
-1. From every stage there is a path to `end` or to stuck, and every cycle carries an `x-brain` no-progress limit whose exit is stuck.
+1. From every stage there is a path to `end` or to stuck, and every cycle carries an `x-brain` no-progress limit whose exit is stuck. Stages carry `x-brain.kind` (`control`, `build`, `review`, `ship`, `note`) and the stage where a cycle re-enters carries `x-brain.noProgressLimit`; the invariants read these keys, never stage names.
 2. No review or verify stage runs on the builder's worker.
 3. The test suite gates the exit from the build scope, and ship comes only after review.
-4. Only the ship stage pushes, and only after the repo's CI commands.
+4. Only `ship` and `note` stages push. A `ship` stage is reachable only through a `review` stage and its prompt names the CI commands before the push; a `note` stage runs on the `note` worker and carries no code. (Restated on 2026-12-12: the note procedure pushes stuck notes, CI defects and closes, so "only ship pushes" would fail the default.)
 5. No human gate inside the factory: a gate's answer is `needs-approval`, which leads to stuck. Human approval lives in refine.
 6. The blueprint grants nothing: no secrets, no network policy, no permissions.
 7. Every field a transition names is declared in some worker's `x-brain.report`.
