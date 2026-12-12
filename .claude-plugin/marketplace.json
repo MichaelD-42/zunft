@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "zunft",
+  "description": "A software factory for Claude Code: refine, queue, build, review, ship.",
+  "owner": {
+    "name": "Michael Dold",
+    "url": "https://github.com/MichaelD-42"
+  },
+  "plugins": [
+    {
+      "name": "zunft",
+      "source": "./plugins/zunft",
+      "description": "Refines backlog items into .brain/queue/ and builds them to trunk through builder and reviewer subagents, asking nothing.",
+      "category": "development"
+    }
+  ]
+}
