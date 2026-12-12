@@ -1,6 +1,9 @@
 # Glossary
 
 <!-- One `## Term` heading per entry, definition below it. Alphabetical. -->
+## Blueprint
+The factory's loop written as data: stages, the transitions between them and the workers that run them, in the Open Factory Spec v0.1 layout with zunft's own fields under `x-brain`. The orchestrator drives it; prose no longer defines the loop.
+
 ## Builder
 The subagent the orchestrator starts for one queue item, in its own worktree on the branch `factory/<name>`. It runs the baseline, every round, the fixes for review findings and the ship, and answers each request with a fixed-line report.
 
@@ -28,6 +31,9 @@ The `.brain/queue/` directory: refined items, one file each, that the factory bu
 ## Round
 One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when the suite passes more tests or the failing cause changes.
 
+## Stage
+One step of the blueprint, such as baseline, round, review, fix check or ship, with its own prompt file and the worker that runs it.
+
 ## Stuck
 The factory's exit for an item it cannot finish: three rounds without progress, a fix check that still finds Critical or Important issues, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a backlog line names the why and the kept branch.
 
@@ -39,6 +45,9 @@ Project-level second brain: the documentation and knowledge of one project. Succ
 
 ## vogt
 The team-lead tool (repo `vogt`): an agentic framework for running a team as team lead (email, calendar, tickets, projects) with an HTML dashboard, built on the Claude Agent SDK. It orchestrates urbar and zunft and ships no connectors.
+
+## Worker
+A role the blueprint assigns stages to: orchestrator, builder, reviewer or note. Its file holds its brief and, under `x-brain.report`, the report lines it must answer with.
 
 ## zunft
 Software factory: refinement, queue, implement, test, deploy. Successor to dotbrain's factory.
