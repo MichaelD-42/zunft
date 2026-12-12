@@ -17,7 +17,13 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repos (actions/checkout#1843), so fetch the commit by hand.
+      # shortcut: no token, so this works only while the repo is public; pass GITHUB_TOKEN if it goes private.
+      - shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"  # the plugin's floor
