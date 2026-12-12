@@ -14,7 +14,7 @@ The factory's protocol lives in one prose skill of about 2,800 words. Changing a
 - **Executable definition:** the orchestrator loads the blueprint and drives it.
 - **Benchmarks and per-stage files:** pinned tasks replayed across factory versions, and one prompt file per stage.
 
-Not a goal: running on Warp Factories. We follow v0.1's structure and keys so the vocabulary matches, but we do not validate against its JSON Schemas, and nothing promises compatibility. Not a goal yet: product loops such as scriptorium's extraction pipeline; whether the format fits those is a separate decision after the per-repo factory works on agentic-game-factory.
+Not a goal: running on Warp Factories. We follow v0.1's structure and keys so the vocabulary matches, but we do not validate against its JSON Schemas, and nothing promises compatibility. The default `factory.yaml` also omits two keys v0.1 requires, `repositories` and `workerDefaults`: a plugin default belongs to no repository, and the factory picks no model, since subagents inherit the session's. Not a goal yet: product loops such as scriptorium's extraction pipeline; whether the format fits those is a separate decision after the per-repo factory works on agentic-game-factory.
 
 OFS cannot express what keeps our loop safe (round limits, the progress rule, fixed report lines, a worktree per item, push to trunk), and its gates pause for a human, which the factory never does. These go under `x-brain` extension keys, which v0.1 allows on every object.
 
@@ -23,7 +23,7 @@ OFS cannot express what keeps our loop safe (round limits, the progress rule, fi
 The plugin ships the default factory:
 
 ```text
-plugins/brain/factory/
+plugins/zunft/factory/
   factory.yaml                 # schemaVersion "0.1", blueprint, x-brain settings
   workers/orchestrator/worker.md   # workerRole: foreman
   workers/builder/worker.md
@@ -68,7 +68,7 @@ Before a repo's first real loop on an adapted blueprint, `/brain:adapt` replays 
 
 ## Benchmarks
 
-`.brain/evals/factory/` is a paid eval the user starts by hand, like the other evals. Its first suite holds the six dotbrain items queued on 2026-12-12 and the five agentic-game-factory items from the 0.8.3 runs, each pinned to the commit it was built from. A run replays the suite on a given factory version and reports what `factory_runs.py` measures: rounds, fix rounds, source edits after a red run, findings by severity, tokens per role, and shipped or stuck.
+`.brain/evals/factory/` is a paid eval the user starts by hand, like the other evals. OFS task files pin `startingRepoRefs` to 40-character SHAs, but zunft uses SHA-256 object IDs (64 characters), so pins here are full 64-character IDs. Its first suite holds the six dotbrain items queued on 2026-12-12 and the five agentic-game-factory items from the 0.8.3 runs, each pinned to the commit it was built from. A run replays the suite on a given factory version and reports what `factory_runs.py` measures: rounds, fix rounds, source edits after a red run, findings by severity, tokens per role, and shipped or stuck.
 
 ## Progress
 
