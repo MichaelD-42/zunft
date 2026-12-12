@@ -1,8 +1,0 @@
-# Refine and the factory reach the source tracker through the tracker mapping
-kind: feature
-done when: `uv run --locked pytest -q` passes, including new tests in `plugins/zunft/tests/test_skills.py` that fail on today's skills
-spec: .brain/specs/2026-12-12-zunft-extraction-design.md
-
-Step 2 of the spec. Add `plugins/zunft/skills/setup/SKILL.md` (`disable-model-invocation: true`) and the GitHub Issues template pair under `plugins/zunft/skills/setup/templates/docs/agents/`: `issue-tracker.md` with "publish to the issue tracker", "fetch the relevant ticket" and "When a ticket is closed" sections using `gh`, and `triage-labels.md` mapping the five roles to labels, with `ready-for-agent` meaning a queue file exists. For the backlog source, setup reuses the brain's mapping and writes nothing. In `plugins/zunft/skills/refine/SKILL.md` and `plugins/zunft/skills/factory/SKILL.md`, replace each direct backlog reference (refine's intro, Pick and Hand over; ship's flaky lines; stuck's note) with the mapping's operation, and add `source: <issue URL> | backlog` to refine's queue format. With a GitHub source, refine labels the issue `ready-for-agent` instead of deleting it, and ship closes it with a comment naming the commit. Change nothing else in the protocol.
-Tests: in `test_skills.py`: the skill set is {refine, factory, setup} and setup is user-only; no zunft SKILL.md contains `backlog.md`; refine's queue format block contains a `source:` line; the GitHub `issue-tracker.md` template has the publish, fetch and closed headings that `docs/agents/issue-tracker.md` in this repo has.
-Tunable: none
