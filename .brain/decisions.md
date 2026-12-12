@@ -57,3 +57,6 @@ The person chose a parallel build over a cutover now, so a working factory exist
 
 ## 2026-12-12: zunft's plugin calls dotbrain's `brain` skill by name until urbar exists
 The factory writes the journal, backlog and capabilities through `brain:brain` before every ship and note. Naming that skill is the whole C1 contract for now, recorded in zunft's plugin README; no adapter is built. Lost: zunft cannot run where dotbrain's plugin is not installed.
+
+## 2026-12-12: zunft's blueprint transcribes dotbrain's protocol only after the second fix check and reviewer severity ship there
+Both items change how review ends, the step that sent 8 of 15 builder runs on 2026-12-12 to stuck. Pinning earlier would make zunft's first job a hand port of them. The code moves first in one attended commit green in CI, since a builder cannot start from a repo with no suite. Lost: zunft's factory work waits on dotbrain's loop.
