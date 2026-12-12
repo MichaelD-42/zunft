@@ -51,3 +51,9 @@ dotbrain (brain and factory) plans and builds vogt, urbar/kanzlei and zunft; its
 
 ## 2026-12-12: zunft stays Python, extracted from dotbrain
 The three repos split by language: vogt is TypeScript for the fuller Agent SDK hook set, while zunft keeps dotbrain's stdlib Python so moving it is a split, not a rewrite. The full reasoning is in the vogt repo, `.brain/specs/2026-12-12-stack-findings.md`. Lost: one toolchain across the three repos.
+
+## 2026-12-12: zunft builds the blueprint factory beside dotbrain's prose factory, which stays the source until cutover
+The person chose a parallel build over a cutover now, so a working factory exists throughout. zunft takes refine, the factory skill, `factory_runs.py`, `doctor` and `docs/factory-loop.md`, and builds blueprint steps 1 to 3 (default blueprint transcribing dotbrain's protocol at a pinned commit, `factory_check.py`, orchestrator driving it); steps 4 to 7 stay backlog. Lost: protocol changes made in dotbrain before cutover are ported by hand.
+
+## 2026-12-12: zunft's plugin calls dotbrain's `brain` skill by name until urbar exists
+The factory writes the journal, backlog and capabilities through `brain:brain` before every ship and note. Naming that skill is the whole C1 contract for now, recorded in zunft's plugin README; no adapter is built. Lost: zunft cannot run where dotbrain's plugin is not installed.
