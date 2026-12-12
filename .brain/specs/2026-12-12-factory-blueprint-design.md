@@ -82,15 +82,23 @@ Before a repo's first real loop on an adapted blueprint, `/brain:adapt` replays 
 
 The stuck count is red above zero, and the age turns amber after 10 minutes without a new status. Phase 1 (queue item 007) reads git only and shows the item, queued, shipped and stuck. Phase 2 adds stage, round, suite and age from the status file, with git as the fallback when no status file exists.
 
-## A second fix check for findings on the fix's own lines
+## Review convergence
 
-Agreed with the user on 2026-12-12 after the 0.8.7 loop, and in item 008 right after it, where four of five fix checks sent the item to stuck and every time the built-in `code-review` rated new problems on lines the fix round wrote as Important (001, 005, 007, 008). Only an earlier finding the fix left unfixed still goes straight to stuck. A fix check that lists only new Critical or Important findings, all on lines the fix round wrote, gets one more fix round and a second fix check limited to that round's lines; any Critical or Important finding there goes to stuck. A fix-check reviewer marks a repeated finding by starting its summary with `unfixed:`, so the orchestrator can tell the two apart from the report alone. The loop stays bounded: at most two fix rounds per item. This ships as its own item before step 1 below, and step 1 then describes the protocol with it.
+Agreed with the user on 2026-12-12 after the zunft 001 and vogt 002 and 003 loops, where first passes returned six to eight Important robustness findings beyond the item, fix rounds answering them widened the surface, and each fix check that found one new Important finding on the fix round's own lines sent the item to stuck. It replaces dotbrain's stuck item `000-second-fix-check` and its reviewer-severity backlog line.
+
+- **Severity.** A reviewer reports each finding at the severity its review skill gave it; disagreement goes in prose, never into the findings line.
+- **Scope tag.** Each finding line carries `fix` or `follow-up`. `fix` means it breaks the item's done-when, its spec, a recorded decision, a rubric or a principle, and the line names which; Critical is always `fix`. Only `fix` findings at Critical or Important go to the builder. Important `follow-up` findings are filed after the ship as tickets naming the finding, the reviewer and the item: in zunft through step 8's tracker operations, in dotbrain as backlog lines in the ship's journal commit.
+- **Second fix round.** When every Critical or Important `fix` finding of a fix check is new and on a line the last fix round wrote, the item gets one more fix round and a fix check limited to that round's lines. A repeated `fix` finding at any severity, or a `fix` finding on a line the fix round did not write, goes to stuck. At most two fix rounds per item. New `follow-up` findings in a fix check never send an item to stuck.
+- **Resume.** When the user settles a stuck item, refine amends it and adds `resume: <branch head>; <open findings, or none>`. The factory then sends the open findings and the ruling to a builder on the kept branch as one fix round and runs the fix check on that round only. A fresh first pass runs only when the item's scope changed.
+- **Open behaviour at refine.** Before queueing, refine lists what the item leaves unstated (failure paths, existing state it meets, concurrent writers, labels or state it leaves behind) and settles each with the user, into the item's text or a "not in scope" line.
+
+dotbrain gets this as a port of the same text, built by its own loop first, because that loop builds everything until cutover; zunft's copy follows as its own item. Done when contract tests in each repo's skill tests find the scope tag in the reviewer brief's finding line, the second fix round with its two-round cap and repeat-to-stuck in step 7, the `resume:` line and the open-behaviour step in refine, and the severity clause in the reviewer brief. The real bar is the next loop after the dotbrain port, measured with `factory_runs.py` against the 2026-12-12 baseline (dotbrain: 8 stuck exits in 15 builder runs; vogt: 3 stucks in 4 items) and recorded in the journal.
 
 ## Order of work
 
 After the 0.8.7 comparison, split into queue items in this order. Each protocol item gets a loop run before the next one, per the rule in `CLAUDE.md`.
 
-0. The second fix check, above, as a change to `SKILL.md` step 7 and the reviewer brief.
+0. Review convergence, above: dotbrain's port first, then zunft's copy.
 1. The default blueprint and worker files, with `x-brain.report`, describing today's protocol unchanged. Each brief's text moves into its worker file's body and `SKILL.md` points to it, so no report format exists twice; the contract test reads the worker files only, and also checks the step-5 clause that `ready` goes to step 6 (from dropped item 001).
 2. `factory_check.py` with the seven invariants, tested against the default and against broken fixtures.
 3. The orchestrator drives the blueprint; `SKILL.md` shrinks to the interpreter.

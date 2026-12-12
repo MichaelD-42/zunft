@@ -14,7 +14,10 @@ The current tool (repo `~/workspace/dotbrain`): a project brain in `.brain/` plu
 The autonomous build mode started as `/loop /brain:factory`. Inner loop: Queue > (Plan > Build > Validate) > Review > Ship. Outer loop for defects: Queue > (Reproduce > Fix > Retest) > Review > Ship. Each bracket is a loop that exits on its last step or returns to its first. The human is on the loop, not in it.
 
 ## Fix check
-The second review pass, after the builder answers first-pass Critical or Important findings. The reviewers that raised them, then ponytail, review only the fix against those findings; a Critical or Important finding left sends the item to stuck.
+The review pass after a fix round. The reviewers that raised Critical or Important `fix` findings, then ponytail, review only that round's commits. New findings only on the round's own lines earn one more fix round; a repeated finding, or a second fix check that still finds one, sends the item to stuck.
+
+## Follow-up
+A review finding outside the item's scope: it breaks none of the item's done-when, spec, decisions, rubrics or principles. It never goes to the fix round and is filed as a ticket after the ship.
 
 ## kanzlei
 Domain- or department-level second brain. It harvests and combines knowledge from many urbar instances. A second package in the urbar repo.
@@ -38,7 +41,7 @@ Where a repo's work items live before refinement: urbar's backlog or GitHub Issu
 One step of the blueprint, such as baseline, round, review, fix check or ship, with its own prompt file and the worker that runs it.
 
 ## Stuck
-The factory's exit for an item it cannot finish: three rounds without progress, a fix check that still finds Critical or Important issues, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a backlog line names the why and the kept branch.
+The factory's exit for an item it cannot finish: three rounds without progress, a fix check whose Critical or Important `fix` findings repeat or fall outside the fix round's lines, or a second fix check that finds one, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a backlog line names the why and the kept branch.
 
 ## Tunable
 A line in a queue item naming a number the builder may set inside an agreed range, against a stated bar. A value outside the range, or any other change to what the item states, needs the user's approval.
