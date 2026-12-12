@@ -31,6 +31,9 @@ The `.brain/queue/` directory: refined items, one file each, that the factory bu
 ## Round
 One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when the suite passes more tests or the failing cause changes.
 
+## Source tracker
+Where a repo's work items live before refinement: urbar's backlog or GitHub Issues. zunft reaches it only through the tracker mapping in `docs/agents/issue-tracker.md`; the queue is never the source tracker.
+
 ## Stage
 One step of the blueprint, such as baseline, round, review, fix check or ship, with its own prompt file and the worker that runs it.
 

@@ -60,3 +60,6 @@ The factory writes the journal, backlog and capabilities through `brain:brain` b
 
 ## 2026-12-12: zunft's blueprint transcribes dotbrain's protocol only after the second fix check and reviewer severity ship there
 Both items change how review ends, the step that sent 8 of 15 builder runs on 2026-12-12 to stuck. Pinning earlier would make zunft's first job a hand port of them. The code moves first in one attended commit green in CI, since a builder cannot start from a repo with no suite. Lost: zunft's factory work waits on dotbrain's loop.
+
+## 2026-12-12: zunft owns the queue and reaches its source tracker only through the tracker mapping (W13)
+zunft's setup names the source tracker (urbar's backlog or GitHub Issues) in `docs/agents/issue-tracker.md`; refine fetches, a stuck exit publishes and a ship closes only through that mapping, so zunft never names `backlog.md`. The queue stays local in `.brain/queue/`, because the factory needs the item on `main` with its own fields; each file links its source ticket in a `source:` line, and the ticket keeps the triage state. Lost: Jira and Linear sources until W04 settles connectors.
