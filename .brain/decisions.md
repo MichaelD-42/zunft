@@ -1,0 +1,50 @@
+# Decisions
+
+<!-- Append `## YYYY-MM-DD: choice`, then one paragraph of at most ~80 words: why, then `Lost:`. A decision that replaces another deletes it and says `Replaces: <old heading>`; git history keeps the old one. -->
+## 2026-11-28: Ship the strategy as a plugin, not a per-repo AGENTS.md
+A template AGENTS.md copied into each repo drifts, and changing the strategy means editing every copy. The plugin holds the convention; each repo holds only `.brain/` data. Lost: zero-install portability to non-Claude tools, recoverable with a one-line AGENTS.md pointer.
+
+## 2026-12-05: The factory ships to trunk after its own review, with no pull requests
+Reviews already run inside the loop (Pocock and the built-in `code-review`, ponytail last), the suite and the CI commands gate the push, and a red CI run becomes a defect item. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
+
+## 2026-12-05: Queue items are one file each, built in a worktree each
+A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
+
+## 2026-12-05: The factory is skills run by /loop inside the brain plugin, not a workflow script or headless runner
+Loops written as skill instructions stay simple and improve as the model does, and installed plugins (Pocock, ponytail, superpowers) fill each phase. The queue lives in `.brain/`, so the skills belong in `brain`. Lost: identical steps on every run, which a workflow script gives, and running without an open session, which a headless `claude -p` runner gives.
+
+## 2026-12-05: The user's personal rule files stay out of the plugin
+They encode one person's style and name other private projects, and Claude Code already loads `~/.claude/rules/`, so a plugin copy would cost context twice and drift. They live in a private settings repo. Only generic safe-shipping rules, such as committing by path and never skipping hooks, go into the factory skill. Lost: the user's full setup on other people's machines.
+
+## 2026-12-06: The factory session orchestrates; one resumed builder subagent per item does the work
+A `/loop` session that builds every item itself fills its context with code, test output and findings over hours of running. So the orchestrator only dispatches and reads short reports, and one builder subagent per item does the building, fixing and shipping. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.
+
+## 2026-12-11: Factory review is Pocock, the built-in `code-review` and ponytail, and the second pass checks only the fixes
+In the 0.8.3 runs six reviewers per pass cost 1.5 to 3 times as much as building, three of them found nothing the others missed, and a fresh second full pass found new issues every time, so every large feature went to Stuck. Checking only the fix lets review end. Lost: what a fresh second look would find outside the fix. Replaces: "Factory review runs every review skill, ponytail last, and Minor findings never block".
+
+## 2026-12-12: Pocock's skills replace superpowers in refine and the factory
+superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion and written plans; re-enabling it brings them back.
+
+## 2026-12-12: The factory is defined as an Open Factory Spec v0.1 blueprint, with our fields under x-brain
+A blueprint makes the loop readable, lets the orchestrator drive it, and gives repos a place for their own stages; OFS supplies the vocabulary and the benchmark idea. Round limits, report fields and push-to-trunk, which OFS cannot express, go under `x-brain`. See `.brain/specs/2026-12-12-factory-blueprint-design.md`. Lost: running on Warp Factories, and validation against OFS's JSON Schemas.
+
+## 2026-12-12: A repo's factory is an overlay on the plugin's default, with build, review, ship and stuck protected
+An overlay declares only added stages, replaced prompts and added workers, so a plugin update reaches every repo, and a check refuses any overlay that removes a protected stage. Lost: a repo copy anyone can read whole, which drifts from the plugin like the per-repo AGENTS.md rejected on 2026-11-28.
+
+## 2026-12-12: Factory progress shows in the brain plugin's own band, fed by a status file
+The orchestrator writes a machine-local status file at each stage change and the band polls it, so any session in the repo sees the item, stage and round; git refs are the fallback. Ponytail's band belongs to another project and measures a task's cost, not a queue. Lost: a band without a protocol change; phase 1 reads git only.
+
+## 2026-12-12: The run on the new factory version is the next factory loop, and Factory changes is its own CLAUDE.md section
+The person ruled that "a loop run on the new version" means the next factory loop after the change ships, not a separate test run, and that the rule sits under its own `##` heading because it is a process rule, not a pointer to an agent skill. Lost: a dedicated trial run before the next loop picks up queued work.
+
+## 2026-12-12: The report-contract test waits for the blueprint's worker frontmatter instead of marking today's SKILL.md
+Item 001 stuck because SKILL.md's briefs mix indented prose with report lines, so a test cannot find them without a marker. The blueprint spec already moves report fields to `x-brain.report` frontmatter, so a marker added now would be thrown away; the test and the `ready` clause join the blueprint's first item, and the 001 branch is deleted. Lost: a contract guard on the factory until that item ships.
+
+## 2026-12-12: Mutation-test the scripts with cosmic-ray, not mutmut
+mutmut 3 switches a mutant on only when the function's module name matches the file path, but the tests import `distill` from `sys.path` and run `brain.py` and `factory_runs.py` as `__main__`, so mutmut stops before running any mutant. cosmic-ray mutates the file on disk and runs the suite as a command, so subprocesses see the mutant. Not in CI: a full run takes about an hour. Lost: mutmut's speed and its in-process trampolines.
+
+## 2026-12-12: Markdown files are the source of truth; any graph is derived
+A graph such as Neo4j is built from the markdown and can be rebuilt from it at any time. Lost: no fact may live only in the graph, and every graph query needs a current rebuild.
+
+## 2026-12-12: dotbrain builds its successors, then is decommissioned
+dotbrain (brain and factory) plans and builds vogt, urbar/kanzlei and zunft; its factory moves into zunft and its project brain into urbar. It is scaffolding, not a product: it gets no new features beyond what building the successors needs. Lost: improvements to dotbrain that the successors don't need.

@@ -1,0 +1,35 @@
+<!-- brain:setup e2adfe4c77fb -->
+# Issue tracker: .brain backlog and queue
+
+Work for this repo lives in `.brain/`, not in GitHub Issues or `.scratch/`.
+
+## Conventions
+
+- An untriaged or unrefined item is one `- [ ] <title>` line at the top of `.brain/backlog.md`, newest first. Its triage state is a trailing tag, for example `- [ ] <title> (needs-info: <what is missing>)` (see `triage-labels.md`).
+- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/brain:refine` writes: `# title`, then `kind:`, `done when:` and `spec:` lines, then goal, constraints and `Tests:`. The factory (`/loop /brain:factory`) builds the lowest name first.
+- A spec goes to `.brain/specs/YYYY-MM-DD-<topic>-design.md`. A single queue file names it in its `spec:` line.
+- One ticket is one queue file. Never put several tickets in one file.
+- Use the brain skill before writing to `.brain/`.
+
+## When a skill says "publish to the issue tracker"
+
+Add a `- [ ]` line to the top of `.brain/backlog.md`. Write a queue file only when the item meets refine's bar: the user has agreed the goal, a checkable "done when" and the test boundaries. A queue file reaches the factory only once it is committed and pushed to `origin/main`.
+
+## When a skill says "fetch the relevant ticket"
+
+Read the queue file at the path the user gives, or the backlog line they name.
+
+## When a ticket is closed
+
+Delete the backlog line or the queue file. Git history keeps it. Shipped work gets a line in `.brain/capabilities.md`.
+
+## Wayfinding operations
+
+Used by `/wayfinder`. Wayfinding tickets are questions, not build items, so they stay out of the queue.
+
+- **Map**: `.brain/plans/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
+- **Child ticket**: `.brain/plans/<effort>/issues/NN-<slug>.md`, numbered from `01`. A `Type:` line holds `research`, `prototype`, `grilling` or `task`; a `Status:` line holds `claimed` or `resolved`.
+- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every ticket it lists is `resolved`.
+- **Frontier**: the open, unblocked, unclaimed files in `issues/`. The lowest number goes first.
+- **Claim**: set `Status: claimed` and save before any work.
+- **Resolve**: append the answer under `## Answer`, set `Status: resolved`, then add a gist and a link to the map's Decisions-so-far. A decision that outlives the effort also goes to `.brain/decisions.md`.
