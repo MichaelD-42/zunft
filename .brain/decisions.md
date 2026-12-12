@@ -63,3 +63,6 @@ Both items change how review ends, the step that sent 8 of 15 builder runs on 20
 
 ## 2026-12-12: zunft owns the queue and reaches its source tracker only through the tracker mapping (W13)
 zunft's setup names the source tracker (urbar's backlog or GitHub Issues) in `docs/agents/issue-tracker.md`; refine fetches, a stuck exit publishes and a ship closes only through that mapping, so zunft never names `backlog.md`. The queue stays local in `.brain/queue/`, because the factory needs the item on `main` with its own fields; each file links its source ticket in a `source:` line, and the ticket keeps the triage state. Lost: Jira and Linear sources until W04 settles connectors.
+
+## 2026-12-12: The factory creates and closes GitHub issues unattended when GitHub is the source tracker
+With a GitHub source, stuck and flaky reports publish through `gh issue create` and a ship closes the source issue, with no human in the loop, only on the repo being built. The factory already pushes to `main` unattended, so this is the same trust level. zunft ships only the GitHub mapping and reuses the brain's for the backlog. Lost: a human look before anything appears on the issue tracker.
