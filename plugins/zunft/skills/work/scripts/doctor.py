@@ -71,7 +71,8 @@ def plugins_check():
     return not off, what, "install and enable with /plugin"
 
 
-def versions_check():
+def versions_line():
+    """`ok` when each installed dependency is the version in TESTED, else `changed` naming each one that is not."""
     try:
         plugins = json.loads((Path.home() / ".claude/plugins/installed_plugins.json").read_text(encoding="utf-8")).get(
             "plugins", {}
@@ -84,18 +85,17 @@ def versions_check():
     found = {name: sorted(installed[name]) for name in TESTED if installed.get(name)}
     changed = [f"{n} {', '.join(v)} (tested {TESTED[n]})" for n, v in found.items() if v != [TESTED[n]]]
     if changed:
-        fix = "read each release's changes, run a loop on it, then raise TESTED in doctor.py"
-        return "changed", "; ".join(changed), fix
-    what = ", ".join(f"{n} {v[0]}" for n, v in found.items())
-    return True, f"{what} as tested" if found else "no plugin versions to compare", ""
+        return f"changed {'; '.join(changed)}: read each release's changes, run a loop on it, then raise TESTED in doctor.py"
+    what = ", ".join(f"{n} {TESTED[n]}" for n in found)
+    return f"ok {what} as tested" if found else "ok no plugin versions to compare"
 
 
 def doctor(root):
     """One line per prerequisite of the factory: `ok <what>`, or `missing` or `changed <what>: <fix>`. Always exits 0."""
     gh = bool(shutil.which("gh")), "gh on PATH", "install the GitHub CLI (https://cli.github.com), then gh auth login"
-    checks = (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check(), versions_check())
-    for passed, what, fix in checks:
-        print(f"ok {what}" if passed is True else f"{passed or 'missing'} {what}: {fix}")
+    for passed, what, fix in (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check()):
+        print(f"ok {what}" if passed else f"missing {what}: {fix}")
+    print(versions_line())
 
 
 if sys.argv[1:]:

@@ -185,6 +185,8 @@ class DoctorTest(TempDirCase):
         line = self.doctor()[5]
         self.assertTrue(line.startswith("changed mattpocock-skills 1.3.1, 1.4.0 (tested 1.3.1): "), line)
         self.assertIn("TESTED", line)
+        self.installed({"mattpocock-skills@claude-plugins-official": ["1.3.1"], "ponytail@ponytail": ["5.2.0"]})
+        self.assertTrue(self.doctor()[5].startswith("changed ponytail 5.2.0 (tested 5.3.3): "))
 
     def test_an_uninstalled_or_unreadable_plugin_is_left_to_the_enabled_line(self):
         self.ready()
