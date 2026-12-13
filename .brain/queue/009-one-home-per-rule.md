@@ -3,6 +3,8 @@ kind: feature
 done when: `uv run --locked pytest -q` passes, including a drift test that fails on origin/main; `uvx ruff@0.17.7 format --check` passes; `factory_check.py plugins/zunft/factory` prints `ok`; `rg -n '^\d+\. \*\*' plugins/zunft/skills/factory/SKILL.md` finds nothing
 spec: .brain/specs/2026-12-12-factory-blueprint-design.md
 source: backlog
+resume: 5a58122; Important fix plugins/zunft/factory/stages/fix-check.md:1 "After a resumed item's first fix round" still applies to fix-check-2, so a resumed item's second fix check runs every first-pass reviewer over the wrong range (built-in code-review, repeated); Important fix plugins/zunft/tests/test_blueprint.py:160 the resume-clause test only checks for the substring "first fix round", so it passes on the wording that still applies to fix-check-2 (mattpocock-skills:code-review)
+ruled: orchestrator
 
 Build step 3 of the blueprint spec as its "One home per rule" section says. This is a pure move: the protocol's behaviour does not change. Each kind of rule gets one home:
 - Routing (which report leads to which stage) lives only in the `when` conditions of `plugins/zunft/factory/factory.yaml`.
@@ -15,3 +17,5 @@ Not in scope: the rename to `/zunft:work` (this item keeps `skills/factory/`), o
 
 Tests: (1) a new drift test in `plugins/zunft/tests/test_blueprint.py` that fails when a sentence of at least N words appears in two of SKILL.md, `stages/*.md`, `workers/*/worker.md` and the yaml `when`s; (2) a new loader test in `plugins/zunft/tests/test_factory_check.py`: a stage with no `prompt:` takes its stage file's text, and invariant 4 sees CI in it; (3) the existing tests that read step prose in SKILL.md (in `test_blueprint.py` and `test_skills.py`, 008's eight included) are re-pointed at the single home, each assertion keeping its meaning; (4) `test_step_7_grants_the_second_fix_round_as_the_blueprint_does` and the two-file half of `test_a_resume_takes_its_baseline_on_origin_main` are deleted, since they pin one sentence in two places.
 Tunable: N, the drift test's sentence length in words, in the range 8 to 15. Bar: on origin/main the test flags at least the three known duplicates (step 7 against the fix-check `when`, the step 5 Resume bullet against builder/worker.md:41, and the reviewer re-run against the yaml prompts), and on the moved files it flags nothing.
+
+Orchestrator ruling (2026-12-13): stages/fix-check.md's resume clause reads "In the fix check of a resumed item's first fix round", as the reviewers proposed, so stages/fix-check-2.md, which does what fix-check.md says, reaches no resume clause; the test asserts that wording and that fix-check-2 cannot take the resume line or the first round's range. The spec's record of the user's N=8 approval stays. Change nothing else.
