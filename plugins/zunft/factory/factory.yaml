@@ -12,7 +12,11 @@ blueprint:
       x-brain:
         kind: control
       prompt: Run Iteration step 1, Sync, of skills/factory/SKILL.md.
-      to: ci
+      to:
+        - stage: close
+          when: origin/main has no docs/agents/issue-tracker.md.
+        - stage: ci
+          when: origin/main holds the tracker mapping.
     ci:
       worker: orchestrator
       x-brain:

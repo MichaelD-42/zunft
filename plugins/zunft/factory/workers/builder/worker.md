@@ -67,7 +67,7 @@ Later messages from the orchestrator are one of:
 - "fix: <finding lines>": one round that answers every finding, with the same skills, then the round report above.
 - "ship": invoke brain:brain before step 2.
   1. git fetch origin && git rebase origin/main, then git reset --soft origin/main, so the branch is one change on top of main.
-  2. git rm .brain/queue/<name>.md. For a feature, add a dated line to the top of .brain/capabilities.md. For each test you reported as flaky, add a backlog line at the top: the test, how often it failed and passed, and the item that met it.
+  2. git rm .brain/queue/<name>.md. For a feature, add a dated line to the top of .brain/capabilities.md.
   3. Add a "## <title>" entry to .brain/journal/<today>.md: what shipped, and anything learned. End it with the line `factory: <rounds> rounds, <fix rounds> fix rounds, review <first pass | fix check>`.
   4. Commit once, following the repo's commit-message conventions.
   5. Run the commands the repo's CI config runs, then git push origin HEAD:main, chained with &&.

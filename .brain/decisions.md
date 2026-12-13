@@ -84,3 +84,6 @@ The invariants may read only `x-brain` keys, and in the default only stuck has `
 
 ## 2026-12-13: Tracker operations are never retried; each checks the issue before it writes
 001 stuck three times on retry logic that could repost comments and labels. A failed note ends the iteration, and close, comment and label swap each check the issue's state first, so a rerun is harmless. Lost: automatic recovery from a failed tracker write; a person reruns it.
+
+## 2026-12-13: The blueprint's sync stage leads to close when origin/main has no tracker mapping
+Item 006 has sync end the iteration without `docs/agents/issue-tracker.md`, so the default blueprint gives `sync` a second edge to `close` beside `ci`, as `pick` has for an empty queue; the blueprint then still describes SKILL.md. Lost: sync as a single-edge stage.

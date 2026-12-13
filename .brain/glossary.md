@@ -23,7 +23,7 @@ A review finding outside the item's scope: it breaks none of the item's done-whe
 Domain- or department-level second brain. It harvests and combines knowledge from many urbar instances. A second package in the urbar repo.
 
 ## Note procedure
-How the factory puts a queue, backlog or journal change that carries no code onto `main`: a fresh subagent in its own worktree makes exactly the named edits, commits them by name and pushes.
+How the factory puts a queue, tracker or journal change that carries no code onto `main`: a fresh subagent in its own worktree makes exactly the named edits, commits them by name and pushes, then runs the named tracker operations, each checking the issue before it writes.
 
 ## Orchestrator
 The factory session itself. It picks items, starts and resumes subagents, counts rounds and decides from their reports alone; it never edits code, runs the tests or reads a diff.
@@ -41,7 +41,7 @@ Where a repo's work items live before refinement: urbar's backlog or GitHub Issu
 One step of the blueprint, such as baseline, round, review, fix check or ship, with its own prompt file and the worker that runs it.
 
 ## Stuck
-The factory's exit for an item it cannot finish: three rounds without progress, a fix check whose Critical or Important `fix` findings repeat or fall outside the fix round's lines, or a second fix check that finds one, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a backlog line names the why and the kept branch.
+The factory's exit for an item it cannot finish: three rounds without progress, a fix check whose Critical or Important `fix` findings repeat or fall outside the fix round's lines, or a second fix check that finds one, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a stuck note on the source tracker names the why and the kept branch: a backlog line, or a comment on the source issue with its label set to `needs-triage`.
 
 ## Tunable
 A line in a queue item naming a number the builder may set inside an agreed range, against a stated bar. A value outside the range, or any other change to what the item states, needs the user's approval.
