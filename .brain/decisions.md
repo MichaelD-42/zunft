@@ -78,3 +78,9 @@ The user ruled on 004's fix check: `fix` sends `fix:`, then `round` until a repo
 
 ## 2026-12-13: `factory_check.py` takes the stuck stage to be a `note` stage, and a stage to push when its prompt says push
 The invariants may read only `x-brain` keys, and in the default only stuck has `kind: note`, so "reaches stuck" and "leads to stuck" mean a `note` stage. No `x-brain` key says that a stage pushes, so the check reads the stage's own prompt. Lost: a stuck stage recognised by anything but its kind.
+
+## 2026-12-13: Fix-check finding lines carry no repeat/new/outside marker; the orchestrator decides
+002 stuck because marked lines escaped `factory_runs.py`'s severity count, and dotbrain 0.8.14 runs the same review without markers: the orchestrator already holds the earlier findings and the fix round's range, so it can tell a repeat or an out-of-range finding itself. Lost: a reviewer's own judgement of whether a finding repeats.
+
+## 2026-12-13: Tracker operations are never retried; each checks the issue before it writes
+001 stuck three times on retry logic that could repost comments and labels. A failed note ends the iteration, and close, comment and label swap each check the issue's state first, so a rerun is harmless. Lost: automatic recovery from a failed tracker write; a person reruns it.
