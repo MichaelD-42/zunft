@@ -1,0 +1,1 @@
+Report in two or three lines what shipped or got stuck, with the commit or the branch. After a ruling, add the line `ruled <name>: <ruling, one line>; branch factory/<name>`. Then let the loop continue: soon after a ship, about 30 minutes after an empty queue or a missing tracker mapping.

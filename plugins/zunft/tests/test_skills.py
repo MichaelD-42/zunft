@@ -5,6 +5,7 @@ from pathlib import Path
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 REPO = Path(__file__).resolve().parents[3]
 WORKERS = Path(__file__).resolve().parents[1] / "factory" / "workers"
+STAGES = Path(__file__).resolve().parents[1] / "factory" / "stages"
 
 
 def frontmatter(path):
@@ -63,24 +64,15 @@ class SkillsTest(unittest.TestCase):
 
     def test_factory_never_retries_a_note_procedure_or_tracker_operation(self):
         # Ruling 2026-12-13: a failed note ends the iteration; each tracker operation checks the issue before it writes.
-        for path in [SKILLS / "factory/SKILL.md", *WORKERS.glob("*/worker.md")]:
+        for path in [SKILLS / "factory/SKILL.md", *STAGES.glob("*.md"), *WORKERS.glob("*/worker.md")]:
             for sentence in re.split(r"(?<=\.)\s", path.read_text(encoding="utf-8")):
                 if re.search(r"note procedure|tracker operation", sentence):
                     self.assertNotRegex(sentence, r"(?i)\b(once more|again|retr(y|ies|ied)|re-?run)\b", path)
 
 
-def section(text, start, end):
-    """The text from the line starting with `start` up to the next line starting with `end`."""
-    lines = text.splitlines()
-    first = next(i for i, line in enumerate(lines) if line.startswith(start))
-    last = next((i for i in range(first + 1, len(lines)) if lines[i].startswith(end)), len(lines))
-    return "\n".join(lines[first:last])
-
-
 class ReviewConvergenceTest(unittest.TestCase):
     """The blueprint spec's review convergence rules, in the reviewer worker and the factory and refine skills."""
 
-    factory = (SKILLS / "factory/SKILL.md").read_text(encoding="utf-8")
     refine = (SKILLS / "refine/SKILL.md").read_text(encoding="utf-8")
     reviewer = (WORKERS / "reviewer/worker.md").read_text(encoding="utf-8")
 
@@ -95,12 +87,16 @@ class ReviewConvergenceTest(unittest.TestCase):
     def test_reviewer_keeps_the_review_skills_severity(self):
         self.assertIn("Report each finding at the severity its review skill gave it.", self.reviewer)
 
-    def test_review_step_runs_in_parallel_and_caps_fix_rounds(self):
-        step = section(self.factory, "7. **Review.**", "8. **Ship.**")
-        self.assertIn("The first pass starts these reviewers in parallel", step)
-        self.assertIn("one more fix round", step)
-        self.assertIn("At most two fix rounds per item", step)
-        self.assertIn("A repeated `fix` finding at any severity", step)
+    def test_review_stages_run_in_parallel_and_cap_fix_rounds(self):
+        stage = {
+            name: (STAGES / f"{name}.md").read_text(encoding="utf-8") for name in ("review", "fix-2", "fix-check-2")
+        }
+        self.assertIn("The first pass starts these reviewers in parallel", stage["review"])
+        self.assertIn("The second fix round", stage["fix-2"])
+        self.assertIn("At most two fix rounds per item", stage["fix-check-2"])
+        # Routing lives in the whens: a repeated `fix` finding, of any severity, goes to stuck from either fix check.
+        blueprint = (STAGES.parent / "factory.yaml").read_text(encoding="utf-8")
+        self.assertEqual(blueprint.count("repeats a `fix` finding"), 2)
 
     def test_refine_queue_format_has_a_resume_line(self):
         block = self.refine.split("Format:", 1)[1].split("```")[1]
@@ -116,8 +112,7 @@ class ReviewConvergenceTest(unittest.TestCase):
 class StuckRulingTest(unittest.TestCase):
     """Decision 2026-12-13: the orchestrator rules once on a stuck item and requeues it."""
 
-    factory = (SKILLS / "factory/SKILL.md").read_text(encoding="utf-8")
-    stuck = section(factory, "## Stuck", "## ")
+    stuck = (STAGES / "stuck.md").read_text(encoding="utf-8")
 
     def test_stuck_reads_origin_mains_item_and_its_ruled_line_before_it_rules(self):
         self.assertIn("`ruled: orchestrator`", self.stuck)
@@ -148,7 +143,7 @@ class StuckRulingTest(unittest.TestCase):
         self.assertIn("A ruled stuck puts no stuck note on the source tracker", self.ruling())
 
     def test_iteration_report_names_the_ruling(self):
-        report = section(self.factory, "## Before the next iteration", "## ")
+        report = (STAGES / "close.md").read_text(encoding="utf-8")
         self.assertIn("`ruled <name>: <ruling, one line>; branch factory/<name>`", report)
 
     def test_refine_queue_format_lists_the_ruled_line_only_the_factory_writes(self):
@@ -165,15 +160,16 @@ class StuckRulingTest(unittest.TestCase):
         )
 
     def test_a_resume_sends_the_ruling_whoever_made_it(self):
-        resume = next(line for line in self.factory.splitlines() if line.strip().startswith("- **Resume.**"))
+        resume = (STAGES / "fix.md").read_text(encoding="utf-8")
+        self.assertIn("`fix: <the open findings>; ruling: <the ruling>`", resume)
+        self.assertNotIn("the user's ruling", resume)
         fix = next(
             line
             for line in (WORKERS / "builder/worker.md").read_text(encoding="utf-8").splitlines()
             if line.startswith('- "fix: ')
         )
-        for text in (resume, fix):
-            self.assertIn("the ruling (the user's or the orchestrator's)", text)
-            self.assertNotIn("the user's ruling", text)
+        self.assertIn("the ruling (the user's or the orchestrator's)", fix)
+        self.assertNotIn("the user's ruling", fix)
 
 
 if __name__ == "__main__":

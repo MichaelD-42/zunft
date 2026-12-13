@@ -1,4 +1,4 @@
-# The factory's loop as Open Factory Spec v0.1 data; skills/factory/SKILL.md is still the procedure each stage names.
+# The factory's loop as Open Factory Spec v0.1 data; each stage's procedure is stages/<name>.md, its prompt.
 # A `when` names a report field as `<field>:`, declared in a worker's x-brain.report.
 schemaVersion: "0.1"
 name: zunft
@@ -11,7 +11,6 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 1, Sync, of skills/factory/SKILL.md.
       to:
         - stage: close
           when: origin/main has no docs/agents/issue-tracker.md.
@@ -21,13 +20,11 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 2, CI, of skills/factory/SKILL.md.
       to: pick
     pick:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 3, Pick, of skills/factory/SKILL.md.
       to:
         - stage: close
           when: The queue on origin/main holds no item.
@@ -37,7 +34,6 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 4, Recovery check, of skills/factory/SKILL.md.
       to:
         - stage: stuck
           when: A stale worktree holds the item's branch and git worktree remove refuses it.
@@ -47,34 +43,31 @@ blueprint:
       worker: builder
       x-brain:
         kind: build
-      prompt: Run Iteration step 5, Builder, of skills/factory/SKILL.md.
       to:
         - stage: close
           when: 'The baseline report says `status: red-baseline`, and the red-suite defect is on origin/main.'
         - stage: fix
-          when: 'The baseline report says `status: ready`, and the item resumes: it has a resume line and step 4 found its branch.'
+          when: 'The baseline report says `status: ready`, and the item resumes: it has a resume line and the recovery stage found its branch.'
         - stage: round
-          when: 'The baseline report says `status: ready`, and the item does not resume: it has no resume line, or step 4 found no branch.'
+          when: 'The baseline report says `status: ready`, and the item does not resume: it has no resume line, or the recovery stage found no branch.'
     round:
       worker: builder
       x-brain:
         kind: build
         noProgressLimit: 3
-      prompt: Run Iteration step 6, Rounds, of skills/factory/SKILL.md.
       to:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
         - stage: stuck
           when: 'Three round reports in a row made no progress, neither `suite:` passing more tests nor `cause:` changing.'
         - stage: round
-          when: 'The round report says `status: fail`, or does not count by step 6''s rules.'
+          when: 'The round report says `status: fail`, or does not count by the round stage''s rules.'
         - stage: review
           when: 'The round report says `status: pass`.'
     review:
       worker: reviewer
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its first pass, with the reviewers in parallel; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
@@ -86,7 +79,6 @@ blueprint:
       worker: builder
       x-brain:
         kind: build
-      prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix round, `fix:` with the findings (on a resume, with the ruling), then `round` until a report passes.
       to:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
@@ -98,7 +90,6 @@ blueprint:
       worker: reviewer
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix check, with the reviewers in parallel; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
@@ -112,7 +103,6 @@ blueprint:
       worker: builder
       x-brain:
         kind: build
-      prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its second fix round, `fix:` with the fix check's findings, then `round` until a report passes.
       to:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
@@ -124,7 +114,6 @@ blueprint:
       worker: reviewer
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its second fix check, limited to the second fix round''s lines, with the reviewers in parallel; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
@@ -136,7 +125,6 @@ blueprint:
       worker: builder
       x-brain:
         kind: ship
-      prompt: Run Iteration step 8, Ship, of skills/factory/SKILL.md; the builder runs the commands the repo's CI config runs, then pushes.
       to:
         - stage: close
           when: 'The ship report says `pushed:` with the sha origin/main shows.'
@@ -146,11 +134,9 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Before the next iteration, of skills/factory/SKILL.md.
       to: end
     stuck:
       worker: note
       x-brain:
         kind: note
-      prompt: Run Stuck, of skills/factory/SKILL.md, through its note procedure.
       to: close

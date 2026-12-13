@@ -11,6 +11,11 @@ FACTORY = PLUGIN / "factory"
 SKILL = PLUGIN / "skills" / "factory" / "SKILL.md"
 
 
+def stage(name, factory=FACTORY):
+    """A stage file's text: what the orchestrator does in that stage."""
+    return (factory / "stages" / f"{name}.md").read_text(encoding="utf-8")
+
+
 def worker(name):
     """A worker file's frontmatter, parsed, and its body."""
     _, meta, body = (FACTORY / "workers" / name / "worker.md").read_text(encoding="utf-8").split("---\n", 2)
@@ -43,9 +48,10 @@ class BlueprintTest(unittest.TestCase):
             list(stages),
             "sync ci pick recovery baseline round review fix fix-check fix-2 fix-check-2 ship close stuck".split(),
         )
-        for name, stage in stages.items():
-            self.assertIn("SKILL.md", stage["prompt"], name)
-            self.assertNotIn("\n", stage["prompt"].strip(), name)
+        # Each stage's procedure is its stage file alone, so the yaml holds no prompt.
+        self.assertEqual(sorted(p.stem for p in (FACTORY / "stages").glob("*.md")), sorted(stages))
+        for name, s in stages.items():
+            self.assertNotIn("prompt", s, name)
 
     def test_end_reachable_from_start(self):
         bp = blueprint()
@@ -71,17 +77,17 @@ class BlueprintTest(unittest.TestCase):
         self.assertIn("round", [t for t, _ in edges(stages["round"])])
 
     def test_a_reviewer_failing_once_runs_again_inside_its_stage(self):
-        # Step 7: a `reviewer failed` report runs that reviewer once more; only a second failure is stuck.
+        # A `reviewer failed` report runs that reviewer once more, as the reviewer worker says; a second failure is stuck.
+        self.assertRegex(worker("reviewer")[1], r"findings: reviewer failed.*once more, this reviewer only")
+        self.assertIn("runs again as `workers/reviewer/worker.md` says", stage("review"))
         for name in ("review", "fix-check", "fix-check-2"):
-            stage = blueprint()["stages"][name]
-            self.assertRegex(stage["prompt"], r"`findings: reviewer failed`.*that reviewer only", name)
-            failed = [t for t, when in edges(stage) if "`findings: reviewer failed`" in when]
+            failed = [t for t, when in edges(blueprint()["stages"][name]) if "`findings: reviewer failed`" in when]
             self.assertEqual(failed, ["stuck"], name)
 
     def test_the_fix_round_resends_round_on_fail(self):
-        # Step 7 sends `fix:` once, then `round` until the report passes, inside the fix stage.
+        # The fix stage sends `fix:` once, then `round` until the report passes, inside the stage.
         fix = blueprint()["stages"]["fix"]
-        self.assertRegex(fix["prompt"], r"`fix:.*then `round` until a report passes")
+        self.assertRegex(stage("fix"), r"`fix:.*then `round` until a report passes")
         self.assertNotIn("fix", [t for t, _ in edges(fix)])
 
     def test_the_second_fix_round_has_its_own_build_and_review_stages(self):
@@ -103,8 +109,8 @@ class BlueprintTest(unittest.TestCase):
         for name in ("fix-check", "fix-check-2"):
             ship = [when for t, when in edges(blueprint()["stages"][name]) if t == "ship"]
             self.assertTrue(ship and all("did not write" in when for when in ship), name)
-        step = re.search(r"(?ms)^7\. \*\*Review\.\*\*(.*?)^8\. ", SKILL.read_text(encoding="utf-8"))[1]
-        self.assertIn("did not write", step[step.index("Done when") :])
+        # The fix check tells which lines the fix round wrote, so its whens can route on them.
+        self.assertIn("lies outside the fix round's lines", stage("fix-check"))
 
     def test_a_resume_takes_its_baseline_on_origin_main(self):
         # Second ruling 2026-12-13: `red-baseline` always means main is red, so every item keeps the red-suite rule,
@@ -128,26 +134,12 @@ class BlueprintTest(unittest.TestCase):
         # The untouched kept-branch run gives only the suite line; status and cause come from main's run.
         self.assertIn("that run gives only the suite line, and status and cause come from main's suite instead", body)
         self.assertIn("cause: <first failing cause on the untouched worktree, or on origin/main for a resume", body)
-        text = SKILL.read_text(encoding="utf-8")
-        step = re.search(r"(?ms)^5\. \*\*Builder\.\*\*(.*?)^6\. ", text)[1]
-        red_rule = next(line for line in step.splitlines() if line.strip().startswith("- `red-baseline`"))
-        self.assertIn("- `red-baseline`: write `000-red-suite.md`", red_rule)
         spec = (PLUGIN.parents[1] / ".brain/specs/2026-12-12-factory-blueprint-design.md").read_text(encoding="utf-8")
         resume = next(line for line in spec.splitlines() if line.startswith("- **Resume.**"))
         self.assertIn("takes its baseline on origin/main", resume)
 
-    def test_step_7_grants_the_second_fix_round_as_the_blueprint_does(self):
-        step = re.search(r"(?ms)^7\. \*\*Review\.\*\*(.*?)^8\. ", SKILL.read_text(encoding="utf-8"))[1]
-        self.assertIn(
-            "If the fix check lists at least one Critical or Important `fix` finding, every one new and on a line"
-            " the fix round wrote, and no repeated `fix` finding and no `fix` finding on a line the fix round did"
-            " not write, give the item one more fix round",
-            step,
-        )
-
     def test_stuck_names_every_why(self):
-        stuck = re.search(r"(?ms)^## Stuck\n(.*?)^## ", SKILL.read_text(encoding="utf-8"))[1]
-        why = re.search(r"Take the why from (.*?)\. ", stuck)[1]
+        why = re.search(r"Take the why from (.*?)\. ", stage("stuck"))[1]
         for source in (
             "`cause`",
             "`check`",
@@ -157,6 +149,35 @@ class BlueprintTest(unittest.TestCase):
             "reviewer that failed twice",
         ):
             self.assertIn(source, why)
+
+    def test_the_note_subagents_prompt_holds_none_of_the_orchestrators_procedure(self):
+        # The body is the subagent's prompt, so the procedure that starts the subagent lives in the frontmatter.
+        meta, body = worker("note")
+        self.assertNotIn("Agent tool", body)
+        self.assertTrue(body.startswith("Run git fetch origin"), body[:80])
+        self.assertIn("Agent tool", meta["x-brain"]["orchestrator"])
+
+    def test_only_a_resumed_items_first_fix_round_takes_the_resume_line(self):
+        # fix-2 and fix-check-2 do what fix.md and fix-check.md say, so each resume clause names its first-round stage.
+        scopes = {
+            "fix": "In a resumed item's first fix round,",
+            "fix-check": "In the fix check of a resumed item's first fix round,",
+        }
+        for name, scope in scopes.items():
+            clauses = [s for s in re.split(r"(?<=\.)\s", stage(name)) if "resume" in s]
+            self.assertTrue(clauses, name)
+            for sentence in clauses:
+                self.assertTrue(sentence.startswith(scope), (name, sentence))
+        second = stage("fix-check-2")
+        self.assertNotIn("resume", second)
+        self.assertNotIn("first fix round", second)
+        self.assertIn("`<the new noted head>..HEAD`", second)
+
+    def test_the_orchestrator_runs_every_stage_file_itself(self):
+        # Stuck runs on the note worker, but the orchestrator rules and only the note procedure starts a subagent.
+        self.assertIn(
+            "You run every stage file yourself, the stuck stage's ruling included.", SKILL.read_text(encoding="utf-8")
+        )
 
     def test_every_stage_names_an_existing_worker(self):
         for name, stage in blueprint()["stages"].items():
@@ -177,9 +198,12 @@ def report_lines(body, field):
     return re.findall(rf"(?m)^ +(?:.*\bor +)?{re.escape(field)}: (.*)$", body)
 
 
-def orchestrator_text(skill):
-    """SKILL.md without its Builder brief and Reviewer brief sections, which only point to the worker files."""
-    return re.sub(r"(?ms)^## (?:Builder|Reviewer) brief\n.*?(?=^## )", "", skill.read_text(encoding="utf-8"))
+def orchestrator_text(factory, skill):
+    """What the orchestrator reads: SKILL.md, every stage file and the yaml whens."""
+    stages = yaml.safe_load((factory / "factory.yaml").read_text(encoding="utf-8"))["blueprint"]["stages"]
+    whens = [when for s in stages.values() for _, when in edges(s) if when]
+    files = sorted((factory / "stages").glob("*.md"))
+    return "\n".join([skill.read_text(encoding="utf-8"), *(p.read_text(encoding="utf-8") for p in files), *whens])
 
 
 def line_breaks(name, requests, body):
@@ -212,18 +236,18 @@ def skill_breaks(requests, text):
     for fields in requests.values():
         for field, values in fields.items():
             if not re.search(rf"`{re.escape(field)}(?::[^`]*)?`", text):
-                breaks.append(f"SKILL.md does not name {field}")
+                breaks.append(f"the orchestrator text does not name {field}")
             if report_lines(text, field):
-                breaks.append(f"SKILL.md holds a report line for {field}")
+                breaks.append(f"the orchestrator text holds a report line for {field}")
             for value in values if isinstance(values, list) else []:
                 if not re.search(rf"`(?:{re.escape(field)}: )?{re.escape(value)}`", text):
-                    breaks.append(f"SKILL.md does not name {field} {value}")
+                    breaks.append(f"the orchestrator text does not name {field} {value}")
     return sorted(set(breaks))
 
 
 def contract_breaks(factory=FACTORY, skill=SKILL):
-    """Each way the worker files and SKILL.md's orchestrator text disagree on the report contract."""
-    text = orchestrator_text(skill)
+    """Each way the worker files and the orchestrator's text disagree on the report contract."""
+    text = orchestrator_text(factory, skill)
     breaks = []
     for name, requests in reports(factory).items():
         body = (factory / "workers" / name / "worker.md").read_text(encoding="utf-8").split("---\n", 2)[2]
@@ -268,8 +292,11 @@ class ReportContractTest(unittest.TestCase):
         self.assertEqual(contract_breaks(builder.parents[2]), ["builder: status values differ from its report lines"])
 
     def test_a_field_or_status_removed_from_the_orchestrator_text_breaks_the_contract(self):
-        # What to remove comes from the frontmatter, and every mention of the word goes, whatever the checker matches.
-        skill = self.scratch() / "SKILL.md"
+        # What to remove comes from the frontmatter, and every mention of the word goes, whatever the checker matches:
+        # from SKILL.md, every stage file and factory.yaml, the orchestrator's text.
+        scratch = self.scratch()
+        skill, factory = scratch / "SKILL.md", scratch / "factory"
+        texts = [SKILL, *(FACTORY / "stages").glob("*.md"), FACTORY / "factory.yaml"]
         removals = [
             (word, what)
             for requests in reports().values()
@@ -279,14 +306,18 @@ class ReportContractTest(unittest.TestCase):
         ]
         for word, what in removals:
             with self.subTest(what):
-                text = re.sub(rf"(?<![\w-]){re.escape(word)}(?![\w-])", "", SKILL.read_text(encoding="utf-8"))
-                skill.write_text(text, encoding="utf-8")
-                self.assertIn(f"SKILL.md does not name {what}", contract_breaks(skill=skill))
+                for path in texts:
+                    target = skill if path == SKILL else factory / path.relative_to(FACTORY)
+                    text = re.sub(rf"(?<![\w-]){re.escape(word)}(?![\w-])", "", path.read_text(encoding="utf-8"))
+                    target.write_text(text, encoding="utf-8")
+                self.assertIn(f"the orchestrator text does not name {what}", contract_breaks(factory, skill))
 
     def test_a_report_line_in_the_orchestrator_text_breaks_the_contract(self):
         skill = self.scratch() / "SKILL.md"
         skill.write_text(SKILL.read_text(encoding="utf-8") + "\n  findings: none\n", encoding="utf-8")
-        self.assertEqual(contract_breaks(skill=skill), ["SKILL.md holds a report line for findings"])
+        self.assertEqual(
+            contract_breaks(skill.parent / "factory", skill), ["the orchestrator text holds a report line for findings"]
+        )
 
     def test_when_names_only_declared_fields(self):
         declared = {f for requests in reports().values() for fields in requests.values() for f in fields}
@@ -297,9 +328,58 @@ class ReportContractTest(unittest.TestCase):
         self.assertTrue(named, "no when names a field: the pattern finds nothing")
         self.assertLessEqual(named, declared)
 
-    def test_step_5_sends_ready_to_step_6(self):
-        step5 = re.search(r"(?m)^5\. \*\*Builder\.\*\*.*$", SKILL.read_text(encoding="utf-8"))[0]
-        self.assertRegex(step5, r"On `status: ready`, go to step 6")
+    def test_a_ready_baseline_goes_to_the_rounds(self):
+        ready = [t for t, when in edges(blueprint()["stages"]["baseline"]) if "`status: ready`" in when]
+        self.assertEqual(sorted(ready), ["fix", "round"])
+
+
+# The item's Tunable N, 8 to 15: the shortest run of words two homes may not share. At 8 the check flags the
+# duplicates of 004 to 007 on the prose factory and stays quiet on report lines, which are left out below.
+DRIFT_WORDS = 8
+
+
+def homes(factory=FACTORY, skill=SKILL):
+    """{home: text} for each place a rule may live: SKILL.md, each stage's prompt (its stages/<name>.md, or an inline
+    `prompt:`), each worker's body with its x-brain.orchestrator text, and the yaml `when`s together. Report lines are left out: they share a shape."""
+    stages = yaml.safe_load((factory / "factory.yaml").read_text(encoding="utf-8"))["blueprint"]["stages"]
+    found = {"SKILL.md": skill.read_text(encoding="utf-8")}
+    for name, stage in stages.items():
+        path = factory / "stages" / f"{name}.md"
+        found[f"stages/{name}.md"] = path.read_text(encoding="utf-8") if path.is_file() else stage.get("prompt", "")
+    for path in sorted((factory / "workers").glob("*/worker.md")):
+        _, meta, body = path.read_text(encoding="utf-8").split("---\n", 2)
+        procedure = (yaml.safe_load(meta).get("x-brain") or {}).get("orchestrator", "")
+        found[f"workers/{path.parent.name}/worker.md"] = f"{procedure}\n{body}"
+    found["factory.yaml whens"] = "\n".join(when for s in stages.values() for _, when in edges(s) if when)
+    return {home: re.sub(r"(?m)^ +(?:.*\bor +)?[\w-]+: .*$", "", text) for home, text in found.items()}
+
+
+def drift(texts, n=DRIFT_WORDS):
+    """'<home> | <home>: <words>' for each pair of homes that share a run of n words, with the first such run."""
+    seen, pairs = {}, {}
+    for home, text in texts.items():
+        words = [w.strip(".,;:()'\"*") for w in text.lower().replace("`", "").split()]
+        words = [w for w in words if w]
+        for i in range(len(words) - n + 1):
+            run = " ".join(words[i : i + n])
+            if seen.setdefault(run, home) != home:
+                pairs.setdefault(f"{seen[run]} | {home}", run)
+    return sorted(f"{pair}: {run}" for pair, run in pairs.items())
+
+
+class OneHomeTest(unittest.TestCase):
+    """Spec "One home per rule": a rule written in two places drifts when a fix lands in one of them."""
+
+    def test_no_rule_is_written_in_two_homes(self):
+        self.assertEqual(drift(homes()), [])
+
+    def test_a_sentence_copied_into_a_second_home_is_found(self):
+        texts = {
+            "a": "one two three four five six seven eight nine.",
+            "b": "Zero One two three four five six seven eight",
+        }
+        self.assertEqual(drift(texts), ["a | b: one two three four five six seven eight"])
+        self.assertEqual(drift({**texts, "b": "one two three four five six seven"}), [])
 
 
 if __name__ == "__main__":

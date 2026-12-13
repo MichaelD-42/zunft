@@ -22,8 +22,12 @@ KINDS = ("build", "control", "note", "review", "ship")
 
 
 def load(tree):
-    """factory.yaml, and {worker: frontmatter} from workers/<name>/worker.md."""
+    """factory.yaml, with each stage's missing prompt read from stages/<name>.md, and {worker: frontmatter} from
+    workers/<name>/worker.md."""
     factory = yaml.safe_load((tree / "factory.yaml").read_text(encoding="utf-8"))
+    for name, stage in factory["blueprint"]["stages"].items():
+        if "prompt" not in stage:
+            stage["prompt"] = (tree / "stages" / f"{name}.md").read_text(encoding="utf-8")
     workers = {}
     for path in sorted((tree / "workers").glob("*/worker.md")):
         workers[path.parent.name] = yaml.safe_load(path.read_text(encoding="utf-8").split("---\n")[1])

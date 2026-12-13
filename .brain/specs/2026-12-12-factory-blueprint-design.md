@@ -105,6 +105,8 @@ Agreed with the user on 2026-12-13, as the refinement of step 3 below. Most of 0
 
 The orchestrator reads the files itself, with no interpreter script, until overlays (step 4) need a merge. The move changes no behaviour: where two copies disagree, the newer ruling in `decisions.md` wins, and with none the builder answers `needs-approval`. A test fails when a sentence of at least a tuned number of words appears in two of these files, so the next fix cannot land in two places again.
 
+The user set that number to 8 on 2026-12-13, when item 009 was built. The item's bar had pointed at `builder/worker.md:41`, but the Resume bullet shares at most 4 words in a row with that line, so it counts as flagged against `builder/worker.md` through the 8-word clause it shares with line 67, "and the ruling (the user's or the orchestrator's)".
+
 ## Order of work
 
 After the 0.8.7 comparison, split into queue items in this order. Each protocol item gets a loop run before the next one, per the rule in `CLAUDE.md`.

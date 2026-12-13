@@ -1,0 +1,1 @@
+The second fix round: do what `stages/fix.md` says, with the fix check's Critical or Important `fix` findings, noting the builder's `head` again so that the next fix check sees this round's lines alone.

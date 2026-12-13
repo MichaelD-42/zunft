@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,24 @@ class FactoryCheckTest(unittest.TestCase):
         brief.write_text(brief.read_text(encoding="utf-8") + "\n---\nmore\n", encoding="utf-8")
         self.assertEqual(check(tree).stdout, "ok\n")
 
+    def test_a_stage_without_a_prompt_takes_its_stage_file(self):
+        tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tree)
+        shutil.copytree(FACTORY, tree, dirs_exist_ok=True)
+        manifest = tree / "factory.yaml"
+        ship = re.search(r"(?m)^    ship:\n(?:      .*\n)*", manifest.read_text(encoding="utf-8"))[0]
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8").replace(ship, re.sub(r"(?m)^      prompt: .*\n", "", ship)),
+            encoding="utf-8",
+        )
+        (tree / "stages").mkdir(exist_ok=True)
+        (tree / "stages/ship.md").write_text(
+            "The builder runs the repo's CI commands, then pushes.\n", encoding="utf-8"
+        )
+        self.assertEqual(check(tree).stdout, "ok\n")
+        (tree / "stages/ship.md").write_text("The builder ships.\n", encoding="utf-8")
+        self.assertEqual(check(tree).stdout, "4 ship: names no CI commands before the push\n")
+
     def test_without_yaml_it_says_how_to_run_it(self):
         fake = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, fake)
@@ -56,13 +75,13 @@ class FactoryCheckTest(unittest.TestCase):
 class ViolationTest(unittest.TestCase):
     """Each rule of an invariant, broken alone in a scratch copy of the default, gives its exact line."""
 
-    def scratch(self, edits=(), worker=None):
-        """A copy of the default tree with each (old, new) edit applied once to factory.yaml, or to `worker`."""
+    def scratch(self, edits=(), file="factory.yaml"):
+        """A copy of the default tree with each (old, new) edit applied once to `file`, factory.yaml by default."""
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
         tree = root / "factory"
         shutil.copytree(FACTORY, tree)
-        path = tree / "workers" / worker / "worker.md" if worker else tree / "factory.yaml"
+        path = tree / file
         text = path.read_text(encoding="utf-8")
         for old, new in edits:
             self.assertEqual(text.count(old), 1, old)
@@ -78,8 +97,8 @@ class ViolationTest(unittest.TestCase):
         tree = self.scratch(
             [
                 (
-                    "      prompt: Run Before the next iteration, of skills/factory/SKILL.md.\n      to: end",
-                    "      prompt: Wait.\n      to: close",
+                    "    close:\n      worker: orchestrator\n      x-brain:\n        kind: control\n      to: end",
+                    "    close:\n      worker: orchestrator\n      x-brain:\n        kind: control\n      to: close",
                 )
             ]
         )
@@ -95,8 +114,8 @@ class ViolationTest(unittest.TestCase):
         tree = self.scratch(
             [
                 (
-                    "    close:\n      worker: orchestrator\n      x-brain:\n        kind: control\n      prompt: Run Before the next iteration, of skills/factory/SKILL.md.\n      to: end",
-                    "    close:\n      worker: orchestrator\n      x-brain:\n        kind: control\n      prompt: Close.\n      to: nowhere",
+                    "    close:\n      worker: orchestrator\n      x-brain:\n        kind: control\n      to: end",
+                    "    close:\n      worker: orchestrator\n      x-brain:\n        kind: control\n      to: nowhere",
                 )
             ]
         )
@@ -168,8 +187,8 @@ class ViolationTest(unittest.TestCase):
         tree = self.scratch(
             [
                 (
-                    "Rounds, of skills/factory/SKILL.md.\n      to:\n        - stage: stuck\n",
-                    "Rounds, of skills/factory/SKILL.md.\n      to:\n        - stage: close\n",
+                    "noProgressLimit: 3\n      to:\n        - stage: stuck\n",
+                    "noProgressLimit: 3\n      to:\n        - stage: close\n",
                 )
             ]
         )
@@ -193,14 +212,12 @@ class ViolationTest(unittest.TestCase):
         )
 
     def test_a_push_outside_ship_and_note(self):
-        tree = self.scratch([("Run Iteration step 3, Pick,", "Push, then run Iteration step 3, Pick,")])
+        tree = self.scratch([("List the queue", "Push, then list the queue")], "stages/pick.md")
         self.assertLines(tree, ["4 pick: a control stage pushes"])
 
     def test_a_ship_stage_whose_prompt_names_no_ci_before_the_push(self):
         # The worker brief still names the CI commands: invariant 4 reads the stage's prompt alone.
-        tree = self.scratch(
-            [("SKILL.md; the builder runs the commands the repo's CI config runs, then pushes.", "SKILL.md.")]
-        )
+        tree = self.scratch([("; its ship runs the repo's CI commands before it pushes.", ".")], "stages/ship.md")
         self.assertLines(tree, ["4 ship: names no CI commands before the push"])
 
     def test_a_note_stage_off_the_note_worker(self):
