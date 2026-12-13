@@ -75,3 +75,6 @@ Item 004 describes SKILL.md as origin/main holds it, where 001's tracker close i
 
 ## 2026-12-13: In the default blueprint only `round` leads back to itself; fix-round and reviewer retries live in stage prompts
 The user ruled on 004's fix check: `fix` sends `fix:`, then `round` until a report passes, and a reviewer reporting `findings: reviewer failed` once re-runs inside `review` or `fix-check`, that reviewer only. A self-edge on those stages re-entered the whole pass and made cycles with no `noProgressLimit` stage, which `factory_check.py`'s invariant 1 would flag. Lost: the blueprint graph showing those retries; the prompt carries them.
+
+## 2026-12-13: `factory_check.py` takes the stuck stage to be a `note` stage, and a stage to push when its prompt says push
+The invariants may read only `x-brain` keys, and in the default only stuck has `kind: note`, so "reaches stuck" and "leads to stuck" mean a `note` stage. No `x-brain` key says that a stage pushes, so the check reads the stage's own prompt. Lost: a stuck stage recognised by anything but its kind.

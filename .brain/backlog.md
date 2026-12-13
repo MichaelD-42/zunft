@@ -2,6 +2,9 @@
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
 
+- [ ] Detect a push from a stage's worker brief too: plugins/zunft/skills/factory/scripts/factory_check.py:116 reads only the stage's own prompt, so a non-ship stage that runs the ship procedure through its worker brief pushes unflagged (Important follow-up, built-in code-review, first pass, item 005-factory-check)
+- [ ] Stop a negated `when` from passing invariant 3: plugins/zunft/skills/factory/scripts/factory_check.py:105 matches `status: pass` as a substring, so "does not say `status: pass`" counts as gated (Important follow-up, built-in code-review, first pass, item 005-factory-check)
+- [ ] Make invariant 4's CI check mean "CI runs before the push": plugins/zunft/skills/factory/scripts/factory_check.py:122 matches any line with CI then push, such as "Skip CI and push", and is case-sensitive (Important follow-up, built-in code-review, first pass, item 005-factory-check)
 - [ ] Give the factory skill's brief pointers a plugin-root path: plugins/zunft/skills/factory/SKILL.md:47 says "factory/workers/<x>/worker.md in this plugin", which an orchestrator running in another repo may not resolve (Important follow-up, built-in code-review, first pass, item 004-default-blueprint)
 - [ ] Close the default blueprint's dead ends: in plugins/zunft/factory/factory.yaml:90 and earlier some outcomes match no edge (a pushed sha missing from origin/main, a red-baseline whose defect note failed, a failed CI note) (Important follow-up, built-in code-review, first pass, item 004-default-blueprint)
 - [ ] Keep a fix-round `status: pass` that does not count by step 6's rules out of `fix-check`: with the fix self-edge gone, plugins/zunft/factory/factory.yaml:73 sends it on (Important follow-up, built-in code-review, fix check, item 004-default-blueprint)

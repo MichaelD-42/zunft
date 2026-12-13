@@ -9,14 +9,20 @@ blueprint:
   stages:
     sync:
       worker: orchestrator
+      x-brain:
+        kind: control
       prompt: Run Iteration step 1, Sync, of skills/factory/SKILL.md.
       to: ci
     ci:
       worker: orchestrator
+      x-brain:
+        kind: control
       prompt: Run Iteration step 2, CI, of skills/factory/SKILL.md.
       to: pick
     pick:
       worker: orchestrator
+      x-brain:
+        kind: control
       prompt: Run Iteration step 3, Pick, of skills/factory/SKILL.md.
       to:
         - stage: close
@@ -25,6 +31,8 @@ blueprint:
           when: An item is picked.
     recovery:
       worker: orchestrator
+      x-brain:
+        kind: control
       prompt: Run Iteration step 4, Recovery check, of skills/factory/SKILL.md.
       to:
         - stage: stuck
@@ -33,6 +41,8 @@ blueprint:
           when: No worktree holds the item's branch, or a live builder does.
     baseline:
       worker: builder
+      x-brain:
+        kind: build
       prompt: Run Iteration step 5, Builder, of skills/factory/SKILL.md.
       to:
         - stage: close
@@ -41,6 +51,9 @@ blueprint:
           when: 'The baseline report says `status: ready`.'
     round:
       worker: builder
+      x-brain:
+        kind: build
+        noProgressLimit: 3
       prompt: Run Iteration step 6, Rounds, of skills/factory/SKILL.md.
       to:
         - stage: stuck
@@ -53,6 +66,8 @@ blueprint:
           when: 'The round report says `status: pass`.'
     review:
       worker: reviewer
+      x-brain:
+        kind: review
       prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its first pass; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
@@ -63,6 +78,8 @@ blueprint:
           when: The first pass lists no Critical or Important finding.
     fix:
       worker: builder
+      x-brain:
+        kind: build
       prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix round, `fix:` with the findings, then `round` until a report passes.
       to:
         - stage: stuck
@@ -73,6 +90,8 @@ blueprint:
           when: 'The round report says `status: pass`.'
     fix-check:
       worker: reviewer
+      x-brain:
+        kind: review
       prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix check; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
@@ -83,7 +102,9 @@ blueprint:
           when: The fix check lists no Critical or Important finding.
     ship:
       worker: builder
-      prompt: Run Iteration step 8, Ship, of skills/factory/SKILL.md.
+      x-brain:
+        kind: ship
+      prompt: Run Iteration step 8, Ship, of skills/factory/SKILL.md; the builder runs the commands the repo's CI config runs, then pushes.
       to:
         - stage: close
           when: 'The ship report says `pushed:` with the sha origin/main shows.'
@@ -91,9 +112,13 @@ blueprint:
           when: 'The ship report says `failed:`.'
     close:
       worker: orchestrator
+      x-brain:
+        kind: control
       prompt: Run Before the next iteration, of skills/factory/SKILL.md.
       to: end
     stuck:
       worker: note
+      x-brain:
+        kind: note
       prompt: Run Stuck, of skills/factory/SKILL.md, through its note procedure.
       to: close
