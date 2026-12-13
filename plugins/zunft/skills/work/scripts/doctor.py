@@ -85,8 +85,8 @@ def versions_line(root):
         )
         installed = {}
         for key, entries in plugins.items():
-            # An install scoped to another project says nothing about this repo.
-            mine = [e for e in entries if e.get("scope") == "user" or e.get("projectPath") == str(root)]
+            # A user-scope install has no projectPath; one scoped to another project says nothing about this repo.
+            mine = [e for e in entries if e.get("projectPath") in (None, str(root))]
             installed.setdefault(key.partition("@")[0], set()).update(e["version"] for e in mine)
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         installed = {}
