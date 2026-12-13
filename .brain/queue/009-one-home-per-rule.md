@@ -1,0 +1,17 @@
+# Each factory protocol rule has one home: routing in factory.yaml, stage procedure in stages/<name>.md, worker action in its worker.md, and SKILL.md is the interpreter
+kind: feature
+done when: `uv run --locked pytest -q` passes, including a drift test that fails on origin/main; `uvx ruff@0.17.7 format --check` passes; `factory_check.py plugins/zunft/factory` prints `ok`; `rg -n '^\d+\. \*\*' plugins/zunft/skills/factory/SKILL.md` finds nothing
+spec: .brain/specs/2026-12-12-factory-blueprint-design.md
+source: backlog
+
+Build step 3 of the blueprint spec as its "One home per rule" section says. This is a pure move: the protocol's behaviour does not change. Each kind of rule gets one home:
+- Routing (which report leads to which stage) lives only in the `when` conditions of `plugins/zunft/factory/factory.yaml`.
+- What the orchestrator does in a stage lives only in `plugins/zunft/factory/stages/<name>.md`, and that file is the stage's prompt: the yaml stages drop `prompt:`. Stuck becomes `stages/stuck.md`, and the note procedure moves into `workers/note/worker.md`.
+- What a worker does lives only in its `worker.md`: the builder's resume mechanics (today restated at SKILL.md:33 from builder/worker.md:41), a reviewer's re-run (today in both the yaml prompts and step 7), and the report lines.
+- `plugins/zunft/skills/factory/SKILL.md` keeps the Rules section and the interpreter: read `factory.yaml`, run the current stage's file, follow the edge whose `when` holds. It holds no step prose.
+
+The orchestrator reads these files itself, with no interpreter script. `factory_check.py`'s loader fills a stage's prompt from `stages/<name>.md` when the yaml has no `prompt:`. Invariant 4 then reads the ship stage file, which names the CI commands before the push (the 005 ruling: the check reads the prompt alone), and the seven broken fixtures keep their inline prompts unchanged. Where two copies of a rule disagree, the newer ruling in `.brain/decisions.md` wins; with none, answer `needs-approval`. Re-point every "Iteration step N" reference (refine, the README, the builder brief's "step 6's rules") at stage names.
+Not in scope: the rename to `/zunft:work` (this item keeps `skills/factory/`), overlays and `/brain:adapt`, the status file, and the blueprint's dead ends. Each has its own backlog line.
+
+Tests: (1) a new drift test in `plugins/zunft/tests/test_blueprint.py` that fails when a sentence of at least N words appears in two of SKILL.md, `stages/*.md`, `workers/*/worker.md` and the yaml `when`s; (2) a new loader test in `plugins/zunft/tests/test_factory_check.py`: a stage with no `prompt:` takes its stage file's text, and invariant 4 sees CI in it; (3) the existing tests that read step prose in SKILL.md (in `test_blueprint.py` and `test_skills.py`, 008's eight included) are re-pointed at the single home, each assertion keeping its meaning; (4) `test_step_7_grants_the_second_fix_round_as_the_blueprint_does` and the two-file half of `test_a_resume_takes_its_baseline_on_origin_main` are deleted, since they pin one sentence in two places.
+Tunable: N, the drift test's sentence length in words, in the range 8 to 15. Bar: on origin/main the test flags at least the three known duplicates (step 7 against the fix-check `when`, the step 5 Resume bullet against builder/worker.md:41, and the reviewer re-run against the yaml prompts), and on the moved files it flags nothing.

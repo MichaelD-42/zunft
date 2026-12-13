@@ -94,6 +94,17 @@ Agreed with the user on 2026-12-12 after the zunft 001 and vogt 002 and 003 loop
 
 dotbrain gets this as a port of the same text, built by its own loop first, because that loop builds everything until cutover; zunft's copy follows as its own item. Done when contract tests in each repo's skill tests find the scope tag in the reviewer brief's finding line, the second fix round with its two-round cap and repeat-to-stuck in step 7, the `resume:` line and the open-behaviour step in refine, and the severity clause in the reviewer brief. The real bar is the next loop after the dotbrain port, measured with `factory_runs.py` against the 2026-12-12 baseline (dotbrain: 8 stuck exits in 15 builder runs; vogt: 3 stucks in 4 items) and recorded in the journal.
 
+## One home per rule
+
+Agreed with the user on 2026-12-13, as the refinement of step 3 below. Most of 004 to 007's stuck findings were one rule stated in `SKILL.md`, `factory.yaml` and a worker brief, with a fix landing in one copy and missing the others. Step 3 gives each kind of rule one home:
+
+- **Routing** (which report leads to which stage): only the `when` conditions of `factory.yaml`.
+- **What the orchestrator does in a stage:** only `stages/<name>.md`. Stuck becomes `stages/stuck.md`; the note procedure becomes part of `workers/note/worker.md`.
+- **What a worker does** (the builder's resume mechanics, a reviewer's re-run, the report lines): only that worker's `worker.md`.
+- **`SKILL.md`:** the Rules section and the interpreter: read `factory.yaml`, run the current stage's file, follow the edge whose `when` holds. No step prose.
+
+The orchestrator reads the files itself, with no interpreter script, until overlays (step 4) need a merge. The move changes no behaviour: where two copies disagree, the newer ruling in `decisions.md` wins, and with none the builder answers `needs-approval`. A test fails when a sentence of at least a tuned number of words appears in two of these files, so the next fix cannot land in two places again.
+
 ## Order of work
 
 After the 0.8.7 comparison, split into queue items in this order. Each protocol item gets a loop run before the next one, per the rule in `CLAUDE.md`.
