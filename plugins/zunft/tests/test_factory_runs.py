@@ -194,6 +194,24 @@ class FactoryRunsTest(unittest.TestCase):
         self.assertIn("source edits after a red run: 1/2", out)
         self.assertIn("test runs: 3 (2 red)", out)
 
+    def test_bash_commands_that_write_files_are_counted(self):
+        # urbar's builders changed files only through Bash, which the Edit and Write count cannot see.
+        writes = [
+            "sed -i 's/a/b/' src/a.py",
+            "python3 - <<'EOF'\np='src/a.py'\nopen(p,'w',encoding='utf-8').write(s)\nEOF",
+            "python3 - <<'EOF'\nPath('src/a.py').write_text(s)\nEOF",
+            "cat > src/a.py <<'EOF'\nx = 1\nEOF",
+            "printf x | tee src/a.py",
+        ]
+        reads = ["sed -n 1,5p src/a.py", "uv run pytest -q > $TMPDIR/log 2>&1", "cat src/a.py", "git commit -F - -- a"]
+        self.agent(
+            "agent-b",
+            "Build",
+            [user("You are the builder for one factory queue item.")]
+            + [tool("Bash", id_=f"c{i}", command=c) for i, c in enumerate(writes + reads)],
+        )
+        self.assertIn("file writes through Bash: 5", self.report())
+
     def test_only_bash_test_commands_count_as_test_runs(self):
         self.agent(
             "agent-b",

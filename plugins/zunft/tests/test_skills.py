@@ -221,6 +221,13 @@ class DocsTest(unittest.TestCase):
         text = "Run `pytest` or `make`, not `zunft@zunft` or `.brain/`, and `/zunft:setup` in Claude Code."
         self.assertEqual(shell_commands(text), {"pytest", "make"})
 
+    def test_the_loop_starts_after_clear(self):
+        # Each orchestrator turn reads the session's whole context again, so an earlier session's 190k tokens cost
+        # urbar's pilot about 15M cache reads.
+        for doc in (REPO / "README.md", REPO / "docs/factory-loop.md"):
+            start = next(line for line in self.read(doc).splitlines() if "run `/loop /zunft:work`" in line)
+            self.assertIn("`/clear`", start, doc)
+
     def test_readme_installs_the_plugin_by_its_marketplace_name(self):
         plugin = json.loads((REPO / "plugins/zunft/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["name"]
         market = json.loads((REPO / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["name"]

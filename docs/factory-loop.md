@@ -20,13 +20,13 @@ A bracket is a loop, not a sequence. Its last step is the exit check. A failed c
 
 1. Run `/zunft:setup` to name the source tracker that refine and the factory read work from.
 2. In one session, run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. In another session, in **auto mode**, run `/loop /zunft:work`. The plugin grants no permissions, and a permission prompt pauses the loop until you answer it.
+3. In another session, in **auto mode**, run `/clear`, then run `/loop /zunft:work`: every orchestrator turn reads the session's whole context again, so an earlier conversation costs tokens on every turn. The plugin grants no permissions, and a permission prompt pauses the loop until you answer it.
 
 ## Staying on the loop
 
 You never get asked, but you can always see and steer:
 
-- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog. Each item's journal entry ends with a `factory:` line counting its rounds and fix rounds. To compare loops, run `python3 <plugin>/skills/work/scripts/factory_runs.py ~/.claude/projects/<project dir> --since <date>`: it lists each subagent's skills, how many source edits followed a red test run, each reviewer's findings by severity, and tokens per role.
+- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog. Each item's journal entry ends with a `factory:` line counting its rounds and fix rounds. To compare loops, run `python3 <plugin>/skills/work/scripts/factory_runs.py ~/.claude/projects/<project dir> --since <date>`: it lists each subagent's skills, how many source edits followed a red test run, how many file writes a builder made through Bash where that count cannot see them, each reviewer's findings by severity, and tokens per role.
 - **Steer:** reorder, edit or delete queue files in a refine session. The factory reads the queue fresh from `origin` each iteration.
 - **Stop:** end the `/loop`.
 

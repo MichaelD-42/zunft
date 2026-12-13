@@ -9,7 +9,7 @@ One iteration takes one queue item to `main`, or sets it aside as stuck. The use
 
 This session is the **orchestrator**. It decides, dispatches and checks. It never edits code, never commits in a builder's worktree, never runs the test suite and never reads a diff. One **builder** subagent per item does that work, and fresh **reviewer** subagents check it. Each of them answers with a short report in a fixed format, and you decide from the report alone. One subagent works at a time, except the reviewers of one pass, which run in parallel; wait for every report a stage needs before the next stage. That keeps this session's context small over many iterations.
 
-**Run this session in auto mode.** The plugin grants no permissions, and subagents inherit the session's mode. A permission prompt halts the loop until the user answers it.
+**Run this session in auto mode, started fresh:** run `/clear` first, since every turn reads this session's whole context again. The plugin grants no permissions, and subagents inherit the session's mode. A permission prompt halts the loop until the user answers it.
 
 ## Rules
 
@@ -19,6 +19,7 @@ These apply to the orchestrator and go verbatim into every builder brief.
 - Every change reaches `origin` as a single commit pushed to `main`. Never push a `factory/*` branch, never force-push, never skip hooks, never rewrite `main`.
 - Chain checks and pushes with `&&`, so a failing check stops the push.
 - Search `.brain/` before deciding anything. Write decisions to `.brain/decisions.md` and terms to `.brain/glossary.md` in the worktree, never to a second glossary or ADR folder.
+- While a sandboxed command runs, the sandbox puts empty read-only placeholder files (`.bashrc`, `.mcp.json`, `.claude/` and others) into the working directory. Never stage, commit, move or delete them; a command that fails only on those paths has met the sandbox, not a defect.
 - Paid or credentialed checks (evals that start model sessions) are not part of the test suite. If one covers the change, say so in the journal line.
 
 ## Iteration

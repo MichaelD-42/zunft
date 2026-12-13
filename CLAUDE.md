@@ -16,4 +16,4 @@ Single-context. The glossary is `.brain/glossary.md` and decisions are in `.brai
 
 ## Factory changes
 
-A change to the factory's steps, report formats or review protocol gets a short spec in `.brain/specs/` before it is built. The next factory loop then runs on the new version before the next protocol change is built.
+A change to the factory's steps, report formats or review protocol gets a short spec in `.brain/specs/` before it is built, and raises the version in `plugins/zunft/.claude-plugin/plugin.json`: Claude Code keeps an installed plugin under its version, so the repos running the loop pick the change up only with a new one. The next factory loop then runs on the new version before the next protocol change is built.

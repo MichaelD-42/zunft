@@ -31,7 +31,7 @@ zunft needs three other plugins: `brain@dotbrain`, `mattpocock-skills@claude-plu
 
 1. Run `/zunft:setup` to name the tracker your work lives in: the brain's backlog or GitHub Issues.
 2. Run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. In another session, in auto mode, run `/loop /zunft:work`.
+3. In another session, in auto mode, run `/clear`, then run `/loop /zunft:work`.
 
 ## What it will never do
 

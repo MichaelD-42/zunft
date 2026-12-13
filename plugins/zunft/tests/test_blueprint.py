@@ -390,6 +390,39 @@ def drift(texts, n=DRIFT_WORDS):
     return sorted(f"{pair}: {run}" for pair, run in pairs.items())
 
 
+class PilotFixesTest(unittest.TestCase):
+    """Spec 2026-12-13-urbar-pilot-fixes: what urbar's first loop showed the briefs and stages lacked."""
+
+    def test_a_reviewer_gives_its_skill_the_range_never_one_commit(self):
+        # /code-review reads a single sha as everything up to it, so the second fix check missed the round's lines.
+        invoke = next(
+            line for line in worker("reviewer")[1].splitlines() if "invoke the skill <reviewer skill>" in line
+        )
+        for target in ("origin/main..HEAD", "<noted head>..HEAD", "argument", "never a single commit"):
+            self.assertIn(target, invoke)
+
+    def test_the_builder_never_rewrites_its_branch_before_ship(self):
+        # A rebase moves the noted head off the branch, and fix_lines.py then diffs from a commit the branch lacks.
+        self.assertIn("Never rebase, reset, amend or merge on factory/<name> before", worker("builder")[1])
+
+    def test_a_fix_round_mutates_only_the_lines_since_its_last_report(self):
+        rule = next(line for line in worker("builder")[1].splitlines() if "mutation testing (" in line)
+        self.assertIn('in a round that answers "fix:", those since the head of your last report', rule)
+
+    def test_the_builder_changes_files_with_edit_or_write(self):
+        # factory_runs.py checks test-first order from Edit and Write calls only.
+        self.assertIn("Change files with the Edit or Write tool", worker("builder")[1])
+
+    def test_the_sandbox_placeholders_are_in_the_rules_and_the_reviewer_brief(self):
+        rules = SKILL.read_text(encoding="utf-8").split("## Rules", 1)[1].split("## ", 1)[0]
+        self.assertIn("placeholder files", rules)
+        self.assertIn("placeholder files", worker("reviewer")[1])
+
+    def test_reviewer_worktrees_are_removed_after_the_last_report(self):
+        # A removal while another reviewer runs meets the sandbox's placeholders and is refused.
+        self.assertIn("Once every reviewer has reported, remove the worktree", stage("review"))
+
+
 class OneHomeTest(unittest.TestCase):
     """Spec "One home per rule": a rule written in two places drifts when a fix lands in one of them."""
 

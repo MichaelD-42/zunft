@@ -16,6 +16,8 @@ TEST_RUN = re.compile(
     r"\b(vitest|jest|playwright|pytest|unittest|bun (run )?test|npm (run )?test|pnpm test|cargo test|go test)\b"
 )
 RED = re.compile(r"\b([1-9]\d* failed|FAIL\b|FAILED)")
+# A Bash command that writes a file: the Edit and Write count cannot see it, so it is counted on its own.
+BASH_WRITE = re.compile(r"\bsed -i\b|\.write(_text)?\(|\bopen\([^)]*,\s*['\"][wa]|\btee\b|\bcat\s*>")
 SEVERITY = re.compile(r"^\s*(Critical|Important|Minor)\b", re.M)
 
 
@@ -51,7 +53,7 @@ def role(first_prompt):
 def agent(path):
     meta = path.with_suffix(".meta.json")
     a = {"desc": json.loads(meta.read_text()).get("description", "") if meta.exists() else path.stem}
-    a.update(role=None, skills=[], tokens=0, src=0, src_after_red=0, runs=0, red=0, report="")
+    a.update(role=None, skills=[], tokens=0, src=0, src_after_red=0, bash_writes=0, runs=0, red=0, report="")
     last_red, pending, counted = False, set(), set()
     for r in records(path):
         msg = r.get("message") or {}
@@ -84,8 +86,10 @@ def agent(path):
                 if not TEST_FILE.search(f) and "/.brain/" not in f:
                     a["src"] += 1
                     a["src_after_red"] += last_red
-            elif name == "Bash" and TEST_RUN.search(inp.get("command", "")):
-                pending.add(b["id"])
+            elif name == "Bash":
+                a["bash_writes"] += bool(BASH_WRITE.search(inp.get("command", "")))
+                if TEST_RUN.search(inp.get("command", "")):
+                    pending.add(b["id"])
     return a
 
 
@@ -93,7 +97,7 @@ def lines_for(a):
     sev = Counter(SEVERITY.findall(a["report"]))
     by_role = {
         "builder": f"    source edits after a red run: {a['src_after_red']}/{a['src']}; "
-        f"test runs: {a['runs']} ({a['red']} red)",
+        f"test runs: {a['runs']} ({a['red']} red); file writes through Bash: {a['bash_writes']}",
         "reviewer": "    findings: "
         + (", ".join(f"{k} {sev[k]}" for k in ("Critical", "Important", "Minor") if sev[k]) or "none"),
     }
