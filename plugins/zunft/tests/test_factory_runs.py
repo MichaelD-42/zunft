@@ -111,6 +111,22 @@ class FactoryRunsTest(unittest.TestCase):
         self.assertIn("reviewer  Review: ponytail-review", out)
         self.assertIn("findings: Important 1, Minor 2", out)
 
+    def test_fix_check_findings_with_scope_tags_by_severity(self):
+        handback = (
+            "findings:\n  Important fix: breaks the done-when a.ts:3 x\n  Minor follow-up b.ts:4 y\n"
+            "  Critical fix: breaks the spec c.ts:5 z\n  worktree: /w"
+        )
+        self.agent(
+            "agent-r",
+            "Fix check: code-review",
+            [
+                user("You review one change. Change no file. This is a fix check."),
+                tool("Skill", skill="code-review"),
+                tool("SubagentHandback", report=handback),
+            ],
+        )
+        self.assertIn("findings: Critical 1, Important 1, Minor 1", self.report())
+
     def test_tokens_per_role(self):
         self.agent(
             "agent-n",

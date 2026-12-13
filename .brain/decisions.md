@@ -87,3 +87,9 @@ The invariants may read only `x-brain` keys, and in the default only stuck has `
 
 ## 2026-12-13: The blueprint's sync stage leads to close when origin/main has no tracker mapping
 Item 006 has sync end the iteration without `docs/agents/issue-tracker.md`, so the default blueprint gives `sync` a second edge to `close` beside `ci`, as `pick` has for an empty queue; the blueprint then still describes SKILL.md. Lost: sync as a single-edge stage.
+
+## 2026-12-13: A resumed item takes its baseline on origin/main; the second fix round has its own stages
+A resumed builder takes its baseline on origin/main, reinstalling dependencies there, so `red-baseline` always means main is red and a red kept branch still reaches its fix round with the ruling; a baseline on the kept branch made resume unreachable for items stuck on `needs-approval` or no progress. Replaces the first ruling, a resumed red baseline to stuck. The second fix round has its own `fix-2` and `fix-check-2` stages, so `factory_check.py` sees its build loop. Lost: a baseline of the kept branch itself.
+
+## 2026-12-13: The orchestrator resolves a stuck item itself and tells the user afterwards
+The user ruled that the loop must keep running: when an item goes to stuck, the orchestrator decides how to resolve it (a ruling on the findings, a requeue, or a hand fix on the kept branch followed by one review pass) instead of waiting for the user, records the decision here or in the item and the journal, and reports it in its next message. The safety limits stay: no weakened check, no force push, no destructive git. Lost: the user's ruling before each unstick.

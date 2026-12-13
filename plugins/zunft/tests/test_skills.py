@@ -69,5 +69,49 @@ class SkillsTest(unittest.TestCase):
                     self.assertNotRegex(sentence, r"(?i)\b(once more|again|retr(y|ies|ied)|re-?run)\b", path)
 
 
+def section(text, start, end):
+    """The text from the line starting with `start` up to the next line starting with `end`."""
+    lines = text.splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith(start))
+    last = next((i for i in range(first + 1, len(lines)) if lines[i].startswith(end)), len(lines))
+    return "\n".join(lines[first:last])
+
+
+class ReviewConvergenceTest(unittest.TestCase):
+    """The blueprint spec's review convergence rules, in the reviewer worker and the factory and refine skills."""
+
+    factory = (SKILLS / "factory/SKILL.md").read_text(encoding="utf-8")
+    refine = (SKILLS / "refine/SKILL.md").read_text(encoding="utf-8")
+    reviewer = (WORKERS / "reviewer/worker.md").read_text(encoding="utf-8")
+
+    def test_reviewer_finding_line_carries_the_scope_tag_and_no_marker(self):
+        line = next(
+            line for line in self.reviewer.splitlines() if line.strip().startswith("<Critical|Important|Minor>")
+        )
+        self.assertIn("<fix: <what it breaks>|follow-up>", line)
+        # Ruling 2026-12-13: the orchestrator tells repeats and outside findings apart, so no marker in the line.
+        self.assertNotRegex(line, r"repeat|new|outside")
+
+    def test_reviewer_keeps_the_review_skills_severity(self):
+        self.assertIn("Report each finding at the severity its review skill gave it.", self.reviewer)
+
+    def test_review_step_runs_in_parallel_and_caps_fix_rounds(self):
+        step = section(self.factory, "7. **Review.**", "8. **Ship.**")
+        self.assertIn("The first pass starts these reviewers in parallel", step)
+        self.assertIn("one more fix round", step)
+        self.assertIn("At most two fix rounds per item", step)
+        self.assertIn("A repeated `fix` finding at any severity", step)
+
+    def test_refine_queue_format_has_a_resume_line(self):
+        block = self.refine.split("Format:", 1)[1].split("```")[1]
+        self.assertRegex(block, r"(?m)^\s*resume: <branch head>; <open findings, or none>$")
+
+    def test_refine_settles_open_behaviour_before_the_queue_file(self):
+        steps = [line for line in self.refine.splitlines() if line[:1].isdigit()]
+        settling = [i for i, line in enumerate(steps) if "failure paths" in line and "existing state" in line]
+        queue_file = next(i for i, line in enumerate(steps) if "**Write the queue file.**" in line)
+        self.assertTrue(settling and settling[0] < queue_file, steps)
+
+
 if __name__ == "__main__":
     unittest.main()

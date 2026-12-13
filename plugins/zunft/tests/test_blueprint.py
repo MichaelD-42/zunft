@@ -41,7 +41,7 @@ class BlueprintTest(unittest.TestCase):
         stages = blueprint()["stages"]
         self.assertEqual(
             list(stages),
-            "sync ci pick recovery baseline round review fix fix-check ship close stuck".split(),
+            "sync ci pick recovery baseline round review fix fix-check fix-2 fix-check-2 ship close stuck".split(),
         )
         for name, stage in stages.items():
             self.assertIn("SKILL.md", stage["prompt"], name)
@@ -72,7 +72,7 @@ class BlueprintTest(unittest.TestCase):
 
     def test_a_reviewer_failing_once_runs_again_inside_its_stage(self):
         # Step 7: a `reviewer failed` report runs that reviewer once more; only a second failure is stuck.
-        for name in ("review", "fix-check"):
+        for name in ("review", "fix-check", "fix-check-2"):
             stage = blueprint()["stages"][name]
             self.assertRegex(stage["prompt"], r"`findings: reviewer failed`.*that reviewer only", name)
             failed = [t for t, when in edges(stage) if "`findings: reviewer failed`" in when]
@@ -83,6 +83,67 @@ class BlueprintTest(unittest.TestCase):
         fix = blueprint()["stages"]["fix"]
         self.assertRegex(fix["prompt"], r"`fix:.*then `round` until a report passes")
         self.assertNotIn("fix", [t for t, _ in edges(fix)])
+
+    def test_the_second_fix_round_has_its_own_build_and_review_stages(self):
+        # A fix-check -> fix edge would be a cycle (ruling 2026-12-13), and builder work in a review stage hides
+        # its build loop from factory_check.py, so the second round is a build stage and a review stage of its own.
+        stages = blueprint()["stages"]
+        self.assertIn("fix-2", [t for t, _ in edges(stages["fix-check"])])
+        self.assertEqual((stages["fix-2"]["worker"], stages["fix-2"]["x-brain"]["kind"]), ("builder", "build"))
+        self.assertEqual(
+            (stages["fix-check-2"]["worker"], stages["fix-check-2"]["x-brain"]["kind"]), ("reviewer", "review")
+        )
+        self.assertEqual({t for t, _ in edges(stages["fix-check-2"])}, {"stuck", "ship"})
+        # The second round needs a Critical or Important fix finding, and must not overlap stuck's repeat or outside rule.
+        (to_fix_2,) = [when for t, when in edges(stages["fix-check"]) if t == "fix-2"]
+        for clause in ("At least one Critical or Important `fix` line", "no repeated `fix` finding", "did not write"):
+            self.assertIn(clause, to_fix_2)
+
+    def test_a_fix_check_ships_only_without_a_fix_finding_outside_the_rounds_lines(self):
+        for name in ("fix-check", "fix-check-2"):
+            ship = [when for t, when in edges(blueprint()["stages"][name]) if t == "ship"]
+            self.assertTrue(ship and all("did not write" in when for when in ship), name)
+        step = re.search(r"(?ms)^7\. \*\*Review\.\*\*(.*?)^8\. ", SKILL.read_text(encoding="utf-8"))[1]
+        self.assertIn("did not write", step[step.index("Done when") :])
+
+    def test_a_resume_takes_its_baseline_on_origin_main(self):
+        # Second ruling 2026-12-13: `red-baseline` always means main is red, so every item keeps the red-suite rule,
+        # and a resumed item whose kept branch is red still reaches its fix round with the ruling.
+        baseline = edges(blueprint()["stages"]["baseline"])
+        red = [t for t, when in baseline if "`status: red-baseline`" in when]
+        self.assertEqual(red, ["close"], baseline)
+        ready = {t: when for t, when in baseline if "`status: ready`" in when}
+        self.assertIn("the item resumes:", ready["fix"])
+        self.assertIn("the item does not resume:", ready["round"])
+        _, body = worker("builder")
+        # The resume line lives on origin/main's copy of the item; each switch reinstalls, so main's suite runs on
+        # main's dependencies and the branch's on its own; the builder proves it is back on the branch.
+        self.assertIn("git show origin/main:.brain/queue/<name>.md", body)
+        resume_rule = body[body.index("git show origin/main:.brain/queue/<name>.md") :]
+        main_run, branch_run = resume_rule.split("git switch factory/<name>", 1)
+        self.assertIn("git switch --detach origin/main", main_run)
+        self.assertIn("install dependencies again", main_run)
+        self.assertIn("install dependencies again", branch_run)
+        self.assertIn("git branch --show-current", branch_run)
+        # The untouched kept-branch run gives only the suite line; status and cause come from main's run.
+        self.assertIn("that run gives only the suite line, and status and cause come from main's suite instead", body)
+        self.assertIn("cause: <first failing cause on the untouched worktree, or on origin/main for a resume", body)
+        text = SKILL.read_text(encoding="utf-8")
+        step = re.search(r"(?ms)^5\. \*\*Builder\.\*\*(.*?)^6\. ", text)[1]
+        red_rule = next(line for line in step.splitlines() if line.strip().startswith("- `red-baseline`"))
+        self.assertIn("- `red-baseline`: write `000-red-suite.md`", red_rule)
+        spec = (PLUGIN.parents[1] / ".brain/specs/2026-12-12-factory-blueprint-design.md").read_text(encoding="utf-8")
+        resume = next(line for line in spec.splitlines() if line.startswith("- **Resume.**"))
+        self.assertIn("takes its baseline on origin/main", resume)
+
+    def test_step_7_grants_the_second_fix_round_as_the_blueprint_does(self):
+        step = re.search(r"(?ms)^7\. \*\*Review\.\*\*(.*?)^8\. ", SKILL.read_text(encoding="utf-8"))[1]
+        self.assertIn(
+            "If the fix check lists at least one Critical or Important `fix` finding, every one new and on a line"
+            " the fix round wrote, and no repeated `fix` finding and no `fix` finding on a line the fix round did"
+            " not write, give the item one more fix round",
+            step,
+        )
 
     def test_stuck_names_every_why(self):
         stuck = re.search(r"(?ms)^## Stuck\n(.*?)^## ", SKILL.read_text(encoding="utf-8"))[1]

@@ -38,14 +38,14 @@ Item: .brain/queue/<name>.md in the worktree. Spec: <path or none>.
 - A test that fails in the full suite counts as red only after it also fails when run alone. If it passes alone three times, it is a flake: leave it out of cause and name it on the flaky line.
 - If the repo has mutation testing (a mutation script, or a Stryker or mutmut config), run it on the files you changed after the suite passes. A surviving mutant in a line you changed counts like a failing test: kill it with a test that fails for the behaviour the mutant broke, or delete the code the mutant shows is not needed.
 
-Now: run git fetch origin. If the branch factory/<name> exists, run git switch factory/<name> and read its commits first: they are an earlier builder's work. Otherwise run git switch --no-track -c factory/<name> origin/main (tracking writes .git/config, which the sandbox blocks). Then delete the branch your worktree was created on (git branch -D <it>). If factory/<name> has no commits beyond origin/main, run git commit --allow-empty -m "factory: start <name>": the Agent tool deletes a worktree that has no commits and no changes when you stop, and ship squashes this commit away. Then install dependencies the way the repo's README, CLAUDE.md or CI config says. Read the item, its spec, and .brain/decisions.md, principles.md, glossary.md and the rubrics/ that apply. Search the code for anything that already does part of the job. Run the repo's test suite, found the same way, on the untouched worktree.
+Now: run git fetch origin. If the branch factory/<name> exists, run git switch factory/<name> and read its commits first: they are an earlier builder's work. Otherwise run git switch --no-track -c factory/<name> origin/main (tracking writes .git/config, which the sandbox blocks). Then delete the branch your worktree was created on (git branch -D <it>). If factory/<name> has no commits beyond origin/main, run git commit --allow-empty -m "factory: start <name>": the Agent tool deletes a worktree that has no commits and no changes when you stop, and ship squashes this commit away. Then install dependencies the way the repo's README, CLAUDE.md or CI config says. Read the item, its spec, and .brain/decisions.md, principles.md, glossary.md and the rubrics/ that apply. Search the code for anything that already does part of the job. Run the repo's test suite, found the same way, on the untouched worktree. If factory/<name> existed and git show origin/main:.brain/queue/<name>.md has a resume: line, that run gives only the suite line, and status and cause come from main's suite instead, so red-baseline means main is red, not the kept branch: git switch --detach origin/main, install dependencies again, run the suite; then git switch factory/<name>, install dependencies again, and check that git branch --show-current prints factory/<name>.
 
 Skills: your skill listing names every skill you can invoke. Invoke each one this brief names with the Skill tool; never build, test or debug by hand where a listed skill covers the step. In every round and fix, also invoke each other listed skill whose description says to use it when building, changing or testing code, or when checking that a change works, such as a repo's engineering standard, ponytail:ponytail, or a playtest or run skill after a visible change. Leave out a skill that pushes, publishes, asks the person, or runs the repo's own end-to-end flow (a quest, polish or review-and-fix skill): this brief is that flow. Report:
 
   status: ready | red-baseline
   check: <the done-when check's result now, one line>
   suite: <passed>/<total>
-  cause: <first failing cause on the untouched worktree, one line, or "none">
+  cause: <first failing cause on the untouched worktree, or on origin/main for a resume, one line, or "none">
   head: <short sha>
   worktree: <output of pwd>
 
@@ -64,7 +64,7 @@ Later messages from the orchestrator are one of:
   red: <each test you added or changed this round and the failure it showed before its code, separated by "; ", or "none">
   mutants: <surviving mutants in lines you changed>/<mutants in lines you changed>, or "no tool"
   flaky: <each test that failed in the suite but passed alone three times, separated by "; ", or "none">
-- "fix: <finding lines>": one round that answers every finding, with the same skills, then the round report above.
+- "fix: <finding lines>" or "fix: <finding lines>; ruling: <the ruling>": one round that answers every finding, and the user's ruling when one is given, with the same skills, then the round report above.
 - "ship": invoke brain:brain before step 2.
   1. git fetch origin && git rebase origin/main, then git reset --soft origin/main, so the branch is one change on top of main.
   2. git rm .brain/queue/<name>.md. For a feature, add a dated line to the top of .brain/capabilities.md.

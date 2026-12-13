@@ -51,8 +51,10 @@ blueprint:
       to:
         - stage: close
           when: 'The baseline report says `status: red-baseline`, and the red-suite defect is on origin/main.'
+        - stage: fix
+          when: 'The baseline report says `status: ready`, and the item resumes: it has a resume line and step 4 found its branch.'
         - stage: round
-          when: 'The baseline report says `status: ready`.'
+          when: 'The baseline report says `status: ready`, and the item does not resume: it has no resume line, or step 4 found no branch.'
     round:
       worker: builder
       x-brain:
@@ -72,19 +74,19 @@ blueprint:
       worker: reviewer
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its first pass; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
+      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its first pass, with the reviewers in parallel; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
         - stage: fix
-          when: 'A first-pass report lists a Critical or Important line under `findings:`.'
+          when: 'A first-pass report lists a Critical or Important `fix` line under `findings:`.'
         - stage: ship
-          when: The first pass lists no Critical or Important finding.
+          when: The first pass lists no Critical or Important `fix` finding.
     fix:
       worker: builder
       x-brain:
         kind: build
-      prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix round, `fix:` with the findings, then `round` until a report passes.
+      prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix round, `fix:` with the findings (on a resume, with the ruling), then `round` until a report passes.
       to:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
@@ -96,14 +98,40 @@ blueprint:
       worker: reviewer
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix check; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
+      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix check, with the reviewers in parallel; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
         - stage: stuck
-          when: 'A fix-check report lists a Critical or Important line under `findings:`.'
+          when: 'A fix-check report under `findings:` repeats a `fix` finding, or lists a `fix` finding on a line the fix round did not write.'
+        - stage: fix-2
+          when: 'At least one Critical or Important `fix` line is under `findings:`, every such line is new and on a line the fix round wrote, and the fix check lists no repeated `fix` finding and no `fix` finding on a line the fix round did not write.'
         - stage: ship
-          when: The fix check lists no Critical or Important finding.
+          when: The fix check lists no Critical or Important `fix` finding, no repeated `fix` finding and no `fix` finding on a line the fix round did not write.
+    fix-2:
+      worker: builder
+      x-brain:
+        kind: build
+      prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its second fix round, `fix:` with the fix check's findings, then `round` until a report passes.
+      to:
+        - stage: stuck
+          when: 'The round report says `status: needs-approval`.'
+        - stage: stuck
+          when: 'Three round reports in a row made no progress, neither `suite:` passing more tests nor `cause:` changing.'
+        - stage: fix-check-2
+          when: 'The round report says `status: pass`.'
+    fix-check-2:
+      worker: reviewer
+      x-brain:
+        kind: review
+      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its second fix check, limited to the second fix round''s lines, with the reviewers in parallel; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
+      to:
+        - stage: stuck
+          when: 'One reviewer reported `findings: reviewer failed` twice.'
+        - stage: stuck
+          when: 'A second-fix-check report lists a Critical or Important `fix` line under `findings:`, repeats a `fix` finding, or lists a `fix` finding on a line the second fix round did not write.'
+        - stage: ship
+          when: The second fix check lists no Critical or Important `fix` finding, no repeated `fix` finding and no `fix` finding on a line the second fix round did not write.
     ship:
       worker: builder
       x-brain:
