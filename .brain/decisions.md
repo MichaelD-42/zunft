@@ -66,3 +66,6 @@ zunft's setup names the source tracker (urbar's backlog or GitHub Issues) in `do
 
 ## 2026-12-12: The factory creates and closes GitHub issues unattended when GitHub is the source tracker
 With a GitHub source, flaky reports publish through `gh issue create`, a stuck item is commented on its source issue and relabelled `needs-triage`, and a ship closes the source issue, all after the push and with no human in the loop, only on the repo being built. The factory already pushes to `main` unattended, so this is the same trust level. zunft ships only the GitHub mapping and reuses the brain's for the backlog. Lost: a human look before anything appears on the issue tracker.
+
+## 2026-12-13: zunft's skills are `work`, `refine` and `setup`; roles, worker files and report fields keep their English names
+The factory skill becomes `/zunft:work`, refine keeps its name, the planned setup skill is `/zunft:setup`; no alias stubs, since nothing outside zunft calls the old names, and a README table maps `/brain:*` and `/zunft:factory` to the new names. Theming stops at skill names because agents parse role names, report fields and OFS keys, where a second name costs clarity. Lost: German guild names (werkstatt, zuschnitt) and themed role names.
