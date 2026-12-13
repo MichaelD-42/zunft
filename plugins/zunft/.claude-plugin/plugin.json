@@ -1,7 +1,7 @@
 {
   "name": "zunft",
   "description": "Software factory: refine backlog items into .brain/queue/ and build them through builder and reviewer subagents to trunk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "Michael Dold"
   },

@@ -2,7 +2,6 @@ The first pass starts these reviewers in parallel, each as a fresh subagent (`ge
 
 - `mattpocock-skills:code-review`.
 - Claude Code's built-in `code-review` at its default level, never max or ultra.
-- `ponytail:ponytail-review`.
 
 Skip a reviewer whose skill is not installed. Once every reviewer has reported, remove the worktree each `worktree:` line names with `git worktree remove`, then delete its `branch:` with `git branch -D`. A reviewer whose report says `findings: reviewer failed` runs again as `workers/reviewer/worker.md` says.
 

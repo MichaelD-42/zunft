@@ -430,6 +430,20 @@ class PilotFixesTest(unittest.TestCase):
         self.assertIn("Once every reviewer has reported, remove the worktree", stage("review"))
 
 
+class TwoReviewersTest(unittest.TestCase):
+    """Spec 2026-12-13-two-reviewers: ponytail-review reported 2 lone blocking spots in 112 runs."""
+
+    def test_the_first_pass_runs_pocock_and_the_built_in_review(self):
+        listed = re.findall(r"(?m)^- (.+)\.$", stage("review"))
+        self.assertEqual(len(listed), 2, listed)
+        self.assertIn("`mattpocock-skills:code-review`", listed[0])
+        self.assertIn("built-in `code-review`", listed[1])
+
+    def test_no_stage_runs_ponytail_review(self):
+        for name in blueprint()["stages"]:
+            self.assertNotIn("ponytail-review", stage(name), name)
+
+
 class OneHomeTest(unittest.TestCase):
     """Spec "One home per rule": a rule written in two places drifts when a fix lands in one of them."""
 

@@ -19,9 +19,6 @@ They encode one person's style and name other private projects, and Claude Code 
 ## 2026-12-06: The factory session orchestrates; one resumed builder subagent per item does the work
 A `/loop` session that builds every item itself fills its context with code, test output and findings over hours of running. So the orchestrator only dispatches and reads short reports, and one builder subagent per item does the building, fixing and shipping. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.
 
-## 2026-12-11: Factory review is Pocock, the built-in `code-review` and ponytail, and the second pass checks only the fixes
-In the 0.8.3 runs six reviewers per pass cost 1.5 to 3 times as much as building, three of them found nothing the others missed, and a fresh second full pass found new issues every time, so every large feature went to Stuck. Checking only the fix lets review end. Lost: what a fresh second look would find outside the fix. Replaces: "Factory review runs every review skill, ponytail last, and Minor findings never block".
-
 ## 2026-12-12: Pocock's skills replace superpowers in refine and the factory
 superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion; re-enabling it brings it back.
 
@@ -111,3 +108,6 @@ A plan approved with the spec is part of the approved design, and superpowers is
 
 ## 2026-12-13: Pocock and ponytail stay plugins, pinned by the versions the factory last ran on
 Their skills are part of the factory's protocol, so an upstream release is an unreviewed protocol change; copying them in would stop the loop improving as they do and make the reviewers zunft's own. `doctor.py` names the tested versions, and sync reports a changed one each iteration without stopping. Lost: a guarantee; doctor only reports. See `.brain/specs/2026-12-13-dependency-pinning-design.md`.
+
+## 2026-12-13: Factory review is Pocock and the built-in `code-review`, and a fix check reruns only the reviewers with `fix` findings
+Across 112 runs in four repos, ponytail-review reported 2 blocking spots the other two missed, at 7.2M tokens; Pocock and the built-in reported 44 and 46 of their own. The builder still invokes `ponytail:ponytail`. A fix check still reviews only the fix, because a fresh full pass found new issues every time. Lost: ponytail-review's rare lone catches and its Minor simplification findings. Replaces: "Factory review is Pocock, the built-in `code-review` and ponytail, and the second pass checks only the fixes". See `.brain/specs/2026-12-13-two-reviewers-design.md`.
