@@ -9,6 +9,7 @@ dependencies = []
 dev = [
     "cosmic-ray>=8.9.0",
     "pytest>=9",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.uv]

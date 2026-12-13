@@ -69,3 +69,9 @@ With a GitHub source, flaky reports publish through `gh issue create`, a stuck i
 
 ## 2026-12-13: zunft's skills are `work`, `refine` and `setup`; roles, worker files and report fields keep their English names
 The factory skill becomes `/zunft:work`, refine keeps its name, the planned setup skill is `/zunft:setup`; no alias stubs, since nothing outside zunft calls the old names, and a README table maps `/brain:*` and `/zunft:factory` to the new names. Theming stops at skill names because agents parse role names, report fields and OFS keys, where a second name costs clarity. Lost: German guild names (werkstatt, zuschnitt) and themed role names.
+
+## 2026-12-13: The default blueprint's close stage is "Before the next iteration", and a `when` names a report field as `` `<field>:` ``
+Item 004 describes SKILL.md as origin/main holds it, where 001's tracker close is not built, so `close` runs the closing report and ends the iteration; 001's close operations join it when 001 ships. Writing each field a transition reads as `` `<field>: ...` `` in backticks lets a test, and invariant 7 of `factory_check.py`, find field names in prose conditions. Lost: free wording of field names in transitions.
+
+## 2026-12-13: In the default blueprint only `round` leads back to itself; fix-round and reviewer retries live in stage prompts
+The user ruled on 004's fix check: `fix` sends `fix:`, then `round` until a report passes, and a reviewer reporting `findings: reviewer failed` once re-runs inside `review` or `fix-check`, that reviewer only. A self-edge on those stages re-entered the whole pass and made cycles with no `noProgressLimit` stage, which `factory_check.py`'s invariant 1 would flag. Lost: the blueprint graph showing those retries; the prompt carries them.

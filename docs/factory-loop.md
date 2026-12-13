@@ -13,7 +13,7 @@ Backlog ──► [Refine ⟲] ──► Queue ──► [Plan → Build → Val
 
 A bracket is a loop, not a sequence. Its last step is the exit check. A failed check goes back to the loop's first step, and only a passing one leaves the loop.
 
-The steps of each loop, the builder and reviewer reports, the review protocol and the stuck rule are in [the factory skill](../plugins/zunft/skills/factory/SKILL.md).
+The steps of each loop, the review protocol and the stuck rule are in [the factory skill](../plugins/zunft/skills/factory/SKILL.md); the builder, reviewer and note briefs and their reports are in [the worker files](../plugins/zunft/factory/workers/), and [`factory.yaml`](../plugins/zunft/factory/factory.yaml) draws the loop as a blueprint.
 
 ## Running it
 
