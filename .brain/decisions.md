@@ -23,7 +23,7 @@ A `/loop` session that builds every item itself fills its context with code, tes
 In the 0.8.3 runs six reviewers per pass cost 1.5 to 3 times as much as building, three of them found nothing the others missed, and a fresh second full pass found new issues every time, so every large feature went to Stuck. Checking only the fix lets review end. Lost: what a fresh second look would find outside the fix. Replaces: "Factory review runs every review skill, ponytail last, and Minor findings never block".
 
 ## 2026-12-12: Pocock's skills replace superpowers in refine and the factory
-superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion and written plans; re-enabling it brings them back.
+superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion; re-enabling it brings it back.
 
 ## 2026-12-12: The factory is defined as an Open Factory Spec v0.1 blueprint, with our fields under x-brain
 A blueprint makes the loop readable, lets the orchestrator drive it, and gives repos a place for their own stages; OFS supplies the vocabulary and the benchmark idea. Round limits, report fields and push-to-trunk, which OFS cannot express, go under `x-brain`. See `.brain/specs/2026-12-12-factory-blueprint-design.md`. Lost: running on Warp Factories, and validation against OFS's JSON Schemas.
@@ -105,3 +105,9 @@ Items 004 to 010 changed the factory's own prose, and each first pass drew Impor
 
 ## 2026-12-13: urbar pilots `/zunft:work`, and `brain:factory` stops by hand one repo at a time
 zunft's protocol has never run, so one watched repo takes the first loop, and the others keep dotbrain's loop until an item ships there. dotbrain stays installed, because zunft calls `brain:brain`. Two loops on one queue would take the same item, so the user ends `/loop /brain:factory` in a repo before starting `/loop /zunft:work` there; dotbrain itself is not changed. Lost: one cutover date for every repo.
+
+## 2026-12-13: Refine writes the plan itself, from superpowers' and ponytail's sections, attended
+A plan approved with the spec is part of the approved design, and superpowers is disabled while most of `writing-plans` covers execution modes zunft does not use, so refine holds the plan's sections in its own words. Pocock's planning skills cannot be invoked by a model. Lost: upstream improvements to `writing-plans`. Replaces: the written-plans part of "Pocock's skills replace superpowers in refine and the factory". See `.brain/specs/2026-12-13-refine-plans-design.md`.
+
+## 2026-12-13: Pocock and ponytail stay plugins, pinned by the versions the factory last ran on
+Their skills are part of the factory's protocol, so an upstream release is an unreviewed protocol change; copying them in would stop the loop improving as they do and make the reviewers zunft's own. `doctor.py` names the tested versions, and sync reports a changed one each iteration without stopping. Lost: a guarantee; doctor only reports. See `.brain/specs/2026-12-13-dependency-pinning-design.md`.

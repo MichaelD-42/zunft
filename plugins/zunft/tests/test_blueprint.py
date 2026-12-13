@@ -418,6 +418,13 @@ class PilotFixesTest(unittest.TestCase):
         self.assertIn("placeholder files", rules)
         self.assertIn("placeholder files", worker("reviewer")[1])
 
+    def test_sync_reports_what_doctor_does_not_find_ok(self):
+        # Spec 2026-12-13-dependency-pinning: nothing ran doctor, so a changed plugin version went unseen.
+        sync = stage("sync")
+        script = re.search(r"python3 (skills/work/scripts/doctor\.py)", sync)
+        self.assertTrue(script and (PLUGIN / script[1]).is_file())
+        self.assertIn("does not start with `ok `", sync)
+
     def test_reviewer_worktrees_are_removed_after_the_last_report(self):
         # A removal while another reviewer runs meets the sandbox's placeholders and is refused.
         self.assertIn("Once every reviewer has reported, remove the worktree", stage("review"))

@@ -6,7 +6,7 @@ Work for this repo lives in `.brain/`, not in GitHub Issues or `.scratch/`.
 ## Conventions
 
 - An untriaged or unrefined item is one `- [ ] <title>` line at the top of `.brain/backlog.md`, newest first. Its triage state is a trailing tag, for example `- [ ] <title> (needs-info: <what is missing>)` (see `triage-labels.md`).
-- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes: `# title`, then `kind:`, `done when:` and `spec:` lines, then goal, constraints and `Tests:`. The factory (`/loop /brain:factory`) builds the lowest name first.
+- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes: `# title`, then `kind:`, `done when:`, `spec:` and `plan:` lines, then goal, constraints and `Tests:`. The factory (`/loop /zunft:work`) builds the lowest name first.
 - A spec goes to `.brain/specs/YYYY-MM-DD-<topic>-design.md`. A single queue file names it in its `spec:` line.
 - One ticket is one queue file. Never put several tickets in one file.
 - Use the brain skill before writing to `.brain/`.

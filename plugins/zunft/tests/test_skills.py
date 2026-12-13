@@ -112,6 +112,40 @@ class ReviewConvergenceTest(unittest.TestCase):
         self.assertTrue(settling and settling[0] < queue_file, steps)
 
 
+class RefinePlanTest(unittest.TestCase):
+    """Spec 2026-12-13-refine-plans: refine names its route and writes the plan; builder and reviewers read it."""
+
+    refine = (SKILLS / "refine/SKILL.md").read_text(encoding="utf-8")
+
+    def steps(self):
+        return [line for line in self.refine.splitlines() if line[:1].isdigit()]
+
+    def test_refine_names_its_route_at_pick(self):
+        pick = next(line for line in self.steps() if "**Pick.**" in line)
+        for route in ("grilling", "prototype", "spec", "plan"):
+            self.assertIn(route, pick)
+
+    def test_refine_writes_a_plan_with_its_sections_for_an_item_with_a_spec(self):
+        plan = next(line for line in self.steps() if "**Spec and plan.**" in line)
+        self.assertIn(".brain/plans/", plan)
+        for section in ("callers, tests, fixtures, config, exports", "each with the test it adds", "review focus"):
+            self.assertIn(section, plan)
+        self.assertNotIn("superpowers", self.refine)
+
+    def test_the_queue_format_names_the_plan_after_the_spec(self):
+        block = self.refine.split("Format:", 1)[1].split("```")[1]
+        self.assertRegex(block, r"(?m)^\s*spec: .*\n\s*plan: <path under \.brain/plans/> \| none$")
+        self.assertIn("`plan:`", (REPO / "docs/agents/issue-tracker.md").read_text(encoding="utf-8"))
+
+    def test_builder_and_reviewer_read_the_plan(self):
+        for name in ("builder", "reviewer"):
+            text = (WORKERS / name / "worker.md").read_text(encoding="utf-8").lower().replace(":", "")
+            self.assertIn("plan <path or none>", text, name)
+        builder = (WORKERS / "builder/worker.md").read_text(encoding="utf-8")
+        self.assertIn("Follow the item's plan", next(line for line in builder.splitlines() if "feature:" in line))
+        self.assertIn("review focus", (WORKERS / "reviewer/worker.md").read_text(encoding="utf-8"))
+
+
 class StuckRulingTest(unittest.TestCase):
     """Decision 2026-12-13: the orchestrator rules once on a stuck item and requeues it."""
 

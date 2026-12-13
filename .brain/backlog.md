@@ -2,7 +2,6 @@
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
 
-- [ ] Build `.brain/specs/2026-12-13-refine-plans-design.md` (refine says how it will refine, writes a plan after the spec, `plan:` line read by builder and reviewers) once urbar has shipped one item on zunft 0.2.0, per the Factory-changes rule; also fix docs/agents/issue-tracker.md:9, which still names `/loop /brain:factory`
 - [ ] Say where `.brain/` comes from on the GitHub Issues path: docs/factory-loop.md:21 and the README Quickstart now start with `/zunft:setup` only, and on that path nothing creates the `.brain/` that refine and the factory write to (Important follow-up, built-in code-review, first pass, item 010-readme)
 - [ ] Warn against running dotbrain's `brain:factory` and `/zunft:work` on the same queue: plugins/zunft/README.md:3 dropped "until cutover this copy is not installed" while the root README says to install zunft now (Important follow-up, built-in code-review, first pass, item 010-readme)
 - [ ] Protect a ruling the user wrote into a resettled item: plugins/zunft/skills/work/SKILL.md:58 the ruling's limits do not stop the orchestrator overturning the user's own ruling on a refined, resumed item (Important follow-up, built-in code-review, fix check, item 008-stuck-resolution)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the factory's prerequisites: one `ok <what>` or `missing <what>: <fix>` line each. Always exits 0."""
+"""Check the factory's prerequisites: one `ok <what>`, `missing <what>: <fix>` or `changed <what>: <fix>` line each. Always exits 0."""
 
 import json
 import os
@@ -7,6 +7,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+# The versions the factory last ran a loop on: their skills' text is part of its protocol.
+TESTED = {"mattpocock-skills": "1.3.1", "ponytail": "5.3.3"}
 
 
 def lines(path):
@@ -68,11 +71,31 @@ def plugins_check():
     return not off, what, "install and enable with /plugin"
 
 
+def versions_check():
+    try:
+        plugins = json.loads((Path.home() / ".claude/plugins/installed_plugins.json").read_text(encoding="utf-8")).get(
+            "plugins", {}
+        )
+        installed = {}
+        for key, entries in plugins.items():
+            installed.setdefault(key.partition("@")[0], set()).update(e["version"] for e in entries)
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        installed = {}
+    found = {name: sorted(installed[name]) for name in TESTED if installed.get(name)}
+    changed = [f"{n} {', '.join(v)} (tested {TESTED[n]})" for n, v in found.items() if v != [TESTED[n]]]
+    if changed:
+        fix = "read each release's changes, run a loop on it, then raise TESTED in doctor.py"
+        return "changed", "; ".join(changed), fix
+    what = ", ".join(f"{n} {v[0]}" for n, v in found.items())
+    return True, f"{what} as tested" if found else "no plugin versions to compare", ""
+
+
 def doctor(root):
-    """One line per prerequisite of the factory: `ok <what>` or `missing <what>: <fix>`. Always exits 0."""
+    """One line per prerequisite of the factory: `ok <what>`, or `missing` or `changed <what>: <fix>`. Always exits 0."""
     gh = bool(shutil.which("gh")), "gh on PATH", "install the GitHub CLI (https://cli.github.com), then gh auth login"
-    for passed, what, fix in (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check()):
-        print(f"ok {what}" if passed else f"missing {what}: {fix}")
+    checks = (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check(), versions_check())
+    for passed, what, fix in checks:
+        print(f"ok {what}" if passed is True else f"{passed or 'missing'} {what}: {fix}")
 
 
 if sys.argv[1:]:

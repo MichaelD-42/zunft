@@ -65,6 +65,13 @@ class DoctorTest(TempDirCase):
             (self.bin / name).write_text("", encoding="utf-8")
             (self.bin / name).chmod(0o755)
         self.settings({"mattpocock-skills@claude-plugins-official": True, "ponytail@ponytail": True})
+        self.installed({"mattpocock-skills@claude-plugins-official": ["1.3.1"], "ponytail@ponytail": ["5.3.3"]})
+
+    def installed(self, versions):
+        p = self.home / ".claude/plugins/installed_plugins.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        plugins = {k: [{"scope": "user", "version": v} for v in vs] for k, vs in versions.items()}
+        p.write_text(json.dumps({"version": 2, "plugins": plugins}), encoding="utf-8")
 
     def doctor(self, path=None, cwd=None, **env):
         path = path or str(self.bin) + os.pathsep + os.environ["PATH"]
@@ -75,13 +82,13 @@ class DoctorTest(TempDirCase):
     def test_all_ok(self):
         self.ready()
         out = self.doctor()
-        self.assertEqual(len(out), 5, out)
+        self.assertEqual(len(out), 6, out)
         for line in out:
             self.assertTrue(line.startswith("ok "), line)
 
     def test_missing_origin(self):
         out = self.doctor()
-        self.assertEqual(len(out), 5, out)
+        self.assertEqual(len(out), 6, out)
         self.assertEqual(out[0], "missing origin remote: git remote add origin <url>")
 
     def test_origin_without_main_ref(self):
@@ -164,6 +171,27 @@ class DoctorTest(TempDirCase):
         self.assertTrue(line.startswith("missing ponytail enabled in ~/.claude/settings.json: "), line)
         (self.home / ".claude/settings.json").unlink()
         self.assertIn("missing mattpocock-skills, ponytail enabled", self.doctor()[4])
+
+    def test_plugin_versions_as_tested(self):
+        self.ready()
+        self.assertEqual(self.doctor()[5], "ok mattpocock-skills 1.3.1, ponytail 5.3.3 as tested")
+
+    def test_a_changed_plugin_version_is_named(self):
+        # Spec 2026-12-13-dependency-pinning: an upstream release changes the protocol, so the loop shows it.
+        self.ready()
+        self.installed(
+            {"mattpocock-skills@claude-plugins-official": ["1.3.1", "1.4.0"], "ponytail@ponytail": ["5.3.3"]}
+        )
+        line = self.doctor()[5]
+        self.assertTrue(line.startswith("changed mattpocock-skills 1.3.1, 1.4.0 (tested 1.3.1): "), line)
+        self.assertIn("TESTED", line)
+
+    def test_an_uninstalled_or_unreadable_plugin_is_left_to_the_enabled_line(self):
+        self.ready()
+        self.installed({"ponytail@ponytail": ["5.3.3"]})
+        self.assertEqual(self.doctor()[5], "ok ponytail 5.3.3 as tested")
+        (self.home / ".claude/plugins/installed_plugins.json").write_text("{", encoding="utf-8")
+        self.assertEqual(self.doctor()[5], "ok no plugin versions to compare")
 
     def test_an_argument_prints_usage(self):
         r = run(self.repo, "extra")
