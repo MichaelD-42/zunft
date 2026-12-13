@@ -67,10 +67,13 @@ class DoctorTest(TempDirCase):
         self.settings({"mattpocock-skills@claude-plugins-official": True, "ponytail@ponytail": True})
         self.installed({"mattpocock-skills@claude-plugins-official": ["1.3.1"], "ponytail@ponytail": ["5.3.3"]})
 
-    def installed(self, versions):
+    def installed(self, versions, elsewhere=()):
+        """User-scope installs of `versions`, plus local-scope ones in another project for each (key, version)."""
         p = self.home / ".claude/plugins/installed_plugins.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         plugins = {k: [{"scope": "user", "version": v} for v in vs] for k, vs in versions.items()}
+        for k, v in elsewhere:
+            plugins.setdefault(k, []).append({"scope": "local", "projectPath": str(self.root / "other"), "version": v})
         p.write_text(json.dumps({"version": 2, "plugins": plugins}), encoding="utf-8")
 
     def doctor(self, path=None, cwd=None, **env):
@@ -168,7 +171,7 @@ class DoctorTest(TempDirCase):
         self.ready()
         self.settings({"mattpocock-skills@claude-plugins-official": True, "ponytail@ponytail": False})
         line = self.doctor()[4]
-        self.assertTrue(line.startswith("missing ponytail enabled in ~/.claude/settings.json: "), line)
+        self.assertTrue(line.startswith("missing ponytail enabled in the Claude Code settings: "), line)
         (self.home / ".claude/settings.json").unlink()
         self.assertIn("missing mattpocock-skills, ponytail enabled", self.doctor()[4])
 
@@ -187,6 +190,29 @@ class DoctorTest(TempDirCase):
         self.assertIn("TESTED", line)
         self.installed({"mattpocock-skills@claude-plugins-official": ["1.3.1"], "ponytail@ponytail": ["5.2.0"]})
         self.assertTrue(self.doctor()[5].startswith("changed ponytail 5.2.0 (tested 5.3.3): "))
+
+    def test_only_this_repos_installs_count(self):
+        # zunft's own install is local-scoped to urbar; another project's install says nothing about this repo.
+        self.ready()
+        tested = {"mattpocock-skills@claude-plugins-official": ["1.3.1"], "ponytail@ponytail": ["5.3.3"]}
+        self.installed(tested, elsewhere=[("ponytail@ponytail", "9.9.9")])
+        self.assertEqual(self.doctor()[5], "ok mattpocock-skills 1.3.1, ponytail 5.3.3 as tested")
+        p = self.home / ".claude/plugins/installed_plugins.json"
+        data = json.loads(p.read_text(encoding="utf-8"))
+        data["plugins"]["ponytail@ponytail"] = [{"scope": "project", "projectPath": str(self.repo), "version": "9.9.9"}]
+        p.write_text(json.dumps(data), encoding="utf-8")
+        self.assertTrue(self.doctor()[5].startswith("changed ponytail 9.9.9 (tested 5.3.3): "))
+
+    def test_a_plugin_enabled_in_the_repos_settings_counts(self):
+        self.ready()
+        self.settings({"mattpocock-skills@claude-plugins-official": True})
+        for name in ("settings.json", "settings.local.json"):
+            with self.subTest(name):
+                local = self.repo / ".claude" / name
+                local.parent.mkdir(exist_ok=True)
+                local.write_text(json.dumps({"enabledPlugins": {"ponytail@ponytail": True}}), encoding="utf-8")
+                self.assertEqual(self.doctor()[4], "ok mattpocock-skills, ponytail enabled in the Claude Code settings")
+                local.unlink()
 
     def test_an_uninstalled_or_unreadable_plugin_is_left_to_the_enabled_line(self):
         self.ready()

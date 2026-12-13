@@ -9,13 +9,14 @@ import subprocess
 import sys
 
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
-LOCATION = re.compile(r"(?<!\S)(\S+):(\d+)(?!\S)")
+# A path may open with "(" and a line number may end in ",;:)"; a path holds no ":", so x.py:12:5 is line 12.
+LOCATION = re.compile(r"(?<![^\s(])([^\s(:]+):(\d+)(?![^\s,;:)])")
 
 
 def written(noted, branch):
     """{path: {line numbers}} that the diff adds or changes on the branch side."""
     diff = subprocess.run(
-        ["git", "diff", "-U0", "--no-color", "--no-ext-diff", f"{noted}..{branch}"],
+        ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", f"{noted}..{branch}"],
         capture_output=True,
         encoding="utf-8",
     )
@@ -39,9 +40,9 @@ def main(args):
     lines = written(*args)
     for finding in sys.stdin.read().splitlines():
         if finding.strip():
-            m = LOCATION.search(finding)
-            # A finding with no <file>:<line> cannot be placed in the round, so it counts as outside.
-            inside = bool(m) and int(m[2]) in lines.get(m[1], ())
+            # The `fix:` tag may cite another file first, so any written location places the finding; one with no
+            # <file>:<line> cannot be placed in the round, so it counts as outside.
+            inside = any(int(n) in lines.get(path, ()) for path, n in LOCATION.findall(finding))
             print(("in " if inside else "out ") + finding)
 
 

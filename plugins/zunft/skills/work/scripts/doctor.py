@@ -58,20 +58,26 @@ def exclude_check(root):
     return True, what, ""
 
 
-def plugins_check():
-    try:
-        enabled = json.loads((Path.home() / ".claude/settings.json").read_text(encoding="utf-8")).get(
-            "enabledPlugins", {}
-        )
-    except (OSError, ValueError, AttributeError):
-        enabled = {}
-    on = {k.partition("@")[0] for k, v in enabled.items() if v is True} if isinstance(enabled, dict) else set()
+def plugins_check(root):
+    enabled = {}
+    # Claude Code's order: the repo's settings override the user's, and settings.local.json overrides both.
+    for path in (
+        Path.home() / ".claude/settings.json",
+        root / ".claude/settings.json",
+        root / ".claude/settings.local.json",
+    ):
+        try:
+            found = json.loads(path.read_text(encoding="utf-8")).get("enabledPlugins", {})
+            enabled.update(found if isinstance(found, dict) else {})
+        except (OSError, ValueError, AttributeError):
+            pass
+    on = {k.partition("@")[0] for k, v in enabled.items() if v is True}
     off = [n for n in ("mattpocock-skills", "ponytail") if n not in on]
-    what = f"{', '.join(off) or 'mattpocock-skills, ponytail'} enabled in ~/.claude/settings.json"
+    what = f"{', '.join(off) or 'mattpocock-skills, ponytail'} enabled in the Claude Code settings"
     return not off, what, "install and enable with /plugin"
 
 
-def versions_line():
+def versions_line(root):
     """`ok` when each installed dependency is the version in TESTED, else `changed` naming each one that is not."""
     try:
         plugins = json.loads((Path.home() / ".claude/plugins/installed_plugins.json").read_text(encoding="utf-8")).get(
@@ -79,7 +85,9 @@ def versions_line():
         )
         installed = {}
         for key, entries in plugins.items():
-            installed.setdefault(key.partition("@")[0], set()).update(e["version"] for e in entries)
+            # An install scoped to another project says nothing about this repo.
+            mine = [e for e in entries if e.get("scope") == "user" or e.get("projectPath") == str(root)]
+            installed.setdefault(key.partition("@")[0], set()).update(e["version"] for e in mine)
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         installed = {}
     found = {name: sorted(installed[name]) for name in TESTED if installed.get(name)}
@@ -93,9 +101,9 @@ def versions_line():
 def doctor(root):
     """One line per prerequisite of the factory: `ok <what>`, or `missing` or `changed <what>: <fix>`. Always exits 0."""
     gh = bool(shutil.which("gh")), "gh on PATH", "install the GitHub CLI (https://cli.github.com), then gh auth login"
-    for passed, what, fix in (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check()):
+    for passed, what, fix in (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check(root)):
         print(f"ok {what}" if passed else f"missing {what}: {fix}")
-    print(versions_line())
+    print(versions_line(root))
 
 
 if sys.argv[1:]:

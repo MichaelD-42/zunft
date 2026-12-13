@@ -64,6 +64,27 @@ class FixLinesTest(unittest.TestCase):
             [f"{mark} {f}" for mark, f in zip(["in", "out", "in", "in", "out", "out"], findings)],
         )
 
+    def test_any_location_in_the_line_places_it(self):
+        # The `fix:` tag may cite the broken rule's file first; a location may end in punctuation.
+        findings = [
+            "Important fix: breaks .brain/spec.md:12 a.py:3 changed line",
+            "Important fix: breaks the spec a.py:3, the changed line",
+            "Important fix: breaks the spec (a.py:3) the changed line",
+            "Minor follow-up a.py:5; at 18:47 the run stopped",
+        ]
+        self.assertEqual(
+            self.run_script(findings).stdout.splitlines(),
+            [f"{mark} {f}" for mark, f in zip(["in", "in", "in", "out"], findings)],
+        )
+
+    def test_a_non_ascii_path_is_read(self):
+        git(self.repo, "switch", "-q", "factory/x")
+        self.write("café.py", ["x"])
+        git(self.repo, "add", "café.py")
+        git(self.repo, "commit", "-qm", "umlaut")
+        git(self.repo, "switch", "-q", "main")
+        self.assertEqual(self.run_script(["Minor follow-up café.py:1 y"]).stdout, "in Minor follow-up café.py:1 y\n")
+
     def test_a_line_just_past_a_hunk_is_out(self):
         self.assertEqual(
             self.run_script(["Important fix: x a.py:4 after the change"]).stdout,

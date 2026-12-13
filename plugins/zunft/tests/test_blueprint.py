@@ -407,7 +407,11 @@ class PilotFixesTest(unittest.TestCase):
 
     def test_a_fix_round_mutates_only_the_lines_since_its_last_report(self):
         rule = next(line for line in worker("builder")[1].splitlines() if "mutation testing (" in line)
-        self.assertIn('in a round that answers "fix:", those since the head of your last report', rule)
+        # A retried `round` inside a fix round keeps the scope: it does not answer `fix:` itself.
+        self.assertIn(
+            'in a fix round, from a "fix:" message until a report passes, those since the head of your last report',
+            rule,
+        )
 
     def test_the_builder_changes_files_with_edit_or_write(self):
         # factory_runs.py checks test-first order from Edit and Write calls only.
@@ -416,7 +420,8 @@ class PilotFixesTest(unittest.TestCase):
     def test_the_sandbox_placeholders_are_in_the_rules_and_the_reviewer_brief(self):
         rules = SKILL.read_text(encoding="utf-8").split("## Rules", 1)[1].split("## ", 1)[0]
         self.assertIn("placeholder files", rules)
-        self.assertIn("placeholder files", worker("reviewer")[1])
+        # The reviewer never gets the Rules section, so its own line names the files.
+        self.assertIn("`.bashrc`, `.mcp.json`, `.claude/`", worker("reviewer")[1])
 
     def test_sync_reports_what_doctor_does_not_find_ok(self):
         # Spec 2026-12-13-dependency-pinning: nothing ran doctor, so a changed plugin version went unseen.
@@ -424,6 +429,9 @@ class PilotFixesTest(unittest.TestCase):
         script = re.search(r"python3 (skills/work/scripts/doctor\.py)", sync)
         self.assertTrue(script and (PLUGIN / script[1]).is_file())
         self.assertIn("does not start with `ok `", sync)
+
+    def test_sync_leaves_the_exclude_line_to_doctor(self):
+        self.assertNotIn(".git/info/exclude", stage("sync"))
 
     def test_reviewer_worktrees_are_removed_after_the_last_report(self):
         # A removal while another reviewer runs meets the sandbox's placeholders and is refused.

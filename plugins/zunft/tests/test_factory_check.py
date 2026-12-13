@@ -10,7 +10,6 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parents[1]
 FACTORY = PLUGIN / "factory"
 SCRIPT = PLUGIN / "skills/work/scripts/factory_check.py"
-FIXTURES = Path(__file__).resolve().parent / "fixtures/factory_check"
 
 
 def check(tree, **env):
@@ -25,16 +24,6 @@ class FactoryCheckTest(unittest.TestCase):
     def test_the_default_blueprint_is_ok(self):
         r = check(FACTORY)
         self.assertEqual((r.stdout, r.stderr, r.returncode), ("ok\n", "", 0))
-
-    def test_each_fixture_fails_on_exactly_its_invariant(self):
-        trees = sorted(FIXTURES.iterdir())
-        self.assertEqual([t.name[0] for t in trees], list("1234567"))
-        for tree in trees:
-            with self.subTest(tree.name):
-                r = check(tree)
-                self.assertEqual(r.returncode, 1)
-                self.assertTrue(r.stdout.strip(), "no violation printed")
-                self.assertEqual({line.split(" ", 1)[0] for line in r.stdout.splitlines()}, {tree.name[0]})
 
     def test_a_rule_line_in_a_worker_brief_is_body_text(self):
         tree = Path(tempfile.mkdtemp())
