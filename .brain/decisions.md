@@ -102,3 +102,6 @@ A ruling made from the reports, applied through the resume path, keeps the orche
 
 ## 2026-12-13: A principle alone does not make a finding on a Markdown file `fix`
 Items 004 to 010 changed the factory's own prose, and each first pass drew Important findings against broad principles, which sent them through fix rounds and into stuck. On a `.md` file only the item's done-when, its spec, a recorded decision or a rubric makes a finding `fix`; the rest are follow-ups. Code keeps the principle clause. Lost: a prose change held to the principles before it ships.
+
+## 2026-12-13: urbar pilots `/zunft:work`, and `brain:factory` stops by hand one repo at a time
+zunft's protocol has never run, so one watched repo takes the first loop, and the others keep dotbrain's loop until an item ships there. dotbrain stays installed, because zunft calls `brain:brain`. Two loops on one queue would take the same item, so the user ends `/loop /brain:factory` in a repo before starting `/loop /zunft:work` there; dotbrain itself is not changed. Lost: one cutover date for every repo.
