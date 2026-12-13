@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Refine
 
-Refine turns one ticket of the source tracker into one file in `.brain/queue/`. It reaches the source tracker only through the tracker mapping in `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`, which `/zunft:setup` writes. The factory (`/loop /zunft:factory`) builds queue files without asking the user anything. So this session is where the user approves what gets built: the design, the exit check and the test boundaries. A queue file that leaves a question open is not ready.
+Refine turns one ticket of the source tracker into one file in `.brain/queue/`. It reaches the source tracker only through the tracker mapping in `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`, which `/zunft:setup` writes. The factory (`/loop /zunft:work`) builds queue files without asking the user anything. So this session is where the user approves what gets built: the design, the exit check and the test boundaries. A queue file that leaves a question open is not ready.
 
 Run it with the user, one item at a time. Each step ends on a condition you can check.
 

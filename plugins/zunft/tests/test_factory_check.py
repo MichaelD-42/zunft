@@ -9,7 +9,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
 FACTORY = PLUGIN / "factory"
-SCRIPT = PLUGIN / "skills/factory/scripts/factory_check.py"
+SCRIPT = PLUGIN / "skills/work/scripts/factory_check.py"
 FIXTURES = Path(__file__).resolve().parent / "fixtures/factory_check"
 
 

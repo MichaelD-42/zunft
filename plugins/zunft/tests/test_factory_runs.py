@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills/factory/scripts/factory_runs.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/work/scripts/factory_runs.py"
 
 
 def user(text):

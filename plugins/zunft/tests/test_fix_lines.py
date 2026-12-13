@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills/factory/scripts/fix_lines.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/work/scripts/fix_lines.py"
 
 
 def git(repo, *args):

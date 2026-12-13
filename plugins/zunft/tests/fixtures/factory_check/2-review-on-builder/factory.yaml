@@ -1,4 +1,4 @@
-# The factory's loop as Open Factory Spec v0.1 data; skills/factory/SKILL.md is still the procedure each stage names.
+# The factory's loop as Open Factory Spec v0.1 data; skills/work/SKILL.md is still the procedure each stage names.
 # A `when` names a report field as `<field>:`, declared in a worker's x-brain.report.
 schemaVersion: "0.1"
 name: zunft
@@ -11,19 +11,19 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 1, Sync, of skills/factory/SKILL.md.
+      prompt: Run Iteration step 1, Sync, of skills/work/SKILL.md.
       to: ci
     ci:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 2, CI, of skills/factory/SKILL.md.
+      prompt: Run Iteration step 2, CI, of skills/work/SKILL.md.
       to: pick
     pick:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 3, Pick, of skills/factory/SKILL.md.
+      prompt: Run Iteration step 3, Pick, of skills/work/SKILL.md.
       to:
         - stage: close
           when: The queue on origin/main holds no item.
@@ -33,7 +33,7 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Iteration step 4, Recovery check, of skills/factory/SKILL.md.
+      prompt: Run Iteration step 4, Recovery check, of skills/work/SKILL.md.
       to:
         - stage: stuck
           when: A stale worktree holds the item's branch and git worktree remove refuses it.
@@ -43,7 +43,7 @@ blueprint:
       worker: builder
       x-brain:
         kind: build
-      prompt: Run Iteration step 5, Builder, of skills/factory/SKILL.md.
+      prompt: Run Iteration step 5, Builder, of skills/work/SKILL.md.
       to:
         - stage: close
           when: 'The baseline report says `status: red-baseline`, and the red-suite defect is on origin/main.'
@@ -54,7 +54,7 @@ blueprint:
       x-brain:
         kind: build
         noProgressLimit: 3
-      prompt: Run Iteration step 6, Rounds, of skills/factory/SKILL.md.
+      prompt: Run Iteration step 6, Rounds, of skills/work/SKILL.md.
       to:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
@@ -68,7 +68,7 @@ blueprint:
       worker: reviewer
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its first pass; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
+      prompt: 'Run Iteration step 7, Review, of skills/work/SKILL.md, its first pass; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
@@ -80,7 +80,7 @@ blueprint:
       worker: builder
       x-brain:
         kind: build
-      prompt: Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix round, `fix:` with the findings, then `round` until a report passes.
+      prompt: Run Iteration step 7, Review, of skills/work/SKILL.md, its fix round, `fix:` with the findings, then `round` until a report passes.
       to:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
@@ -92,7 +92,7 @@ blueprint:
       worker: builder
       x-brain:
         kind: review
-      prompt: 'Run Iteration step 7, Review, of skills/factory/SKILL.md, its fix check; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
+      prompt: 'Run Iteration step 7, Review, of skills/work/SKILL.md, its fix check; a reviewer that reports `findings: reviewer failed` once runs once more, that reviewer only.'
       to:
         - stage: stuck
           when: 'One reviewer reported `findings: reviewer failed` twice.'
@@ -104,7 +104,7 @@ blueprint:
       worker: builder
       x-brain:
         kind: ship
-      prompt: Run Iteration step 8, Ship, of skills/factory/SKILL.md; the builder runs the commands the repo's CI config runs, then pushes.
+      prompt: Run Iteration step 8, Ship, of skills/work/SKILL.md; the builder runs the commands the repo's CI config runs, then pushes.
       to:
         - stage: close
           when: 'The ship report says `pushed:` with the sha origin/main shows.'
@@ -114,11 +114,11 @@ blueprint:
       worker: orchestrator
       x-brain:
         kind: control
-      prompt: Run Before the next iteration, of skills/factory/SKILL.md.
+      prompt: Run Before the next iteration, of skills/work/SKILL.md.
       to: end
     stuck:
       worker: note
       x-brain:
         kind: note
-      prompt: Run Stuck, of skills/factory/SKILL.md, through its note procedure.
+      prompt: Run Stuck, of skills/work/SKILL.md, through its note procedure.
       to: close

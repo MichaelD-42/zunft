@@ -31,7 +31,7 @@ class SkillsTest(unittest.TestCase):
 
     def test_frontmatter(self):
         found = {p.parent.name: frontmatter(p) for p in SKILLS.glob("*/SKILL.md")}
-        self.assertEqual(set(found), {"refine", "factory", "setup"})
+        self.assertEqual(set(found), {"refine", "work", "setup"})
         for name, meta in found.items():
             self.assertEqual(meta.get("name"), name)
             self.assertTrue(meta.get("description"), name)
@@ -39,7 +39,7 @@ class SkillsTest(unittest.TestCase):
         for name in ("refine", "setup"):
             self.assertEqual(found[name].get("disable-model-invocation"), "true", name)
         # /loop re-invokes its prompt through the Skill tool, which refuses a skill with this flag.
-        self.assertNotIn("disable-model-invocation", found["factory"])
+        self.assertNotIn("disable-model-invocation", found["work"])
 
     def test_setup_stages_each_file_before_its_commit(self):
         # A pathspec commit skips an untracked file, so a template copied in fresh needs `git add` first.
@@ -67,7 +67,7 @@ class SkillsTest(unittest.TestCase):
 
     def test_factory_never_retries_a_note_procedure_or_tracker_operation(self):
         # Ruling 2026-12-13: a failed note ends the iteration; each tracker operation checks the issue before it writes.
-        for path in [SKILLS / "factory/SKILL.md", *STAGES.glob("*.md"), *WORKERS.glob("*/worker.md")]:
+        for path in [SKILLS / "work/SKILL.md", *STAGES.glob("*.md"), *WORKERS.glob("*/worker.md")]:
             for sentence in re.split(r"(?<=\.)\s", path.read_text(encoding="utf-8")):
                 if re.search(r"note procedure|tracker operation", sentence):
                     self.assertNotRegex(sentence, r"(?i)\b(once more|again|retr(y|ies|ied)|re-?run)\b", path)
@@ -204,7 +204,8 @@ class DocsTest(unittest.TestCase):
 
     def test_zunft_skills_exist(self):
         for doc in self.docs:
-            for skill in re.findall(r"/zunft:([\w-]+)", self.read(doc)):
+            # A table row's first cell may name an old command, as the plugin README's "Old names" table does.
+            for skill in re.findall(r"/zunft:([\w-]+)", re.sub(r"(?m)^\| `[^`]*` \|", "|", self.read(doc))):
                 self.assertTrue((SKILLS / skill / "SKILL.md").is_file(), f"{doc}: /zunft:{skill}")
 
     def test_readme_shell_commands_are_the_ci_commands(self):

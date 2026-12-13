@@ -5,7 +5,7 @@ Work for this repo starts as GitHub issues. Use the `gh` CLI for every operation
 ## Conventions
 
 - An untriaged or unrefined item is an open issue. Its triage state is one of the labels in `triage-labels.md`.
-- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes. Its `source:` line holds the issue URL, and the issue carries the `ready-for-agent` label. The factory (`/loop /zunft:factory`) builds the lowest name first.
+- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes. Its `source:` line holds the issue URL, and the issue carries the `ready-for-agent` label. The factory (`/loop /zunft:work`) builds the lowest name first.
 - One issue is one queue file. Never put several issues in one file.
 
 ## When a skill says "publish to the issue tracker"

@@ -8,7 +8,7 @@ import yaml
 
 PLUGIN = Path(__file__).resolve().parents[1]
 FACTORY = PLUGIN / "factory"
-SKILL = PLUGIN / "skills" / "factory" / "SKILL.md"
+SKILL = PLUGIN / "skills" / "work" / "SKILL.md"
 
 
 def stage(name, factory=FACTORY):
@@ -158,7 +158,7 @@ class BlueprintTest(unittest.TestCase):
         self.assertTrue(close and "no review skill is installed" in close[0])
 
     def test_the_fix_check_places_findings_with_its_script(self):
-        script = re.search(r"python3 (skills/factory/scripts/\S+\.py)", stage("fix-check"))
+        script = re.search(r"python3 (skills/work/scripts/\S+\.py)", stage("fix-check"))
         self.assertTrue(script and (PLUGIN / script[1]).is_file())
 
     def test_stuck_names_every_why(self):

@@ -1,9 +1,9 @@
 ---
-name: factory
-description: Use only when started as `/loop /zunft:factory` - orchestrates the next `.brain/queue/` item through builder and reviewer subagents and pushes it to main without asking the user
+name: work
+description: Use only when started as `/loop /zunft:work` - orchestrates the next `.brain/queue/` item through builder and reviewer subagents and pushes it to main without asking the user
 ---
 
-# Factory
+# Work
 
 One iteration takes one queue item to `main`, or sets it aside as stuck. The user is on the loop, not in it: they refined every queue item with `/zunft:refine`, so the item is the approved design. Ask the user nothing. A block you can't get past goes to the stuck stage, and a question you would ask goes into its stuck note: never end a turn on a question.
 
@@ -22,6 +22,8 @@ These apply to the orchestrator and go verbatim into every builder brief.
 - Paid or credentialed checks (evals that start model sessions) are not part of the test suite. If one covers the change, say so in the journal line.
 
 ## Iteration
+
+A path "in this plugin" is relative to the plugin root, two directories above the base directory Claude Code names when it loads this skill. The repo you build is the current directory, and its own `plugins/` folder, if it has one, is never this plugin.
 
 The loop is `factory/factory.yaml` in this plugin, an Open Factory Spec v0.1 blueprint. Read it at the start of each iteration and begin at the stage its `start` leads to. For each stage, read `factory/stages/<stage>.md` in this plugin and do what it says. Then follow the first edge in the stage's `to:` whose `when` holds, or its one target when `to:` names a stage alone, and run that stage next. Reaching `end` ends the iteration.
 

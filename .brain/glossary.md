@@ -11,7 +11,7 @@ The subagent the orchestrator starts for one queue item, in its own worktree on 
 The current tool (repo `~/workspace/dotbrain`): a project brain in `.brain/` plus a software factory. It builds vogt, urbar and zunft, then is decommissioned.
 
 ## Factory
-The autonomous build mode started as `/loop /brain:factory`. Inner loop: Queue > (Plan > Build > Validate) > Review > Ship. Outer loop for defects: Queue > (Reproduce > Fix > Retest) > Review > Ship. Each bracket is a loop that exits on its last step or returns to its first. The human is on the loop, not in it.
+The autonomous build mode started as `/loop /zunft:work` (dotbrain's copy: `/loop /brain:factory`). Inner loop: Queue > (Plan > Build > Validate) > Review > Ship. Outer loop for defects: Queue > (Reproduce > Fix > Retest) > Review > Ship. Each bracket is a loop that exits on its last step or returns to its first. The human is on the loop, not in it.
 
 ## Fix check
 The review pass after a fix round. The reviewers that raised Critical or Important `fix` findings, then ponytail, review only that round's commits. New findings only on the round's own lines earn one more fix round; a repeated finding, or a second fix check that still finds one, sends the item to stuck.

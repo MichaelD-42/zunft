@@ -31,11 +31,11 @@ zunft needs three other plugins: `brain@dotbrain`, `mattpocock-skills@claude-plu
 
 1. Run `/zunft:setup` to name the tracker your work lives in: the brain's backlog or GitHub Issues.
 2. Run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. In another session, in auto mode, run `/loop /zunft:factory`.
+3. In another session, in auto mode, run `/loop /zunft:work`.
 
 ## What it will never do
 
-The factory pushes nothing but one commit per item to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. These are [the factory skill's rules](plugins/zunft/skills/factory/SKILL.md), and [its check script](plugins/zunft/skills/factory/scripts/factory_check.py) checks that the blueprint keeps its safety invariants.
+The factory pushes nothing but one commit per item to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. These are [the factory skill's rules](plugins/zunft/skills/work/SKILL.md), and [its check script](plugins/zunft/skills/work/scripts/factory_check.py) checks that the blueprint keeps its safety invariants.
 
 ## Repo layout
 

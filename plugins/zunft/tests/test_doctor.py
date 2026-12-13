@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills/factory/scripts/doctor.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/work/scripts/doctor.py"
 
 
 def run(root, *args, **extra):
