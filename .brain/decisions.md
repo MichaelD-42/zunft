@@ -96,3 +96,9 @@ The user ruled that the loop must keep running: when an item goes to stuck, the 
 
 ## 2026-12-13: The orchestrator rules once per item, only on review findings or no progress, and a builder applies the ruling
 A ruling made from the reports, applied through the resume path, keeps the orchestrator out of diffs. A cap of one stops 007-style repeat stucks. No progress is requeued without `resume:`, so the whole change still gets a first-pass review. `needs-approval`, environment failures and a second stuck stay with the user, and a ruling never changes `done when`, tests, Tunable ranges or the spec. Replaces: the hand-fix option of the entry above. Lost: the hand fix that finished 007.
+
+## 2026-12-13: A round makes progress only when `suite:` passes more tests
+`cause:` is one line of free text whose wording changes every round, so "the cause changed" held almost always and the no-progress limit never stopped a round loop. A rising passed count is a number the orchestrator compares without judgement. Lost: a round that moves a failure to a new cause without passing another test now counts as no progress.
+
+## 2026-12-13: A principle alone does not make a finding on a Markdown file `fix`
+Items 004 to 010 changed the factory's own prose, and each first pass drew Important findings against broad principles, which sent them through fix rounds and into stuck. On a `.md` file only the item's done-when, its spec, a recorded decision or a rubric makes a finding `fix`; the rest are follow-ups. Code keeps the principle clause. Lost: a prose change held to the principles before it ships.

@@ -32,7 +32,7 @@ The factory session itself. It picks items, starts and resumes subagents, counts
 The `.brain/queue/` directory: refined items, one file each, that the factory builds without asking. Ideas start in `backlog.md`, and only the refine loop moves an item into the queue.
 
 ## Round
-One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when the suite passes more tests or the failing cause changes.
+One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when its `suite:` line passes more tests than the report before it.
 
 ## Source tracker
 Where a repo's work items live before refinement: urbar's backlog or GitHub Issues. zunft reaches it only through the tracker mapping in `docs/agents/issue-tracker.md`; the queue is never the source tracker.

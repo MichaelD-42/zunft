@@ -116,8 +116,10 @@ class BlueprintTest(unittest.TestCase):
         # Second ruling 2026-12-13: `red-baseline` always means main is red, so every item keeps the red-suite rule,
         # and a resumed item whose kept branch is red still reaches its fix round with the ruling.
         baseline = edges(blueprint()["stages"]["baseline"])
-        red = [t for t, when in baseline if "`status: red-baseline`" in when]
-        self.assertEqual(red, ["close"], baseline)
+        red = [(t, when) for t, when in baseline if "`status: red-baseline`" in when]
+        # Spec 2026-12-13 loop review fixes: a `000-` item's red suite is its own defect, so it goes on to the rounds.
+        self.assertEqual([t for t, _ in red], ["round", "close"], baseline)
+        self.assertIn("`000-` item", red[0][1])
         ready = {t: when for t, when in baseline if "`status: ready`" in when}
         self.assertIn("the item resumes:", ready["fix"])
         self.assertIn("the item does not resume:", ready["round"])
@@ -137,6 +139,27 @@ class BlueprintTest(unittest.TestCase):
         spec = (PLUGIN.parents[1] / ".brain/specs/2026-12-12-factory-blueprint-design.md").read_text(encoding="utf-8")
         resume = next(line for line in spec.splitlines() if line.startswith("- **Resume.**"))
         self.assertIn("takes its baseline on origin/main", resume)
+
+    def test_no_progress_is_a_count_of_passing_tests(self):
+        # `cause:` is free text whose wording changes every round, so it cannot measure progress.
+        stuck = [
+            when
+            for name in ("round", "fix", "fix-2")
+            for t, when in edges(blueprint()["stages"][name])
+            if t == "stuck" and "in a row" in when
+        ]
+        self.assertEqual(len(stuck), 3)
+        for when in stuck:
+            self.assertEqual(re.findall(r"`([\w-]+):", when), ["suite"])
+
+    def test_sync_ends_the_iteration_without_a_review_skill(self):
+        # The review stage skips a reviewer that is not installed, so with none a first pass would ship unreviewed.
+        close = [when for t, when in edges(blueprint()["stages"]["sync"]) if t == "close"]
+        self.assertTrue(close and "no review skill is installed" in close[0])
+
+    def test_the_fix_check_places_findings_with_its_script(self):
+        script = re.search(r"python3 (skills/factory/scripts/\S+\.py)", stage("fix-check"))
+        self.assertTrue(script and (PLUGIN / script[1]).is_file())
 
     def test_stuck_names_every_why(self):
         why = re.search(r"Take the why from (.*?)\. ", stage("stuck"))[1]

@@ -15,7 +15,7 @@ Item: .brain/queue/<name>.md. Spec: <path or none>.
 Before you end, delete the untracked files you created (caches from running tests), until git status --short prints nothing.
 The item and its spec are what the change was meant to do. Check it against them and against .brain/rubrics/ and .brain/principles.md.
 Report each finding at the severity its review skill gave it. Where the skill names its grades otherwise, write the one of Critical, Important or Minor that means the same, never raised or lowered. A grade with no such equivalent, such as pre-existing, is Minor, and its tag follows the same rule as any other finding. If you disagree with a severity, say so in prose before the findings, never in a findings line.
-Tag each finding "fix: <what it breaks>" when it breaks the item's done-when, its spec, a recorded decision, a rubric or a principle, naming which; tag it "follow-up" otherwise. A Critical finding is always fix.
+Tag each finding "fix: <what it breaks>" when it breaks the item's done-when, its spec, a recorded decision, a rubric or, outside a Markdown (.md) file, a principle, naming which; tag it "follow-up" otherwise. A Critical finding is always fix.
 <fix check only:> This is a fix check. The change to review is <noted head>..HEAD, not origin/main..HEAD; it answers these earlier findings: <their lines>. Repeat each earlier finding the change leaves unfixed, with its severity and its tag. Report a new finding only on a line that <noted head>..HEAD changes.
 End your reply with exactly:
   findings: none

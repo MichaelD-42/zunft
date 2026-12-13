@@ -13,9 +13,9 @@ blueprint:
         kind: control
       to:
         - stage: close
-          when: origin/main has no docs/agents/issue-tracker.md.
+          when: origin/main has no docs/agents/issue-tracker.md, or no review skill is installed.
         - stage: ci
-          when: origin/main holds the tracker mapping.
+          when: origin/main holds the tracker mapping, and a review skill is installed.
     ci:
       worker: orchestrator
       x-brain:
@@ -44,8 +44,10 @@ blueprint:
       x-brain:
         kind: build
       to:
+        - stage: round
+          when: 'The baseline report says `status: red-baseline` for a `000-` item: the red suite is the defect it fixes.'
         - stage: close
-          when: 'The baseline report says `status: red-baseline`, and the red-suite defect is on origin/main.'
+          when: 'The baseline report says `status: red-baseline` for any other item, and the red-suite defect is on origin/main.'
         - stage: fix
           when: 'The baseline report says `status: ready`, and the item resumes: it has a resume line and the recovery stage found its branch.'
         - stage: round
@@ -59,7 +61,7 @@ blueprint:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
         - stage: stuck
-          when: 'Three round reports in a row made no progress, neither `suite:` passing more tests nor `cause:` changing.'
+          when: 'Three round reports in a row each passed no more tests in `suite:` than the report before it.'
         - stage: round
           when: 'The round report says `status: fail`, or does not count by the round stage''s rules.'
         - stage: review
@@ -83,7 +85,7 @@ blueprint:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
         - stage: stuck
-          when: 'Three round reports in a row made no progress, neither `suite:` passing more tests nor `cause:` changing.'
+          when: 'Three round reports in a row each passed no more tests in `suite:` than the report before it.'
         - stage: fix-check
           when: 'The round report says `status: pass`.'
     fix-check:
@@ -107,7 +109,7 @@ blueprint:
         - stage: stuck
           when: 'The round report says `status: needs-approval`.'
         - stage: stuck
-          when: 'Three round reports in a row made no progress, neither `suite:` passing more tests nor `cause:` changing.'
+          when: 'Three round reports in a row each passed no more tests in `suite:` than the report before it.'
         - stage: fix-check-2
           when: 'The round report says `status: pass`.'
     fix-check-2:
