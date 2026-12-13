@@ -79,9 +79,10 @@ class FixLinesTest(unittest.TestCase):
         self.assertEqual(r.stdout, "")
 
     def test_usage_without_two_refs(self):
-        r = self.run_script(["x"], self.noted)
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Usage", r.stderr)
+        for args in ([self.noted], [self.noted, "factory/x", "extra"]):
+            r = self.run_script(["x"], *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn("Usage", r.stderr)
 
 
 if __name__ == "__main__":

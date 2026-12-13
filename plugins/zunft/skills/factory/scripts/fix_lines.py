@@ -20,7 +20,7 @@ def written(noted, branch):
         encoding="utf-8",
     )
     if diff.returncode:
-        sys.exit(diff.stderr.strip() or f"git diff {noted}..{branch} failed")
+        sys.exit(diff.stderr.strip())
     lines, path = {}, None
     for line in diff.stdout.splitlines():
         if line.startswith("+++ "):
