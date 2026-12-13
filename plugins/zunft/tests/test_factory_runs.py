@@ -1,8 +1,10 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/factory/scripts/factory_runs.py"
@@ -21,6 +23,14 @@ def tool(name, id_="t", out_tokens=10, msg_id=None, **inp):
             "usage": {"output_tokens": out_tokens},
         },
     }
+
+
+def assistant(msg_id, blocks, **usage):
+    return {"type": "assistant", "message": {"id": msg_id, "content": blocks, "usage": usage}}
+
+
+def use(name, **inp):
+    return {"type": "tool_use", "id": name, "name": name, "input": inp}
 
 
 def result(id_, text, error=False):
@@ -54,9 +64,9 @@ class FactoryRunsTest(unittest.TestCase):
         (self.subagents / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
         (self.subagents / f"{name}.meta.json").write_text(json.dumps({"description": description}))
 
-    def report(self):
+    def report(self, *args):
         r = subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.project)],
+            [sys.executable, str(SCRIPT), str(self.project), *args],
             capture_output=True,
             text=True,
             timeout=30,
@@ -135,6 +145,121 @@ class FactoryRunsTest(unittest.TestCase):
             ],
         )
         self.assertIn("source edits after a red run: 0/0", self.report())
+
+    def test_tokens_add_cache_writes_and_count_missing_output_as_zero(self):
+        self.agent(
+            "agent-n",
+            "Note",
+            [
+                user("make exactly these edits: x"),
+                assistant("m1", [], output_tokens=100, cache_creation_input_tokens=30),
+                assistant("m2", [], cache_creation_input_tokens=5),
+            ],
+        )
+        self.assertIn("note: 1 agents, 135 tokens", self.report())
+
+    def test_red_runs_are_read_from_output_and_edits_before_any_run_are_not_after_red(self):
+        self.agent(
+            "agent-b",
+            "Build",
+            [
+                user("You are the builder for one factory queue item."),
+                tool("Write", file_path="/w/src/a.py"),
+                tool("Bash", id_="r1", command="uv run pytest -q"),
+                result("r1", [{"type": "text", "text": "1 failed, 2 passed"}]),
+                tool("Edit", file_path="/w/src/a.py"),
+                tool("Bash", id_="r2", command="uv run pytest -q"),
+                result("r2", "3 passed"),
+                tool("Bash", id_="r3", command="uv run pytest -q"),
+                result("r3", "FAILED test_a.py::t"),
+            ],
+        )
+        out = self.report()
+        self.assertIn("source edits after a red run: 1/2", out)
+        self.assertIn("test runs: 3 (2 red)", out)
+
+    def test_only_bash_test_commands_count_as_test_runs(self):
+        self.agent(
+            "agent-b",
+            "Build",
+            [
+                user("You are the builder for one factory queue item."),
+                tool("Bash", id_="g", command="git status"),
+                result("g", "1 failed"),
+                tool("Agent", id_="a", command="pytest"),
+                result("a", "1 failed"),
+                tool("Monitor", id_="m", command="pytest"),
+                result("m", "1 failed"),
+            ],
+        )
+        self.assertIn("test runs: 0 (0 red)", self.report())
+
+    def test_reviewer_findings_come_from_the_handback_only(self):
+        self.agent(
+            "agent-r",
+            "Review",
+            [
+                user("You review one change. Change no file."),
+                tool("SubagentHandback", report="findings:\n  Important a.ts:3 x"),
+                tool("TodoWrite", todos="Minor"),
+            ],
+        )
+        self.assertIn("findings: Important 1", self.report())
+
+    def test_other_record_and_block_types_are_ignored(self):
+        self.agent(
+            "agent-b",
+            "Build",
+            [
+                {"type": "worktree-state", "message": {"content": "You review one change."}},
+                user("You are the builder for one factory queue item."),
+                {"type": "system", "message": {"id": "s", "content": [use("Skill", skill="s")], "usage": {}}},
+                {"type": "agent-name", "message": {"id": "n", "content": [use("Skill", skill="n")], "usage": {}}},
+                assistant(
+                    "m",
+                    [
+                        {"type": "text", "text": "hi"},
+                        {"type": "web_search_tool_result", "content": []},
+                        use("Skill", skill="real"),
+                    ],
+                    output_tokens=5,
+                ),
+            ],
+        )
+        out = self.report()
+        self.assertIn("builder  Build  (5 tokens)", out)
+        self.assertIn("skills: real\n", out)
+
+    def test_a_partial_last_line_is_skipped(self):
+        self.agent("agent-b", "Build", [user("You are the builder for one factory queue item.")])
+        with (self.subagents / "agent-b.jsonl").open("a", encoding="utf-8") as f:
+            f.write('{"type": "assist')
+        self.assertIn("builder  Build", self.report())
+
+    def session(self, name, mtime, with_agent=True):
+        path = self.project / f"{name}.jsonl"
+        path.write_text("", encoding="utf-8")
+        if with_agent:
+            (self.project / name / "subagents").mkdir(parents=True)
+            (self.project / name / "subagents/agent-x.jsonl").write_text("", encoding="utf-8")
+        os.utime(path, (mtime, mtime))
+
+    def test_since_skips_sessions_older_than_the_date(self):
+        self.agent("agent-n", "Note", [user("make exactly these edits: x")])
+        since = datetime.fromisoformat("2026-01-02").timestamp()
+        self.session("older", since - 60)
+        self.session("same-second", since)
+        out = self.report("--since", "2026-01-02")
+        self.assertNotIn("older", out)
+        self.assertIn("same-second", out)
+        self.assertIn("s1", out)
+
+    def test_a_session_without_subagents_is_not_listed(self):
+        self.agent("agent-n", "Note", [user("make exactly these edits: x")])
+        self.session("lonely", 1_000_000, with_agent=False)
+        out = self.report()
+        self.assertNotIn("lonely", out)
+        self.assertIn("s1", out)
 
 
 if __name__ == "__main__":

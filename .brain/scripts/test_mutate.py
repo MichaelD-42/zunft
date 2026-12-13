@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,6 +62,33 @@ class MutateGuardTest(unittest.TestCase):
         r = self.run_mutate()
         self.assertNotEqual(r.returncode, 0)
         self.assertNotIn("cosmic-ray exec", self.called.read_text(encoding="utf-8"))
+
+    def test_pragma_line_produces_no_mutant(self):
+        # Real cosmic-ray from this venv; the fake uv drops `run --locked` and runs the rest.
+        self.write_uv('shift 2\nexec "$@"\n')
+        env_bin = Path(sys.executable).parent
+        self.env["PATH"] = f"{self.fake_uv.parent}{os.pathsep}{env_bin}{os.pathsep}{os.environ['PATH']}"
+        scripts = self.repo / "plugins/zunft/skills/x/scripts"
+        (scripts / "tracked.py").write_text("x = 1 + 1  # pragma: no mutate: a test\n", encoding="utf-8")
+        (scripts / "control.py").write_text("y = 1 + 1\n", encoding="utf-8")
+        (self.repo / "pyproject.toml").write_text(
+            "[cosmic-ray]\n"
+            'module-path = "plugins/zunft/skills"\n'
+            "timeout = 30.0\n"
+            f"test-command = \"'{Path(sys.executable).as_posix()}' -c pass\"\n"
+            '[cosmic-ray.distributor]\nname = "local"\n',
+            encoding="utf-8",
+        )
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "pragma")
+        r = subprocess.run(
+            [SH, ".brain/scripts/mutate.sh", "all"], cwd=self.repo, env=self.env, capture_output=True, text=True
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        survived = [job for job in r.stdout.split("[job-id]") if "TestOutcome.SURVIVED" in job]
+        # The control: a test command that never fails lets every mutant of the unmarked line survive.
+        self.assertTrue(any("control.py" in s for s in survived), r.stdout)
+        self.assertFalse(any("tracked.py" in s for s in survived), r.stdout)
 
     def test_mutate_sh_checks_out_with_lf(self):
         # Windows checks out CRLF by default, and sh then fails on `set -eu\r`.

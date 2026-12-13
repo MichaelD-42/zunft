@@ -15,6 +15,7 @@ git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$copy"
 uv run --locked cosmic-ray init pyproject.toml "$copy/session.sqlite"
 [ "${1:-}" = all ] || uv run --locked cr-filter-git --config pyproject.toml "$copy/session.sqlite" # git diff needs the repo
 cd "$copy"
+uv run --locked cr-filter-pragma session.sqlite # skips a line marked `# pragma: no mutate`, which names why its mutants change nothing
 uv run --locked cosmic-ray baseline pyproject.toml # a suite that already fails would count every mutant killed
 uv run --locked cosmic-ray exec pyproject.toml session.sqlite
 uv run --locked cr-report session.sqlite --no-show-pending

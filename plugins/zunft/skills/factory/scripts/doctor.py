@@ -75,7 +75,6 @@ def doctor(root):
         print(f"ok {what}" if passed else f"missing {what}: {fix}")
 
 
-if __name__ == "__main__":
-    if len(sys.argv) != 1:
-        sys.exit("usage: doctor.py")
-    doctor(Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
+if sys.argv[1:]:
+    sys.exit("usage: doctor.py")
+doctor(Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))

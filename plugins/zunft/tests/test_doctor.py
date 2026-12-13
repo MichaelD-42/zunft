@@ -165,6 +165,21 @@ class DoctorTest(TempDirCase):
         (self.home / ".claude/settings.json").unlink()
         self.assertIn("missing mattpocock-skills, ponytail enabled", self.doctor()[4])
 
+    def test_an_argument_prints_usage(self):
+        r = run(self.repo, "extra")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual((r.stdout, r.stderr.strip()), ("", "usage: doctor.py"))
+
+    def test_without_project_dir_checks_the_working_directory(self):
+        plain = self.root / "plain"
+        plain.mkdir()
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        r = subprocess.run(
+            [sys.executable, str(SCRIPT)], timeout=30, capture_output=True, text=True, env=env, cwd=plain
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines()[3], "missing .claude/worktrees/ in .git/info/exclude: run git init")
+
 
 if __name__ == "__main__":
     unittest.main()

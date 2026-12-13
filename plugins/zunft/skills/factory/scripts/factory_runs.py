@@ -52,17 +52,17 @@ def agent(path):
     meta = path.with_suffix(".meta.json")
     a = {"desc": json.loads(meta.read_text()).get("description", "") if meta.exists() else path.stem}
     a.update(role=None, skills=[], tokens=0, src=0, src_after_red=0, runs=0, red=0, report="")
-    last_run, pending, counted = None, set(), set()
+    last_red, pending, counted = False, set(), set()
     for r in records(path):
         msg = r.get("message") or {}
         if r.get("type") == "user":
             if a["role"] is None:
                 a["role"] = role(text(msg.get("content")))
             for b in msg.get("content") if isinstance(msg.get("content"), list) else []:
-                if b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
-                    last_run = "red" if b.get("is_error") or RED.search(text([b])) else "green"
+                if b.get("tool_use_id") in pending:  # only a tool_result block carries one
+                    last_red = bool(b.get("is_error") or RED.search(text([b])))
                     a["runs"] += 1
-                    a["red"] += last_run == "red"
+                    a["red"] += last_red
             continue
         if r.get("type") != "assistant":
             continue
@@ -83,33 +83,31 @@ def agent(path):
                 f = inp.get("file_path", "").replace("\\", "/")
                 if not TEST_FILE.search(f) and "/.brain/" not in f:
                     a["src"] += 1
-                    a["src_after_red"] += last_run == "red"
+                    a["src_after_red"] += last_red
             elif name == "Bash" and TEST_RUN.search(inp.get("command", "")):
                 pending.add(b["id"])
     return a
 
 
 def lines_for(a):
+    sev = Counter(SEVERITY.findall(a["report"]))
+    by_role = {
+        "builder": f"    source edits after a red run: {a['src_after_red']}/{a['src']}; "
+        f"test runs: {a['runs']} ({a['red']} red)",
+        "reviewer": "    findings: "
+        + (", ".join(f"{k} {sev[k]}" for k in ("Critical", "Important", "Minor") if sev[k]) or "none"),
+    }
     out = [
         f"  {a['role']}  {a['desc']}  ({a['tokens']} tokens)",
         f"    skills: {', '.join(a['skills']) or 'none'}",
     ]
-    if a["role"] == "builder":
-        out.append(
-            f"    source edits after a red run: {a['src_after_red']}/{a['src']}; test runs: {a['runs']} ({a['red']} red)"
-        )
-    if a["role"] == "reviewer":
-        sev = Counter(SEVERITY.findall(a["report"]))
-        out.append(
-            "    findings: "
-            + (", ".join(f"{k} {sev[k]}" for k in ("Critical", "Important", "Minor") if sev[k]) or "none")
-        )
-    return out
+    return out + [by_role[a["role"]]] if a["role"] in by_role else out
 
 
 def main(argv):
     project = Path(argv[0])
-    since = datetime.fromisoformat(argv[argv.index("--since") + 1]).timestamp() if "--since" in argv else 0
+    after = dict(zip(argv, argv[1:]))  # each argument mapped to the one after it
+    since = datetime.fromisoformat(after["--since"]).timestamp() if "--since" in argv else float("-inf")
     per_role = Counter()
     count = Counter()
     for session in sorted(project.glob("*.jsonl"), key=lambda p: p.stat().st_mtime):
@@ -130,5 +128,4 @@ def main(argv):
         print(f"  {r}: {count[r]} agents, {t} tokens")
 
 
-if __name__ == "__main__":
-    main(sys.argv[1:])
+main(sys.argv[1:])
