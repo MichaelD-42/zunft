@@ -41,7 +41,7 @@ Where a repo's work items live before refinement: urbar's backlog or GitHub Issu
 One step of the blueprint, such as baseline, round, review, fix check or ship, with its own prompt file and the worker that runs it.
 
 ## Stuck
-The factory's exit for an item it cannot finish: three rounds without progress, a fix check whose Critical or Important `fix` findings repeat or fall outside the fix round's lines, or a second fix check that finds one, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a stuck note on the source tracker names the why and the kept branch: a backlog line, or a comment on the source issue with its label set to `needs-triage`.
+The factory's exit for an item it cannot finish: three rounds without progress, a fix check whose Critical or Important `fix` findings repeat or fall outside the fix round's lines, or a second fix check that finds one, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a stuck note on the source tracker names the why and the kept branch: a backlog line, or a comment on the source issue with its label set to `needs-triage`. On a review finding or no progress the orchestrator rules once instead: it requeues the item under the same name with a `ruled: orchestrator` line, and the next builder applies the ruling; a second stuck gets the note.
 
 ## Tunable
 A line in a queue item naming a number the builder may set inside an agreed range, against a stated bar. A value outside the range, or any other change to what the item states, needs the user's approval.

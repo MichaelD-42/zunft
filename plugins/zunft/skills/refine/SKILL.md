@@ -25,13 +25,14 @@ Run it with the user, one item at a time. Each step ends on a condition you can 
    spec: <path under .brain/specs/> | none
    source: <issue URL> | backlog
    resume: <branch head>; <open findings, or none>
+   ruled: orchestrator
 
    <goal and constraints in a few lines>
    Tests: <the agreed test boundaries>
    Tunable: <each number: its range, and the bar it is tuned against> | none
    ```
 
-   `source:` names the ticket: its issue URL with GitHub Issues, `backlog` with the backlog. For a defect, "done when" names the failing behaviour that must pass, and the text says how to trigger it. Write the `resume:` line only when the user settles a stuck item and its scope did not change: keep the stuck item's `<name>` as the file name, since the factory resumes only on the branch `factory/<name>`; `<branch head>` is the head of that kept branch, the open findings are the review findings the user's ruling leaves to fix, taken from the stuck note's why and from the user, and the ruling goes into the item's text. Leave the line out otherwise, so the factory runs a fresh first pass. Done when the file exists in this format.
+   `source:` names the ticket: its issue URL with GitHub Issues, `backlog` with the backlog. For a defect, "done when" names the failing behaviour that must pass, and the text says how to trigger it. Write the `resume:` line only when the user settles a stuck item and its scope did not change: keep the stuck item's `<name>` as the file name, since the factory resumes only on the branch `factory/<name>`; `<branch head>` is the head of that kept branch, the open findings are the review findings the user's ruling leaves to fix, taken from the stuck note's why and from the user, and the ruling goes into the item's text. Leave the line out otherwise, so the factory runs a fresh first pass. Never write the `ruled:` line: only the factory writes it, when it rules on a stuck item, so an item the user settles gets one fresh ruling. Done when the file exists in this format.
 8. **Hand over.** Put the ticket into the `ready-for-agent` state as the mapping's `triage-labels.md` says. With the backlog, that state is the queue file itself, so delete the ticket's line in this commit. Commit the queue file, any tracker file that changed and any spec or decision by name (`git commit -- <paths>`), then push to `origin`. The factory fetches from `origin`, so an unpushed item is invisible to it. With GitHub Issues, only once `git log origin/main` shows the commit, label the issue `ready-for-agent` and delete nothing. Done when `git log origin/main` shows the commit and, with GitHub Issues, the issue carries the label.
 
 Then offer the next ticket, or stop when the user says so.

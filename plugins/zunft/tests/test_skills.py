@@ -113,5 +113,68 @@ class ReviewConvergenceTest(unittest.TestCase):
         self.assertTrue(settling and settling[0] < queue_file, steps)
 
 
+class StuckRulingTest(unittest.TestCase):
+    """Decision 2026-12-13: the orchestrator rules once on a stuck item and requeues it."""
+
+    factory = (SKILLS / "factory/SKILL.md").read_text(encoding="utf-8")
+    stuck = section(factory, "## Stuck", "## ")
+
+    def test_stuck_reads_origin_mains_item_and_its_ruled_line_before_it_rules(self):
+        self.assertIn("`ruled: orchestrator`", self.stuck)
+        self.assertIn("**Ruling.**", self.stuck)
+        read = self.stuck.index("git show origin/main:.brain/queue/<name>.md")
+        self.assertLess(read, self.stuck.index("`ruled: orchestrator`"))
+        self.assertLess(self.stuck.index("`ruled: orchestrator`"), self.stuck.index("**Ruling.**"))
+
+    def ruling(self):
+        self.assertIn("**Ruling.**", self.stuck)
+        return self.stuck.split("**Ruling.**", 1)[1].split("**Stuck note.**", 1)[0]
+
+    def test_stuck_rules_only_on_review_findings_or_no_progress(self):
+        self.assertIn("Rule only when the why is a review finding", self.ruling())
+        self.assertIn("or no progress after 3 rounds", self.ruling())
+        note = self.stuck.split("**Stuck note.**", 1)[1]
+        self.assertIn("`needs-approval`", note.split(". ", 1)[0])
+
+    def test_requeue_resumes_review_findings_and_not_no_progress(self):
+        self.assertIn(
+            "for review findings, a line `resume: <the builder's last head>; <the open findings the ruling leaves"
+            " to fix>`",
+            self.ruling(),
+        )
+        self.assertIn("for no progress, no `resume:` line", self.ruling())
+
+    def test_a_ruled_stuck_puts_no_stuck_note_on_the_source_tracker(self):
+        self.assertIn("A ruled stuck puts no stuck note on the source tracker", self.ruling())
+
+    def test_iteration_report_names_the_ruling(self):
+        report = section(self.factory, "## Before the next iteration", "## ")
+        self.assertIn("`ruled <name>: <ruling, one line>; branch factory/<name>`", report)
+
+    def test_refine_queue_format_lists_the_ruled_line_only_the_factory_writes(self):
+        refine = (SKILLS / "refine/SKILL.md").read_text(encoding="utf-8")
+        block = refine.split("Format:", 1)[1].split("```")[1]
+        self.assertRegex(block, r"(?m)^\s*ruled: orchestrator$")
+        self.assertIn("Never write the `ruled:` line", refine)
+
+    def test_builder_reads_a_ruled_item_from_origin_main_and_baselines_there(self):
+        # Fix-round ruling 2026-12-13: a no-progress requeue has no resume: line, and its kept branch may be red.
+        builder = (WORKERS / "builder/worker.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "has a resume: line or a ruled: orchestrator line, read the item from that origin/main copy", builder
+        )
+
+    def test_a_resume_sends_the_ruling_whoever_made_it(self):
+        resume = next(line for line in self.factory.splitlines() if line.strip().startswith("- **Resume.**"))
+        fix = next(
+            line
+            for line in (WORKERS / "builder/worker.md").read_text(encoding="utf-8").splitlines()
+            if line.startswith('- "fix: ')
+        )
+        for text in (resume, fix):
+            self.assertIn("the ruling (the user's or the orchestrator's)", text)
+            self.assertNotIn("the user's ruling", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,8 @@ The iteration report adds one line: `ruled <name>: <ruling, one line>; branch fa
 
 The rule is written once, in the Stuck section of `plugins/zunft/skills/factory/SKILL.md`. The `stuck` stage in `factory.yaml` already points at that section, and the blueprint gains no stage and no edge, so `factory_check.py`'s invariants are unchanged. The skill's opening paragraph, which today sends every block into the stuck note, names the ruling. Refine's queue format lists `ruled: orchestrator` as a line only the factory writes. Refine never writes it, so an item the user settles gets one fresh ruling.
 
+The user widened the scope in 008's fix round (2026-12-13), because a no-progress requeue has no `resume:` line and its kept branch may be red. The builder worker `plugins/zunft/factory/workers/builder/worker.md` reads the item from origin/main's copy, and takes status and cause from origin/main's suite as the resume baseline does, whenever the kept branch exists and that copy has a `resume:` or a `ruled: orchestrator` line; without a `resume:` line it then runs rounds and a full first-pass review on the kept branch. Step 5's Resume bullet and the builder's `fix:` message send "the ruling (the user's or the orchestrator's)" instead of "the user's ruling".
+
 ## Not in scope
 
 The orchestrator does not approve a departure from an item or its spec (`needs-approval`), and does not resolve environment failures. dotbrain's `brain:factory` is not changed: it keeps running on the memory rule until cutover. The same rule stated in several files stays the concern of the "one home per protocol rule" backlog line.
