@@ -1,6 +1,9 @@
+import json
 import re
 import unittest
 from pathlib import Path
+
+import yaml
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 REPO = Path(__file__).resolve().parents[3]
@@ -170,6 +173,57 @@ class StuckRulingTest(unittest.TestCase):
         )
         self.assertIn("the ruling (the user's or the orchestrator's)", fix)
         self.assertNotIn("the user's ruling", fix)
+
+
+def shell_commands(text):
+    """Each fenced line and inline code span, less slash commands (Claude Code's), repo paths and plugin or skill names."""
+    fenced = [line for block in re.findall(r"(?s)```[^\n]*\n(.*?)```", text) for line in block.splitlines()]
+    inline = re.findall(r"`([^`\n]+)`", re.sub(r"(?s)```.*?```", "", text))
+
+    def named(span):
+        return " " not in span and ((REPO / span).exists() or re.fullmatch(r"[\w.-]+[@:][\w.-]+", span))
+
+    spans = {span.strip() for span in fenced + inline if span.strip()}
+    return {span for span in spans if not span.startswith("/") and not named(span)}
+
+
+class DocsTest(unittest.TestCase):
+    """Item 010: the root README and the docs beside it point only at things that exist."""
+
+    docs = [REPO / "README.md", REPO / "docs/factory-loop.md", REPO / "plugins/zunft/README.md"]
+
+    def read(self, doc):
+        self.assertTrue(doc.is_file(), doc)
+        return doc.read_text(encoding="utf-8")
+
+    def test_relative_links_resolve(self):
+        for doc in self.docs:
+            for target in re.findall(r"\]\(([^)#\s]+)", self.read(doc)):
+                if "://" not in target:
+                    self.assertTrue((doc.parent / target).exists(), f"{doc}: {target}")
+
+    def test_zunft_skills_exist(self):
+        for doc in self.docs:
+            for skill in re.findall(r"/zunft:([\w-]+)", self.read(doc)):
+                self.assertTrue((SKILLS / skill / "SKILL.md").is_file(), f"{doc}: /zunft:{skill}")
+
+    def test_readme_shell_commands_are_the_ci_commands(self):
+        workflow = yaml.safe_load((REPO / ".github/workflows/test.yml").read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["pytest"]["steps"]
+        runs = [step["run"].strip() for step in steps if "run" in step]
+        ci = {run for run in runs if "\n" not in run}  # the checkout script is setup, not a command the README names
+        commands = shell_commands(self.read(REPO / "README.md"))
+        self.assertTrue(commands)
+        self.assertLessEqual(commands, ci)
+
+    def test_shell_commands_include_one_word_programs(self):
+        text = "Run `pytest` or `make`, not `zunft@zunft` or `.brain/`, and `/zunft:setup` in Claude Code."
+        self.assertEqual(shell_commands(text), {"pytest", "make"})
+
+    def test_readme_installs_the_plugin_by_its_marketplace_name(self):
+        plugin = json.loads((REPO / "plugins/zunft/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["name"]
+        market = json.loads((REPO / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["name"]
+        self.assertIn(f"/plugin install {plugin}@{market}", self.read(REPO / "README.md"))
 
 
 if __name__ == "__main__":

@@ -7,8 +7,9 @@ The factory lets Claude work through agreed tasks on its own while you stay on t
 ```
             refine session                 factory session
 Backlog ──► [Refine ⟲] ──► Queue ──► [Plan → Build → Validate ⟲] ──► Review ──► Ship
-   ▲                          │       defects: [Reproduce → Fix → Retest ⟲]
-   └──── stuck: back to backlog with notes ◄──┘
+   ▲                          │ ▲     defects: [Reproduce → Fix → Retest ⟲]
+   │                          │ └── stuck once: one orchestrator ruling, requeued
+   └──────────────────────────┘ stuck again: back to backlog with notes
 ```
 
 A bracket is a loop, not a sequence. Its last step is the exit check. A failed check goes back to the loop's first step, and only a passing one leaves the loop.
@@ -17,7 +18,7 @@ A bracket is a loop, not a sequence. Its last step is the exit check. A failed c
 
 ## Running it
 
-1. Set up the brain in the repo (ask Claude to, or run `brain.py init`).
+1. Run `/zunft:setup` to name the source tracker that refine and the factory read work from.
 2. In one session, run `/zunft:refine` and work through backlog items with Claude until a few are queued.
 3. In another session, in **auto mode**, run `/loop /zunft:factory`. The plugin grants no permissions, and a permission prompt pauses the loop until you answer it.
 
