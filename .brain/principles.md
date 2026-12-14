@@ -74,3 +74,7 @@ SOFTWARE.
 
 ## Composable Tools: prefer small tools that combine over a heavyweight platform
 - Compliance comes from construction (a boundary the code cannot cross, a record every action leaves), not from documents that describe it.
+
+## Enforce, Don't Instruct: a behaviour we want is a schema, a tool restriction, a hook, a lint or a test
+- Prose is only for judgment. A prose rule with no exceptions is a defect: turn it into a check, or delete it.
+- Check prose that remains with behavioural evals in `.brain/evals/`, not with substring tests.

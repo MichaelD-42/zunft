@@ -1,6 +1,11 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
+- [ ] Node factory parallel runs: up to N items at once, `after: <item>` in a queue file, rebase and CI rerun at ship, an open `000-` item stops new picks (.brain/specs/2026-12-14-node-factory-design.md, after cutover)
+- [ ] Node factory status page: `zunft serve`, read-only, from `.zunft/state/`, the backlog, the queue and the journal (.brain/specs/2026-12-14-node-factory-design.md, after cutover)
+- [ ] Node factory item 4, cutover: delete the blueprint, stages, workers and Python after porting `doctor` and `factory_runs`, `/zunft:work` becomes the launcher, supersede the blueprint-only decisions and backlog lines, update the glossary, bump the plugin (.brain/specs/2026-12-14-node-factory-design.md, after item 3)
+- [ ] Node factory item 3, live run: `zunft work <item>` ships one real queue item in this repo, attended, confirming subscription login and plugin loading (.brain/specs/2026-12-14-node-factory-design.md, after item 2)
+- [ ] Node factory item 2, agents: SDK adapter, the Schaumeister's checks, Beschau and ruling, the program's own checks, GitHub Issues tracker, usage check, CLI and launcher (.brain/specs/2026-12-14-node-factory-design.md, after 011-node-factory-core ships)
 
 - [ ] Say where `.brain/` comes from on the GitHub Issues path: docs/factory-loop.md:21 and the README Quickstart now start with `/zunft:setup` only, and on that path nothing creates the `.brain/` that refine and the factory write to (Important follow-up, built-in code-review, first pass, item 010-readme)
 - [ ] Warn against running dotbrain's `brain:factory` and `/zunft:work` on the same queue: plugins/zunft/README.md:3 dropped "until cutover this copy is not installed" while the root README says to install zunft now (Important follow-up, built-in code-review, first pass, item 010-readme)

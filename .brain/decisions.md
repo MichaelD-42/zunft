@@ -10,23 +10,11 @@ Reviews already run inside the loop (Pocock and the built-in `code-review`, pony
 ## 2026-12-05: Queue items are one file each, built in a worktree each
 A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
 
-## 2026-12-05: The factory is skills run by /loop inside the brain plugin, not a workflow script or headless runner
-Loops written as skill instructions stay simple and improve as the model does, and installed plugins (Pocock, ponytail, superpowers) fill each phase. The queue lives in `.brain/`, so the skills belong in `brain`. Lost: identical steps on every run, which a workflow script gives, and running without an open session, which a headless `claude -p` runner gives.
-
 ## 2026-12-05: The user's personal rule files stay out of the plugin
 They encode one person's style and name other private projects, and Claude Code already loads `~/.claude/rules/`, so a plugin copy would cost context twice and drift. They live in a private settings repo. Only generic safe-shipping rules, such as committing by path and never skipping hooks, go into the factory skill. Lost: the user's full setup on other people's machines.
 
-## 2026-12-06: The factory session orchestrates; one resumed builder subagent per item does the work
-A `/loop` session that builds every item itself fills its context with code, test output and findings over hours of running. So the orchestrator only dispatches and reads short reports, and one builder subagent per item does the building, fixing and shipping. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.
-
 ## 2026-12-12: Pocock's skills replace superpowers in refine and the factory
 superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion; re-enabling it brings it back.
-
-## 2026-12-12: The factory is defined as an Open Factory Spec v0.1 blueprint, with our fields under x-brain
-A blueprint makes the loop readable, lets the orchestrator drive it, and gives repos a place for their own stages; OFS supplies the vocabulary and the benchmark idea. Round limits, report fields and push-to-trunk, which OFS cannot express, go under `x-brain`. See `.brain/specs/2026-12-12-factory-blueprint-design.md`. Lost: running on Warp Factories, and validation against OFS's JSON Schemas.
-
-## 2026-12-12: A repo's factory is an overlay on the plugin's default, with build, review, ship and stuck protected
-An overlay declares only added stages, replaced prompts and added workers, so a plugin update reaches every repo, and a check refuses any overlay that removes a protected stage. Lost: a repo copy anyone can read whole, which drifts from the plugin like the per-repo AGENTS.md rejected on 2026-11-28.
 
 ## 2026-12-12: Factory progress shows in the brain plugin's own band, fed by a status file
 The orchestrator writes a machine-local status file at each stage change and the band polls it, so any session in the repo sees the item, stage and round; git refs are the fallback. Ponytail's band belongs to another project and measures a task's cost, not a queue. Lost: a band without a protocol change; phase 1 reads git only.
@@ -37,17 +25,11 @@ The person ruled that "a loop run on the new version" means the next factory loo
 ## 2026-12-12: The report-contract test waits for the blueprint's worker frontmatter instead of marking today's SKILL.md
 Item 001 stuck because SKILL.md's briefs mix indented prose with report lines, so a test cannot find them without a marker. The blueprint spec already moves report fields to `x-brain.report` frontmatter, so a marker added now would be thrown away; the test and the `ready` clause join the blueprint's first item, and the 001 branch is deleted. Lost: a contract guard on the factory until that item ships.
 
-## 2026-12-12: Mutation-test the scripts with cosmic-ray, not mutmut
-mutmut 3 switches a mutant on only when the function's module name matches the file path, but the tests import `distill` from `sys.path` and run `brain.py` and `factory_runs.py` as `__main__`, so mutmut stops before running any mutant. cosmic-ray mutates the file on disk and runs the suite as a command, so subprocesses see the mutant. Not in CI: a full run takes about an hour. Lost: mutmut's speed and its in-process trampolines.
-
 ## 2026-12-12: Markdown files are the source of truth; any graph is derived
 A graph such as Neo4j is built from the markdown and can be rebuilt from it at any time. Lost: no fact may live only in the graph, and every graph query needs a current rebuild.
 
 ## 2026-12-12: dotbrain builds its successors, then is decommissioned
 dotbrain (brain and factory) plans and builds vogt, urbar/kanzlei and zunft; its factory moves into zunft and its project brain into urbar. It is scaffolding, not a product: it gets no new features beyond what building the successors needs. Lost: improvements to dotbrain that the successors don't need.
-
-## 2026-12-12: zunft stays Python, extracted from dotbrain
-The three repos split by language: vogt is TypeScript for the fuller Agent SDK hook set, while zunft keeps dotbrain's stdlib Python so moving it is a split, not a rewrite. The full reasoning is in the vogt repo, `.brain/specs/2026-12-12-stack-findings.md`. Lost: one toolchain across the three repos.
 
 ## 2026-12-12: zunft builds the blueprint factory beside dotbrain's prose factory, which stays the source until cutover
 The person chose a parallel build over a cutover now, so a working factory exists throughout. zunft takes refine, the factory skill, `factory_runs.py`, `doctor` and `docs/factory-loop.md`, and builds blueprint steps 1 to 3 (default blueprint transcribing dotbrain's protocol at a pinned commit, `factory_check.py`, orchestrator driving it); steps 4 to 7 stay backlog. Lost: protocol changes made in dotbrain before cutover are ported by hand.
@@ -111,3 +93,15 @@ Their skills are part of the factory's protocol, so an upstream release is an un
 
 ## 2026-12-13: Factory review is Pocock and the built-in `code-review`, and a fix check reruns only the reviewers with `fix` findings
 Across 112 runs in four repos, ponytail-review reported 2 blocking spots the other two missed, at 7.2M tokens; Pocock and the built-in reported 44 and 46 of their own. The builder still invokes `ponytail:ponytail`. A fix check still reviews only the fix, because a fresh full pass found new issues every time. Lost: ponytail-review's rare lone catches and its Minor simplification findings. Replaces: "Factory review is Pocock, the built-in `code-review` and ponytail, and the second pass checks only the fixes". See `.brain/specs/2026-12-13-two-reviewers-design.md`.
+
+## 2026-12-14: The factory's loop is a Node program on the Agent SDK; agents only build, review and judge
+Published factories keep order, gates, caps and the push in code, and our prose loop kept getting stuck on rules the orchestrator dropped. The program owns routing, git, CI and push, tested with a fake agent; each agent step is a full Claude Code session. See `.brain/specs/2026-12-14-node-factory-design.md`. Lost: a loop the model can improvise in, watching it in the TUI, OFS compatibility and per-repo overlays. Replaces: "The factory is skills run by /loop inside the brain plugin, not a workflow script or headless runner"; "The factory session orchestrates; one resumed builder subagent per item does the work"; "The factory is defined as an Open Factory Spec v0.1 blueprint, with our fields under x-brain"; "A repo's factory is an overlay on the plugin's default, with build, review, ship and stuck protected"
+
+## 2026-12-14: zunft is Node and TypeScript only, mutation-tested with Stryker
+The Agent SDK exists for TypeScript and Python, and TypeScript's types carry the domain model; one toolchain beats two. Node ≥ 22.18 runs `.ts` directly, so there is no build step. Python scripts and tests go at cutover. Rust was ruled out: no SDK. Lost: the stdlib-only toolchain and cosmic-ray's mutation baseline. Replaces: "zunft stays Python, extracted from dotbrain"; "Mutation-test the scripts with cosmic-ray, not mutmut"
+
+## 2026-12-14: The Schaumeister supervises every agent run: checks on each tool call, one Beschau per round
+Agents game visible checks and drift past their scope, and a reviewer prompt alone catches little. Deterministic checks deny forbidden actions and record soft drift; the Beschau reads each green round before review; the Schaumeister also gives the one ruling on a stuck item. Lost: the cost of a Beschau call per round.
+
+## 2026-12-14: Users bring their own API key or subscription, and no credential is ever committed
+The SDK uses whatever auth the environment holds; the README documents the API key, since Anthropic's terms bar products from offering claude.ai login. `config.json` has no auth field, and every commit is scanned for tokens with no override. Lost: nothing.

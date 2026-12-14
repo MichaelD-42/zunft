@@ -1,6 +1,9 @@
 # Glossary
 
 <!-- One `## Term` heading per entry, definition below it. Alphabetical. -->
+## Beschau
+The Schaumeister's inspection of one green round, before review: a model call reads the round's diff, the item and the Schaumeister's records, and answers in scope or not, with the reason. A first veto gives the builder one more round; a second sends the item to stuck.
+
 ## Blueprint
 The factory's loop written as data: stages, the transitions between them and the workers that run them, in the Open Factory Spec v0.1 layout with zunft's own fields under `x-brain`. The orchestrator drives it; prose no longer defines the loop.
 
@@ -33,6 +36,9 @@ The `.brain/queue/` directory: refined items, one file each, that the factory bu
 
 ## Round
 One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when its `suite:` line passes more tests than the report before it.
+
+## Schaumeister
+The task master of the Node factory, named for the guild's inspector: it watches every agent run from outside, denies forbidden tool calls and records soft drift, holds the Beschau on each green round, and gives the one ruling on a stuck item. The program orchestrates; the Schaumeister is its only judgment about the work. Reviewers are not Schaumeister.
 
 ## Source tracker
 Where a repo's work items live before refinement: urbar's backlog or GitHub Issues. zunft reaches it only through the tracker mapping in `docs/agents/issue-tracker.md`; the queue is never the source tracker.
