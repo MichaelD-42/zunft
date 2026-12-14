@@ -105,7 +105,7 @@ Our journal shows the same failure modes MAST counts most: stuck fix checks, dep
 
 ## Sequence
 
-Each item ships and runs through the factory before the next one is refined, as CLAUDE.md's Factory changes section asks. The current `/zunft:work` builds items 1 and 2, and stays installed until item 4.
+The current `/zunft:work` builds items 1 and 2 and the status page, which were refined together on 2026-12-14 so the loop could run them overnight, and stays installed until item 4. None of the three changes the running factory's steps, so none bumps the plugin version; the cutover does.
 
 1. **Core:**
    - Node and TypeScript scaffolding;
@@ -124,8 +124,7 @@ Each item ships and runs through the factory before the next one is refined, as 
    - the program's own checks;
    - the GitHub Issues tracker;
    - the usage check;
-   - the CLI;
-   - the `/zunft:work` launcher kept beside the old skill.
+   - the CLI. There is no launcher skill until cutover.
 3. **Live run:** `zunft work <item>` ships one real queue item in this repo end to end, attended. This item also confirms subscription login and plugin loading.
 4. **Cutover:**
    - delete `factory.yaml`, `stages/`, `workers/`, `factory_check.py`, `doctor.py` and the Python tests (after porting `doctor` and `factory_runs`);
@@ -134,9 +133,10 @@ Each item ships and runs through the factory before the next one is refined, as 
    - update the glossary (Orchestrator, Blueprint, Note procedure, Worker);
    - bump the plugin version.
 
-Afterwards, each a separate item:
+Status page, after item 2 and before item 3: `zunft serve`, read-only, built from `.zunft/state/`, the backlog, the queue and the journal.
 
-- **Status page.** `zunft serve`, read-only, built from `.zunft/state/`, the backlog, the queue and the journal.
+After cutover, as a separate item:
+
 - **Parallel runs.**
   - Up to N items at once, each in its own worktree.
   - `after: <item>` in a queue file holds that item until the named item has shipped.
