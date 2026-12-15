@@ -1,0 +1,95 @@
+// The real git and shell operations the loop runs. Only the program runs them; agents never push.
+import { execFile, spawn } from "node:child_process";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
+import { promisify } from "node:util";
+
+export class GitError extends Error {}
+
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  try {
+    // Stryker disable next-line ObjectLiteral: without its cwd, git would run in the sandbox's own repo and could push to its origin
+    const { stdout } = await promisify(execFile)("git", ["-c", "core.quotePath=false", ...args], {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+    });
+    return stdout.trim();
+  } catch (e) {
+    const err = e as { stderr?: string; message: string };
+    throw new GitError(`git ${args.join(" ")}: ${(err.stderr || err.message).trim()}`);
+  }
+}
+
+const ok = (p: Promise<unknown>) => p.then(
+  () => true,
+  () => false,
+);
+
+/** Runs one CI command through the shell; the output's tail names a failure. */
+export function sh(cwd: string, command: string): Promise<{ ok: boolean; output: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(command, { cwd, shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    child.on("error", (e) => resolve({ ok: false, output: e.message }));
+    child.on("close", (code) => resolve({ ok: code === 0, output: output.slice(-2000) }));
+  });
+}
+
+export const gitOps = {
+  run: git,
+  fetch: (repo: string) => git(repo, "fetch", "-q", "origin"),
+  /** A file's text on origin/main, or null when it has none. */
+  show: (repo: string, path: string) => git(repo, "show", `origin/main:${path}`).catch(() => null),
+  head: (dir: string, ref = "HEAD") => git(dir, "rev-parse", ref),
+  isAncestor: (dir: string, a: string, b: string) => ok(git(dir, "merge-base", "--is-ancestor", a, b)),
+  hasBranch: (repo: string, branch: string) => ok(git(repo, "rev-parse", "--verify", "-q", `refs/heads/${branch}`)),
+  deleteBranch: (repo: string, branch: string) => git(repo, "branch", "-D", branch),
+
+  /** Adds a line to the repo's `.git/info/exclude` once. */
+  async exclude(repo: string, line: string): Promise<void> {
+    const common = await git(repo, "rev-parse", "--git-common-dir");
+    const file = join(isAbsolute(common) ? common : join(repo, common), "info", "exclude");
+    const text = await readFile(file, "utf8").catch(() => "");
+    if (text.split(/\r?\n/).includes(line)) return;
+    await mkdir(dirname(file), { recursive: true });
+    await appendFile(file, `${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`);
+  },
+
+  /** The path of the worktree that has `branch` checked out, or null. */
+  async worktreeHolding(repo: string, branch: string): Promise<string | null> {
+    const list = await git(repo, "worktree", "list", "--porcelain");
+    for (const block of list.split("\n\n")) {
+      const lines = block.split("\n");
+      if (lines.includes(`branch refs/heads/${branch}`)) return lines[0].slice("worktree ".length);
+    }
+    return null;
+  },
+  /** Never forced: a worktree with uncommitted work refuses, and stays. */
+  removeWorktree: (repo: string, path: string) => ok(git(repo, "worktree", "remove", path)),
+  /** Checks `branch` out at `path`, creating it from origin/main when it does not exist. */
+  async addWorktree(repo: string, path: string, branch: string): Promise<void> {
+    if (await gitOps.hasBranch(repo, branch)) await git(repo, "worktree", "add", "-q", path, branch);
+    else await git(repo, "worktree", "add", "-q", "-b", branch, path, "origin/main");
+  },
+  addDetached: (repo: string, path: string) => git(repo, "worktree", "add", "-q", "--detach", path, "origin/main"),
+  forceRemoveWorktree: (repo: string, path: string) => git(repo, "worktree", "remove", "--force", path),
+
+  /** Rebases onto origin/main; a conflict aborts, so the worktree is left as it was. */
+  async rebase(dir: string): Promise<boolean> {
+    if (await ok(git(dir, "rebase", "-q", "origin/main"))) return true;
+    await git(dir, "rebase", "--abort").catch(() => undefined);
+    return false;
+  },
+  resetSoft: (dir: string) => git(dir, "reset", "-q", "--soft", "origin/main"),
+  addAll: (dir: string) => git(dir, "add", "-A"),
+  stagedDiff: (dir: string) => git(dir, "diff", "--cached", "--no-color", "--no-ext-diff"),
+  commit: (dir: string, subject: string, body: string) =>
+    git(dir, "commit", "-q", "-m", subject, ...(body ? ["-m", body] : [])),
+  /** Pushes HEAD to main, never forced; a rejection (main moved) is false. */
+  push: (dir: string) => ok(git(dir, "push", "-q", "origin", "HEAD:main")),
+};
+
+export type Git = typeof gitOps;

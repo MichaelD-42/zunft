@@ -31,3 +31,23 @@ jobs:
       - run: uv run --locked pytest -q
       - if: matrix.os == 'ubuntu-latest'
         run: uvx ruff@0.17.7 format --check  # same version as local; config in pyproject.toml
+  node:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # actions/checkout cannot fetch SHA-256 repos (actions/checkout#1843), so fetch the commit by hand.
+      # shortcut: no token, so this works only while the repo is public; pass GITHUB_TOKEN if it goes private.
+      - shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.18"  # the program's floor: the first Node that strips types without a flag
+      # Mutation (npm run mutate) stays local: the full run is too slow for CI.
+      - working-directory: plugins/zunft
+        run: npm ci && npm run typecheck && npm test

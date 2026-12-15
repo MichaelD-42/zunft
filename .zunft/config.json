@@ -1,0 +1,18 @@
+{
+  "parallel": 1,
+  "reviewers": ["mattpocock-skills:code-review", "code-review"],
+  "beschauModel": "haiku",
+  "noProgressRounds": 3,
+  "maxFixRounds": 2,
+  "reviewerFailures": 2,
+  "denialsPerRound": 3,
+  "beschauVetoes": 2,
+  "usageThreshold": 0.8,
+  "tracker": "backlog",
+  "ci": [
+    "uv run --locked pytest -q",
+    "uvx ruff@0.17.7 format --check",
+    "cd plugins/zunft && npm ci && npm run typecheck && npm test"
+  ],
+  "mutation": "cd plugins/zunft && npm run mutate"
+}

@@ -105,3 +105,12 @@ Agents game visible checks and drift past their scope, and a reviewer prompt alo
 
 ## 2026-12-14: Users bring their own API key or subscription, and no credential is ever committed
 The SDK uses whatever auth the environment holds; the README documents the API key, since Anthropic's terms bar products from offering claude.ai login. `config.json` has no auth field, and every commit is scanned for tokens with no override. Lost: nothing.
+
+## 2026-12-14: In the Node factory's routing, a round that does not count makes no progress, and a retry stays in its own step
+A pass that does not count (red CI now, the program's own checks in item 2) still adds to the no-progress count. Otherwise a builder that never counts loops forever. A Beschau veto after a fix round sends that same fix round back, not a plain round, so its fix check keeps the round's lines. A reviewer that fails once reruns its review or fix check; the second failure goes to stuck. Lost: a counted-rounds-only reading of the decision on progress.
+
+## 2026-12-14: The Node factory ships each item as one commit, follow-ups included, and reads its config at sync
+Follow-up findings become backlog lines inside the ship commit, so a shipped item is one commit on main. `main()` reads `.zunft/config.json` from origin/main at sync, not from a parameter, so a missing or invalid config closes the run instead of falling back to defaults. Item worktrees live under the excluded `.zunft/state/worktrees/`. Lost: a separate note commit for follow-ups, and `main({config})` from the plan.
+
+## 2026-12-14: The Node factory's step carries what the next step reads, and every step replays after a crash
+A fix round, its Beschau and its fix check carry `from`, the head the round started at; stuck carries why; close carries the step it came from. State has no `notedHead` and history no `stuck`, so no step reads a value that might be missing. The ship squashes on a detached HEAD, so a crash or a failure never moves the builder's branch. A ruling's requeue is saved in state before its push and replayed after a crash; a stuck item whose queue file is gone from main gets no second note. A run asked for one item finishes an item left in state first. Lost: `notedHead` in the plan's state.
