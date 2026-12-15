@@ -8,11 +8,24 @@ export type State = {
   at: At;
   worktree: string;
   sessionId: string | null;
-  /** The Schaumeister's records (item 2). */
-  records: string[];
+  /** The current round's Schaumeister records, Skill calls and denials; a new round starts them empty. */
+  records: Rec[];
+  skills: string[];
+  denials: number;
   history: History;
   /** A ruling's requeue, kept from before its push so a crash replays the same requeue rather than asking again. */
   requeue: Requeue | null;
+};
+
+/** Soft drift the Schaumeister allows but writes down: an existing test file edited, or a file the plan does not list. */
+export type Rec = { kind: "test-edit" | "unplanned"; path: string };
+
+/** `.zunft/state/usage.json`: the latest `rate_limit_event`'s numbers. `resetsAt` is in Unix seconds. */
+export type Usage = {
+  rateLimitType: string | null;
+  utilization: number | null;
+  resetsAt: number | null;
+  status: "allowed" | "allowed_warning" | "rejected";
 };
 
 /** The requeued queue file's text, the ruling and its follow-ups, for the item titled `title`. */
@@ -95,20 +108,32 @@ const state = obj({
   at,
   worktree: str,
   sessionId: maybe(str),
-  records: list(str),
+  records: list(obj({ kind: oneOf("test-edit", "unplanned"), path: str })),
+  skills: list(str),
+  denials: nat,
   history,
   requeue: maybe(obj({ title: str, text: str, ruling: str, followUps: list(str) })),
 });
 
-export function parseState(json: string): State | StateError {
+const usage = obj({
+  rateLimitType: maybe(str),
+  utilization: maybe((v) => typeof v === "number"),
+  resetsAt: maybe((v) => typeof v === "number"),
+  status: oneOf("allowed", "allowed_warning", "rejected"),
+});
+
+function parse<T>(what: string, check: Check, json: string): T | StateError {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
   } catch (e) {
-    return { error: `state is not JSON: ${(e as Error).message}` };
+    return { error: `${what} is not JSON: ${(e as Error).message}` };
   }
-  return state(raw) ? (raw as State) : { error: "state does not match its schema" };
+  return check(raw) ? (raw as T) : { error: `${what} does not match its schema` };
 }
+
+export const parseState = (json: string) => parse<State>("state", state, json);
+export const parseUsage = (json: string) => parse<Usage>("usage", usage, json);
 
 /** Atomic: a crash leaves either the old file or the new one, never half of one. */
 export async function writeState(dir: string, s: State): Promise<void> {

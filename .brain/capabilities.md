@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-15: The Node factory runs real Claude Code sessions through the pinned Agent SDK, with the Schaumeister's denials and records, its own skill-log, tests-first and mutation checks, a GitHub Issues tracker, a `ci` step, a usage pause, and the CLI `node src/cli.ts work <item> | --auto` (preview; the first live run is item 3)
 - 2026-12-15: The factory loop runs as a tested Node program in `plugins/zunft`: it routes a queue item from sync to ship through a fake agent, writes its state after every step so a crash resumes there, and ships each item as one commit
 - 2026-12-13: Factory review runs Pocock's `code-review` and the built-in `code-review`; a fix check reruns only the reviewers whose reports had `fix` findings
 - 2026-12-13: Refine says at pick how it will refine a ticket, and for an item with a spec writes an approved plan to `.brain/plans/` (scope, tasks with their tests, constraints, review focus) that the queue item's `plan:` line names and the builder and reviewers read; `doctor.py` reports a Pocock or ponytail version that differs from the one the factory last ran on, and sync runs it each iteration

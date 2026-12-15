@@ -5,7 +5,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent, Finding, ReviewReport, RoundReport } from "../src/agent.ts";
 import { gitOps, type Git } from "../src/git.ts";
-import { main, resumed, type Target } from "../src/main.ts";
+import { main, resumed, type Deps, type Target } from "../src/main.ts";
+import type { Gh } from "../src/trackers/github.ts";
+import { Paused } from "../src/usage.ts";
 import type { Tracker } from "../src/tracker.ts";
 import { backlog } from "../src/trackers/backlog.ts";
 import { git, temp, write, type T } from "./helpers.ts";
@@ -80,6 +82,7 @@ function fakeAgent(over: Partial<Agent> = {}) {
     baseline: async () => ({ status: "ready" }),
     round: async (job): Promise<RoundReport> => {
       calls.push({ step: "round", detail: { fixRound: job.fixRound, findings: job.findings, veto: job.veto } });
+      job.watch.skills.push("mattpocock-skills:tdd", "mattpocock-skills:diagnosing-bugs");
       write(job.worktree, `src/${job.item.name}-${calls.length}.ts`, "export const x = 1;\n");
       git(job.worktree, "add", "-A");
       git(job.worktree, "commit", "-qm", `round ${calls.length}`);
@@ -102,8 +105,8 @@ function fakeAgent(over: Partial<Agent> = {}) {
   return { agent, calls };
 }
 
-const run = (repo: string, agent: Agent, target: Target = { item: "011-a" }, git: Git = gitOps, tracker: Tracker = backlog) =>
-  main({ agent, git, tracker, repo, today: () => TODAY }, target);
+const run = (repo: string, agent: Agent, target: Target = { item: "011-a" }, git: Git = gitOps, tracker: Tracker = backlog, extra: Partial<Deps> = {}) =>
+  main({ agent, git, tracker, repo, today: () => TODAY, ...extra }, target);
 
 const finding = (over: Partial<Finding> = {}): Finding => ({
   reviewer: "code-review",
@@ -229,8 +232,9 @@ test("a ruling requeues the item with ruled: and resume:", async (t) => {
   const summary = await run(repo, agent);
   assert.equal(summary, "011-a requeued with a ruling");
   assert.equal(rulings.length, 1);
-  const { item: ruledItem, ...asked } = rulings[0] as { item: { name: string } };
+  const { item: ruledItem, config: _, repo: cwd, ...asked } = rulings[0] as { item: { name: string }; config: unknown; repo: string };
   assert.equal(ruledItem.name, "011-a");
+  assert.equal(cwd, repo, "the ruling runs in the repo's checkout");
   assert.deepEqual(asked, {
     why: "repeated fix findings: src/011-a-1.ts:1 breaks the spec (code-review)",
     findings: [finding(), finding()], // the fake gives every reviewer the same finding
@@ -297,6 +301,7 @@ test("a staged token stops the ship, and nothing reaches origin/main but the stu
   const token = "sk-" + "ant-" + "api03-abc";
   const { agent } = fakeAgent({
     round: async (job) => {
+      job.watch.skills.push("mattpocock-skills:tdd");
       write(job.worktree, ".env", `KEY=${token}\n`);
       git(job.worktree, "add", "-A");
       git(job.worktree, "commit", "-qm", "oops");
@@ -342,6 +347,7 @@ test("a rebase conflict at ship leaves the worktree clean and the item stuck, ne
   const { repo, onOrigin, log, pushElsewhere } = setUp(t);
   const { agent } = fakeAgent({
     round: async (job) => {
+      job.watch.skills.push("mattpocock-skills:tdd");
       write(job.worktree, "README.md", "ours\n");
       git(job.worktree, "commit", "-qam", "ours");
       return { status: "pass", cause: "none", suite: { passed: 1, total: 1 } };
@@ -396,6 +402,65 @@ test("a queue file someone else removed from main meanwhile does not stop the sh
   assert.deepEqual(log(), ["Build A", "elsewhere: removed .brain/queue/011-a.md"]);
 });
 
+test("a crash after pushing an item whose queue file someone else removed still tells the tracker on replay", async (t) => {
+  const { repo, log, removeElsewhere } = setUp(t);
+  const { agent } = fakeAgent({
+    review: async (job) => {
+      if (job.reviewer === "code-review") removeElsewhere(".brain/queue/011-a.md");
+      return { status: "done", findings: [] };
+    },
+  });
+  let crash = true;
+  const crashing: Git = {
+    ...gitOps,
+    push: async (dir) => {
+      const pushed = await gitOps.push(dir);
+      if (crash) {
+        crash = false;
+        throw new Error("killed after the push");
+      }
+      return pushed;
+    },
+  };
+  await assert.rejects(run(repo, agent, { item: "011-a" }, crashing), /killed after the push/);
+  const told: string[] = [];
+  const tracker: Tracker = { ...backlog, markShipped: async (_d, i) => void told.push(i.name) };
+  assert.match(await run(repo, agent, { item: "011-a" }, gitOps, tracker), /^011-a shipped/);
+  assert.deepEqual(told, ["011-a"], "read from where the item's branch started, not from the ship commit");
+  assert.equal(log().length, 2);
+});
+
+test("a ship replayed after the builder merged a main without the queue file finishes, telling no tracker", async (t) => {
+  const { repo, removeElsewhere } = setUp(t);
+  const { agent } = fakeAgent({
+    review: async (job) => {
+      if (job.reviewer === "code-review") {
+        removeElsewhere(".brain/queue/011-a.md");
+        git(job.worktree, "fetch", "-q", "origin");
+        git(job.worktree, "merge", "-q", "--no-edit", "origin/main");
+      }
+      return { status: "done", findings: [] };
+    },
+  });
+  let crash = true;
+  const crashing: Git = {
+    ...gitOps,
+    push: async (dir) => {
+      const pushed = await gitOps.push(dir);
+      if (crash) {
+        crash = false;
+        throw new Error("killed after the push");
+      }
+      return pushed;
+    },
+  };
+  await assert.rejects(run(repo, agent, { item: "011-a" }, crashing), /killed after the push/);
+  const told: string[] = [];
+  const tracker: Tracker = { ...backlog, markShipped: async (_d, i) => void told.push(i.name) };
+  assert.match(await run(repo, agent, { item: "011-a" }, gitOps, tracker), /^011-a shipped/);
+  assert.deepEqual(told, [], "the merge-base holds no queue file to read");
+});
+
 test("a crash between the ship's commit and its push ships one commit on the next run", async (t) => {
   const { repo, log } = setUp(t);
   let crash = true;
@@ -432,10 +497,28 @@ test("a crash after the push finds the item shipped on the next run, without a s
   await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, crashing), /killed after the push/);
   const ships: unknown[] = [];
   const { agent } = fakeAgent({ ship: async (job) => (ships.push(job), fakeAgent().agent.ship(job)) });
-  assert.match(await run(repo, agent), /^011-a shipped/);
+  const shippedTo: string[] = [];
+  const told: Tracker = { ...backlog, markShipped: async (d, i, sha) => (shippedTo.push(`${i.name} ${sha.length}`), backlog.markShipped(d, i, sha)) };
+  assert.match(await run(repo, agent, { item: "011-a" }, gitOps, told), /^011-a shipped/);
   assert.deepEqual(ships, []);
+  assert.deepEqual(shippedTo, ["011-a 40"], "the tracker hears of the ship the crash cut off");
   assert.deepEqual(log(), ["Build A"]);
   assertClean(repo, "011-a", false);
+});
+
+test("the watch's saves never overlap: many at once all land, the last one winning", async (t) => {
+  const { repo } = setUp(t);
+  const base = fakeAgent();
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      await Promise.all(Array.from({ length: 20 }, (_, i) => ((job.watch.denials = i), job.watch.save())));
+      job.watch.denials = 0;
+      const saved = JSON.parse(readFileSync(join(repo, ".zunft/state/011-a.json"), "utf8"));
+      assert.equal(saved.denials, 19);
+      return base.agent.round(job);
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
 });
 
 test("a red CI at ship is stuck with the failing command", async (t) => {
@@ -641,7 +724,9 @@ test("a stuck note holding a credential is refused", async (t) => {
 test("a round that commits nothing still ships one commit", async (t) => {
   const { repo, log, onOrigin } = setUp(t);
   let passed = 0;
-  const { agent } = fakeAgent({ round: async () => ({ status: "pass", cause: "none", suite: { passed: ++passed, total: passed } }) });
+  const { agent } = fakeAgent({
+    round: async (job) => (job.watch.skills.push("mattpocock-skills:tdd"), { status: "pass", cause: "none", suite: { passed: ++passed, total: passed } }),
+  });
   assert.match(await run(repo, agent), /^011-a shipped/);
   assert.deepEqual(log(), ["Build A"]);
   assert.equal(onOrigin(".brain/queue/011-a.md"), null);
@@ -829,4 +914,228 @@ test("a config that turned bad after a crash closes with its error", async (t) =
   await assert.rejects(run(repo, agent), /the agent died/);
   pushElsewhere(".zunft/config.json", "[]");
   assert.equal(await run(repo, agent), "config.json must be an object");
+});
+
+/** A fake `gh` whose latest run on main is `run`, with its jobs. */
+function ghRun(run: object | null, jobs: object[] = []): { gh: Gh; asked: string[][] } {
+  const asked: string[][] = [];
+  const gh: Gh = async (_cwd, args) => {
+    asked.push(args);
+    if (args[0] === "run" && args[1] === "list") return JSON.stringify(run ? [run] : []);
+    if (args[0] === "run" && args[1] === "view") return JSON.stringify({ jobs });
+    throw new Error(`unexpected gh ${args.join(" ")}`);
+  };
+  return { gh, asked };
+}
+
+const redRun = { conclusion: "failure", databaseId: 77, name: "test", headSha: "f00d" };
+const redJobs = [
+  { name: "pytest (ubuntu-latest)", conclusion: "success" },
+  { name: "node (windows-latest)", conclusion: "failure" },
+  { name: "node (ubuntu-latest)", conclusion: "failure" },
+];
+
+test("ci: a red run on main files 000-ci-<id> once, naming its first failing job", async (t) => {
+  const { repo, onOrigin, log } = setUp(t);
+  const { gh, asked } = ghRun(redRun, redJobs);
+  assert.match(await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, backlog, { gh }), /^011-a shipped/);
+  assert.deepEqual(asked[0], ["run", "list", "--branch", "main", "--limit", "1", "--json", "conclusion,databaseId,name,headSha"]);
+  assert.deepEqual(asked[1], ["run", "view", "77", "--json", "jobs"]);
+  assert.equal(
+    onOrigin(".brain/queue/000-ci-77.md"),
+    "# CI is red on main: test\nkind: defect\ndone when: the test workflow passes on main\nspec: none\n\nrun 77 at f00d failed in job node (windows-latest)",
+  );
+  assert.match(await run(repo, fakeAgent().agent, { item: "012-b" }, gitOps, backlog, { gh }), /^012-b shipped/);
+  assert.deepEqual(log().reverse(), ["Defect 000-ci-77: CI is red on main", "Build A", "Build B"]);
+});
+
+test("ci: a filed defect logs no failure; a red run with no failed job names job unknown", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const lines: string[] = [];
+  const { gh } = ghRun(redRun, [{ name: "setup", conclusion: "cancelled" }]);
+  await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, backlog, { gh, say: (l) => lines.push(l) });
+  assert.equal(lines[1], "ci -> pick");
+  assert.match(onOrigin(".brain/queue/000-ci-77.md")!, /failed in job unknown$/);
+});
+
+test("ci: a red run a queue file already names files nothing; a green or running one neither", async (t) => {
+  const { repo, log } = setUp(t, undefined, { ".brain/queue/000-ci-77.md": "# CI is red\nkind: defect\ndone when: x\nspec: none\n" });
+  const named = ghRun(redRun, redJobs);
+  assert.match(await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, backlog, { gh: named.gh }), /shipped/);
+  assert.deepEqual(named.asked.map((a) => a.slice(0, 2).join(" ")), ["run list"], "the run's jobs are never read");
+  for (const conclusion of ["success", ""])
+    await run(repo, fakeAgent().agent, { item: "012-b" }, gitOps, backlog, { gh: ghRun({ ...redRun, databaseId: 78, conclusion }).gh });
+  await run(repo, fakeAgent().agent, { item: "012-b" }, gitOps, backlog, { gh: ghRun(null).gh });
+  assert.deepEqual(log().reverse(), ["Build A", "Build B"]);
+});
+
+test("ci: gh missing or failing skips the step", async (t) => {
+  const { repo, log } = setUp(t);
+  const missing: Gh = async () => {
+    throw Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
+  };
+  assert.match(await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, backlog, { gh: missing }), /^011-a shipped/);
+  assert.match(await run(repo, fakeAgent().agent, { item: "012-b" }, gitOps, backlog), /^012-b shipped/, "no gh given at all");
+  assert.deepEqual(log().reverse(), ["Build A", "Build B"]);
+});
+
+test("ci: a defect note that cannot be pushed is logged, and the run goes on", async (t) => {
+  const { repo, log } = setUp(t);
+  const lines: string[] = [];
+  const broken: Tracker = { ...backlog, fileDefect: async () => Promise.reject(new Error("disk full")) };
+  const summary = await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, broken, { gh: ghRun(redRun, redJobs).gh, say: (l) => lines.push(l) });
+  assert.match(summary, /^011-a shipped/);
+  assert.ok(lines.some((l) => l.includes("ci: the defect note failed: disk full")), lines.join("\n"));
+  assert.deepEqual(log(), ["Build A"]);
+});
+
+test("a round in which no test-first skill ran does not count, and the next round is told why", async (t) => {
+  const { repo } = setUp(t);
+  const base = fakeAgent();
+  const told: (string | null)[] = [];
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      told.push(job.rejected);
+      const report = await base.agent.round(job);
+      if (told.length === 1) job.watch.skills.length = 0;
+      return report;
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(told, [null, "no test-first skill ran (mattpocock-skills:tdd)"]);
+});
+
+test("a failing round runs none of the program's own checks, so the next round is told nothing", async (t) => {
+  const { repo } = setUp(t);
+  const base = fakeAgent();
+  const told: (string | null)[] = [];
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      told.push(job.rejected);
+      const report = await base.agent.round(job);
+      if (told.length > 1) return report;
+      job.watch.skills.length = 0;
+      return { ...report, status: "fail" as const, cause: "red" };
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(told, [null, null]);
+});
+
+test("a first-pass review gets no earlier findings", async (t) => {
+  const { repo } = setUp(t);
+  const earlier: Finding[][] = [];
+  const { agent } = fakeAgent({ review: async (job) => (earlier.push(job.earlier), { status: "done", findings: [] }) });
+  await run(repo, agent);
+  assert.deepEqual(earlier, [[], []], "one per default reviewer");
+});
+
+test("a crash at the Beschau resumes with the round's records", async (t) => {
+  const { repo } = setUp(t);
+  const base = fakeAgent();
+  const seen: unknown[] = [];
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      job.watch.records.push({ kind: "unplanned", path: "docs/x.md" });
+      return base.agent.round(job);
+    },
+    beschau: async (job) => {
+      seen.push([...job.watch.records]);
+      if (seen.length === 1) throw new Error("the agent died");
+      return { inScope: true, reason: "in scope" };
+    },
+  });
+  await assert.rejects(run(repo, agent), /the agent died/);
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(seen[1], [{ kind: "unplanned", path: "docs/x.md" }]);
+});
+
+test("each round starts with an empty Skill log, records and denials, kept in state while it runs", async (t) => {
+  const { repo } = setUp(t);
+  const base = fakeAgent();
+  const seen: unknown[] = [];
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      seen.push({ skills: [...job.watch.skills], records: [...job.watch.records], denials: job.watch.denials });
+      job.watch.records.push({ kind: "unplanned", path: "docs/x.md" });
+      job.watch.denials = seen.length === 1 ? 3 : 0;
+      await job.watch.save();
+      const saved = JSON.parse(readFileSync(join(repo, ".zunft/state/011-a.json"), "utf8"));
+      assert.deepEqual(saved.records, [{ kind: "unplanned", path: "docs/x.md" }]);
+      assert.deepEqual(saved.at, { step: "round" });
+      return base.agent.round(job);
+    },
+  });
+  // The first round's three denials make it fail: a second round runs.
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(seen, [
+    { skills: [], records: [], denials: 0 },
+    { skills: [], records: [], denials: 0 },
+  ]);
+});
+
+test("the program's own checks run on a passing round: a surviving mutant fails it", async (t) => {
+  const { repo } = setUp(t, { ci: ["git --version"], mutation: "git definitely-not-a-git-command" });
+  const base = fakeAgent();
+  let rounds = 0;
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      rounds++;
+      return base.agent.round(job);
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a stuck at round: 3 rounds in a row passed no more tests/);
+  assert.equal(rounds, 3, "a surviving mutant fails every round");
+});
+
+test("usage at the threshold pauses before the next item, leaving everything as it was", async (t) => {
+  const { repo, log } = setUp(t);
+  const resetsAt = Date.parse("2026-12-14T12:00:00Z") / 1000;
+  write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "five_hour", utilization: 0.9, resetsAt, status: "allowed_warning" }));
+  const now = () => Date.parse("2026-12-14T10:00:00Z");
+  const baselines: string[] = [];
+  const watched = fakeAgent({ baseline: async (job) => (baselines.push(job.item.name), { status: "ready" }) }).agent;
+  await assert.rejects(run(repo, watched, { auto: true }, gitOps, backlog, { now }), (e) => e instanceof Paused && e.message === "paused: usage five_hour at 90%, resets 2026-12-14T12:00:00.000Z");
+  assert.deepEqual(log(), []);
+  assert.deepEqual(baselines, [], "paused before the pick");
+  assert.deepEqual(readdirSync(join(repo, ".zunft/state")), ["usage.json"]);
+  assert.equal(existsSync(join(repo, ".zunft/state/lock")), false);
+  const later = () => Date.parse("2026-12-14T12:00:01Z");
+  assert.equal(await run(repo, fakeAgent().agent, { auto: true }, gitOps, backlog, { now: later }), "queue empty", "usage.json is no item's state");
+});
+
+test("usage that crosses the threshold mid-item pauses before the next round, which a rerun resumes", async (t) => {
+  const { repo } = setUp(t, { ci: ["git definitely-not-a-git-command"] });
+  const now = () => Date.parse("2026-12-14T10:00:00Z");
+  const { agent, calls } = fakeAgent({
+    round: async (job) => {
+      calls.push({ step: "round" });
+      write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "seven_day", utilization: 0.8, resetsAt: now() / 1000 + 60, status: "allowed" }));
+      return { status: "fail", cause: "x", suite: { passed: 1, total: 2 } };
+    },
+  });
+  await assert.rejects(run(repo, agent, { item: "011-a" }, gitOps, backlog, { now }), Paused);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(readFileSync(join(repo, ".zunft/state/011-a.json"), "utf8")).at, { step: "round" });
+});
+
+test("usage that crosses the threshold in the last round lets the item ship; in a review, it pauses before the fix", async (t) => {
+  const { repo } = setUp(t);
+  const now = () => Date.parse("2026-12-14T10:00:00Z");
+  const later = () => now() + 120_000;
+  const over = (at: number) => write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "seven_day", utilization: 0.9, resetsAt: at / 1000 + 60, status: "allowed" }));
+  const base = fakeAgent();
+  const shipping = fakeAgent({ round: async (job) => (over(now()), base.agent.round(job)) });
+  assert.match(await run(repo, shipping.agent, { item: "011-a" }, gitOps, backlog, { now }), /^011-a shipped/);
+  const reviewing = fakeAgent({ review: async () => (over(later()), { status: "done", findings: [finding()] }) });
+  await assert.rejects(run(repo, reviewing.agent, { item: "012-b" }, gitOps, backlog, { now: later }), Paused);
+  assert.equal(reviewing.calls.filter((c) => c.step === "round").length, 1, "no fix round ran");
+});
+
+test("each step prints one line", async (t) => {
+  const { repo } = setUp(t);
+  const lines: string[] = [];
+  await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, backlog, { say: (l) => lines.push(l) });
+  assert.deepEqual(lines.slice(0, 5), ["sync -> ci", "ci -> pick", "011-a pick -> recovery", "011-a recovery -> baseline", "011-a baseline -> round"]);
+  assert.equal(lines.at(-1), "011-a close -> end");
 });

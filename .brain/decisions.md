@@ -114,3 +114,12 @@ Follow-up findings become backlog lines inside the ship commit, so a shipped ite
 
 ## 2026-12-14: The Node factory's step carries what the next step reads, and every step replays after a crash
 A fix round, its Beschau and its fix check carry `from`, the head the round started at; stuck carries why; close carries the step it came from. State has no `notedHead` and history no `stuck`, so no step reads a value that might be missing. The ship squashes on a detached HEAD, so a crash or a failure never moves the builder's branch. A ruling's requeue is saved in state before its push and replayed after a crash; a stuck item whose queue file is gone from main gets no second note. A run asked for one item finishes an item left in state first. Lost: `notedHead` in the plan's state.
+
+## 2026-12-15: Each report schema holds the report under `report`, and the program checks it against the same schema
+Claude Code sends `outputFormat` as a tool's input schema, whose top level may not be a union, and four report kinds are unions. One schema per kind wraps the variants in `report`; `parseReport` validates `structured_output` against that schema, so the model and the program read one contract. Lost: a flat report object.
+
+## 2026-12-15: Agent calls carry the config and a watch; the Schaumeister's records, Skill log and denials are per round
+The SDK's hooks write into a watch that main saves to state at once, so a crash keeps the builder's session id and the round's denials. A new round starts them empty, the Beschau reads that round's records, and a round the program does not count tells the next round why. Lost: records across a whole item.
+
+## 2026-12-15: The GitHub tracker keeps queue files, and an item without a source issue gets a new issue for its stuck note
+Queue files stay the ready list, so both trackers share `listReady`. A defect becomes an issue and a queue file whose `source:` names it; a stuck item with no `source:` issue gets one labelled `needs-triage`. Every write first checks the issue list or the issue. Lost: GitHub labels as the ready list.

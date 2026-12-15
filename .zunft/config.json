@@ -14,5 +14,9 @@
     "uvx ruff@0.17.7 format --check",
     "cd plugins/zunft && npm ci && npm run typecheck && npm test"
   ],
-  "mutation": "cd plugins/zunft && npm run mutate"
+  "mutation": "cd plugins/zunft && npm run mutate",
+  "testFirstSkills": ["mattpocock-skills:tdd"],
+  "debugSkills": ["mattpocock-skills:diagnosing-bugs"],
+  "protectedPaths": [".github/**"],
+  "labels": { "readyForAgent": "ready-for-agent", "needsTriage": "needs-triage" }
 }

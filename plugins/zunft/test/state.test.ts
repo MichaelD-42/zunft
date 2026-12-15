@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acquireLock, parseState, readState, releaseLock, writeState, type State } from "../src/state.ts";
+import { acquireLock, parseState, parseUsage, readState, releaseLock, writeState, type State } from "../src/state.ts";
 import { fresh } from "../src/route.ts";
 
 function tempDir(t: { after(fn: () => void): void }) {
@@ -17,8 +17,13 @@ const state: State = {
   name: "011-x",
   at: { step: "fixCheck", fixRound: 2, from: "abc1234" },
   worktree: "/tmp/w",
-  sessionId: null,
-  records: ["edited test/a.test.ts"],
+  sessionId: "5f1c2a9e-0b7d-4e44-9a51-2f7c0e8d1b33",
+  records: [
+    { kind: "test-edit", path: "test/a.test.ts" },
+    { kind: "unplanned", path: "src/b.ts" },
+  ],
+  skills: ["mattpocock-skills:tdd"],
+  denials: 2,
   history: {
     ...fresh("011-x"),
     rounds: 3,
@@ -76,6 +81,12 @@ test("a state of the wrong shape is a typed error", () => {
     JSON.stringify({ ...good, history: { ...good.history, rounds: "3" } }),
     JSON.stringify({ ...good, history: { ...good.history, findings: [{ file: "a.ts" }] } }),
     JSON.stringify({ ...good, history: { ...good.history, reviewerFailures: { a: "1" } } }),
+    JSON.stringify({ ...good, records: ["edited test/a.test.ts"] }),
+    JSON.stringify({ ...good, records: [{ kind: "lunch", path: "a" }] }),
+    JSON.stringify({ ...good, skills: [1] }),
+    JSON.stringify({ ...good, skills: undefined }),
+    JSON.stringify({ ...good, denials: -1 }),
+    JSON.stringify({ ...good, denials: undefined }),
   ];
   for (const json of broken) assert.ok("error" in parseState(json), json);
   assert.deepEqual(parseState(JSON.stringify(state)), state);
@@ -180,4 +191,14 @@ test("a lock whose pid is dead is taken over", async (t) => {
   writeFileSync(join(dir, "lock"), String(dead));
   assert.equal(await acquireLock(dir), null);
   assert.equal(readFileSync(join(dir, "lock"), "utf8"), String(process.pid));
+});
+
+test("the usage record parses, and one of the wrong shape is a typed error", () => {
+  const usage = { rateLimitType: "five_hour", utilization: 0.85, resetsAt: 1797000000, status: "allowed_warning" };
+  assert.deepEqual(parseUsage(JSON.stringify(usage)), usage);
+  const partial = { rateLimitType: null, utilization: null, resetsAt: null, status: "rejected" };
+  assert.deepEqual(parseUsage(JSON.stringify(partial)), partial);
+  const bad = [JSON.stringify({ ...usage, utilization: "0.8" }), JSON.stringify({ ...usage, resetsAt: "soon" }), JSON.stringify({ ...usage, status: "fine" }), "{}", JSON.stringify({ ...usage, token: "x" })];
+  for (const json of bad) assert.deepEqual(parseUsage(json), { error: "usage does not match its schema" }, json);
+  assert.match((parseUsage("{") as { error: string }).error, /^usage is not JSON: /);
 });

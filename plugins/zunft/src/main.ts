@@ -2,19 +2,34 @@
 // every step. Only this program runs git; agents build, review and judge through the Agent port.
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Agent, Finding, Job, ShipReport } from "./agent.ts";
+import type { Agent, Finding, Job, ShipReport, Watch } from "./agent.ts";
 import { addCapability, addJournal } from "./brain.ts";
 import { DEFAULTS, parseConfig, type Config } from "./config.ts";
 import { written } from "./fixLines.ts";
 import { sh, type Git } from "./git.ts";
 import { parseItem, type Item, type ParseError } from "./queue.ts";
 import { fresh, isDefectItem, next, rulingAllowed, type At, type Decision, type History, type Outcomes, type Reviews, type Step, type Why } from "./route.ts";
+import { mutation, skillCheck, testsFirst } from "./checks.ts";
 import { findSecret } from "./secrets.ts";
+import { Paused, pausedBy, readUsage } from "./usage.ts";
 import { acquireLock, parseState, releaseLock, writeState, type Requeue } from "./state.ts";
-import type { Tracker } from "./tracker.ts";
+import type { Defect, Tracker } from "./tracker.ts";
+import type { Gh } from "./trackers/github.ts";
 
-/** `today` gives the date for journal and capabilities lines, `YYYY-MM-DD`. */
-export type Deps = { agent: Agent; git: Git; tracker: Tracker; repo: string; today: () => string };
+/**
+ * `today` gives the date for journal and capabilities lines, `YYYY-MM-DD`; `now` the clock in milliseconds for the
+ * usage check. `gh` runs GitHub's CLI for the ci step, which is skipped without it; `say` gets one line per step.
+ */
+export type Deps = {
+  agent: Agent;
+  git: Git;
+  tracker: Tracker;
+  repo: string;
+  today: () => string;
+  now?: () => number;
+  gh?: Gh;
+  say?: (line: string) => void;
+};
 export type Target = { item: string } | { auto: true };
 
 const RULER = "schaumeister";
@@ -56,15 +71,18 @@ type Run = Deps & {
   item: Item | ParseError | null;
   h: History;
   requeue: Requeue | null;
-  sessionId: string | null;
-  records: string[];
+  /** The step running now: a watch saved mid-step saves it at this step, so a crash reruns the step. */
+  at: At;
+  watch: Watch;
+  /** Why the last round did not count, for the next round's builder; not kept across a crash. */
+  rejected: string | null;
 };
 
 const queuePath = (name: string) => `.brain/queue/${name}.md`;
 const worktree = (r: Run) => join(r.dir, "worktrees", r.h.name);
 const branch = (r: Run) => `factory/${r.h.name}`;
 const loaded = (r: Run) => (r.item && "title" in r.item ? r.item : null);
-const job = (r: Run): Job => ({ item: need(r), worktree: worktree(r) });
+const job = (r: Run): Job => ({ item: need(r), worktree: worktree(r), config: r.config, watch: r.watch });
 const base = (r: Run) => r.git.run(worktree(r), "merge-base", "origin/main", "HEAD");
 const factoryLine = (h: History, tail: string) => `${h.rounds} rounds, ${h.fixRounds} fix rounds, ${tail}`;
 const route = <S extends Step>(r: Run, at: At & { step: S }, outcome: Outcomes[S]) => next(at, outcome, r.h, r.config);
@@ -80,8 +98,10 @@ const saveState = (r: Run, at: At) =>
     name: r.h.name,
     at,
     worktree: worktree(r),
-    sessionId: r.sessionId,
-    records: r.records,
+    sessionId: r.watch.sessionId,
+    records: r.watch.records,
+    skills: r.watch.skills,
+    denials: r.watch.denials,
     history: r.h,
     requeue: r.requeue,
   });
@@ -133,20 +153,50 @@ async function sync(r: Run, at: At & { step: "sync" }): Promise<Decision> {
   return route(r, at, (await r.agent.reviewersInstalled(r.config.reviewers)) ? { kind: "ok" } : { kind: "no-reviewer" });
 }
 
-/** A state file left by an earlier run: carry on with that item at its step. Otherwise on to pick. */
+type GhRun = { conclusion: string; databaseId: number; name: string; headSha: string };
+
+/** The latest run on main, when it failed and no queue file names it yet, as its defect; null otherwise or without gh. */
+async function redRun(r: Run): Promise<Defect | null> {
+  // Stryker disable next-line ConditionalExpression: without gh the call below throws into the same skip
+  if (!r.gh) return null;
+  // Stryker disable BlockStatement: an emptied catch gives undefined, which like null files no defect
+  try {
+    const [last] = JSON.parse(await r.gh(r.repo, ["run", "list", "--branch", "main", "--limit", "1", "--json", "conclusion,databaseId,name,headSha"])) as GhRun[];
+    // Stryker disable next-line OptionalChaining: an empty list throws into the same skip
+    if (last?.conclusion !== "failure") return null;
+    const name = `000-ci-${last.databaseId}`;
+    if ((await r.git.show(r.repo, queuePath(name))) !== null) return null;
+    const { jobs } = JSON.parse(await r.gh(r.repo, ["run", "view", String(last.databaseId), "--json", "jobs"])) as { jobs: { name: string; conclusion: string }[] };
+    const job = jobs.find((j) => j.conclusion === "failure")?.name ?? "unknown";
+    const cause = `run ${last.databaseId} at ${last.headSha} failed in job ${job}`;
+    return { name, title: `CI is red on main: ${last.name}`, doneWhen: `the ${last.name} workflow passes on main`, cause };
+  } catch {
+    return null; // gh missing, signed out or offline: the step is skipped
+  }
+  // Stryker restore BlockStatement
+}
+
+/** Files a red CI run on main as a defect; then a state file left by an earlier run carries on at its step. */
 async function ci(r: Run, at: At & { step: "ci" }): Promise<Decision> {
-  // Stryker disable next-line StringLiteral: the state dir's other entries, lock and worktrees/, sort after item names
-  const name = (await readdir(r.dir)).find((f) => f.endsWith(".json"))?.slice(0, -5);
-  // The red-CI check through `gh` comes with item 2.
-  // Stryker disable next-line ObjectLiteral,StringLiteral: ci has one outcome until item 2
-  if (!name) return route(r, at, { kind: "ok" });
+  const defect = await redRun(r);
+  const noted = defect
+    ? await onMain(r, `Defect ${defect.name}: CI is red on main`, (d) => r.tracker.fileDefect(d, defect)).then(
+        () => null,
+        (e: Error) => e.message,
+      )
+    : null;
+  // Item names start with digits, so sorted, an item's state comes before lock, log/, usage.json and worktrees/, and
+  // with none, lock's name slices to "": the filter guards against a name breaking that order, which no test can make.
+  // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,MethodExpression: see above
+  const name = (await readdir(r.dir)).sort().find((f) => f.endsWith(".json") && f !== "usage.json")?.slice(0, -5);
+  // Stryker disable next-line StringLiteral: routing tells note-failed apart by elimination
+  if (!name) return route(r, at, noted === null ? { kind: "ok" } : { kind: "note-failed", error: noted });
   const saved = parseState(String(await readFile(join(r.dir, `${name}.json`))));
   if ("error" in saved) throw new Error(`.zunft/state/${name}.json: ${saved.error}`);
   const text = await r.git.show(r.repo, queuePath(name));
   r.item = text === null ? null : parseItem(name, text);
   r.requeue = saved.requeue;
-  r.sessionId = saved.sessionId;
-  r.records = saved.records;
+  Object.assign(r.watch, { sessionId: saved.sessionId, records: saved.records, skills: saved.skills, denials: saved.denials });
   return { at: saved.at, history: saved.history };
 }
 
@@ -194,9 +244,21 @@ function fileRedSuite(r: Run, cause: string): Promise<boolean> {
 
 async function build(r: Run, at: At & { step: "round" | "fix" }): Promise<Decision> {
   const fixRound = at.step === "fix" ? at.fixRound : 0;
-  const report = await r.agent.round({ ...job(r), fixRound, findings: fixRound ? r.h.open : [], veto: r.h.veto });
-  // Denials come from the Schaumeister's hooks, item 2.
-  return next(at, { report, ciGreen: (await runCi(r, worktree(r))) === null, denials: 0 }, r.h, r.config);
+  const wt = worktree(r);
+  const start = await r.git.head(wt);
+  Object.assign(r.watch, { records: [], skills: [], denials: 0 });
+  await r.watch.save();
+  const report = await r.agent.round({ ...job(r), fixRound, findings: fixRound ? r.h.open : [], veto: r.h.veto, rejected: r.rejected });
+  r.rejected = (await runCi(r, wt)) ?? (report.status === "pass" ? await ownChecks(r, start) : null);
+  return next(at, { report, ciGreen: r.rejected === null, denials: r.watch.denials }, r.h, r.config);
+}
+
+/** The program's own checks on a passing round, in order: the Skill log, tests first, mutation. */
+async function ownChecks(r: Run, start: string): Promise<string | null> {
+  const wt = worktree(r);
+  return (
+    skillCheck(need(r).kind, r.watch.skills, r.config) ?? (await testsFirst(wt, start, r.config.ci)) ?? (await mutation(wt, start, r.config.mutation))
+  );
 }
 
 async function beschau(r: Run, at: At & { step: "beschau" }): Promise<Decision> {
@@ -204,21 +266,21 @@ async function beschau(r: Run, at: At & { step: "beschau" }): Promise<Decision> 
   return route(r, at, await r.agent.beschau({ ...job(r), from }));
 }
 
-async function reviewAll(r: Run, reviewers: string[], from: string): Promise<Reviews> {
+async function reviewAll(r: Run, reviewers: string[], from: string, earlier: Finding[]): Promise<Reviews> {
   const reports: Reviews = [];
-  for (const reviewer of reviewers) reports.push({ reviewer, report: await r.agent.review({ ...job(r), reviewer, from }) });
+  for (const reviewer of reviewers) reports.push({ reviewer, report: await r.agent.review({ ...job(r), reviewer, from, earlier }) });
   return reports;
 }
 
 async function review(r: Run, at: At & { step: "review" }): Promise<Decision> {
-  const reports = await reviewAll(r, r.config.reviewers, await base(r));
+  const reports = await reviewAll(r, r.config.reviewers, await base(r), []);
   return route(r, at, { reports, head: await r.git.head(worktree(r)) });
 }
 
 async function fixCheck(r: Run, at: At & { step: "fixCheck" }): Promise<Decision> {
   // Only the reviewers whose fix findings the round answered; resumed findings name no reviewer, so all.
   const own = r.config.reviewers.filter((name) => r.h.open.some((f) => f.reviewer === name));
-  const reports = await reviewAll(r, own.length ? own : r.config.reviewers, at.from);
+  const reports = await reviewAll(r, own.length ? own : r.config.reviewers, at.from, r.h.open);
   const wt = worktree(r);
   // Stryker disable next-line StringLiteral: git reads `<from>..` as `<from>..HEAD`
   return route(r, at, { reports, written: await written(wt, at.from, "HEAD"), head: await r.git.head(wt) });
@@ -233,8 +295,18 @@ async function shipped(r: Run): Promise<Outcomes["ship"]> {
   const wt = worktree(r);
   await r.git.fetch(r.repo);
   // Already pushed before a crash: main holds the commit and no longer the queue file.
-  if ((await r.git.show(r.repo, queuePath(r.h.name))) === null && (await r.git.isAncestor(wt, "HEAD", "origin/main")))
-    return { kind: "pushed", sha: await r.git.head(wt), onOrigin: true };
+  if ((await r.git.show(r.repo, queuePath(r.h.name))) === null && (await r.git.isAncestor(wt, "HEAD", "origin/main"))) {
+    // The crash may have cut off the tracker's update: give it again, from the queue file as the item's branch found it
+    // at pick, which holds it whatever main or the builder did with it since.
+    const sha = await r.git.head(wt);
+    const picked = await r.git.run(wt, "merge-base", "origin/main", branch(r));
+    // A builder that merged a main without the queue file leaves none at the merge-base: nothing to tell.
+    const text = await r.git.run(wt, "show", `${picked}:${queuePath(r.h.name)}`).catch(() => null);
+    const it = text === null ? null : parseItem(r.h.name, text);
+    // Stryker disable next-line StringLiteral,ConditionalExpression: this queue file parsed at pick, from the same commit
+    if (it && !("error" in it)) await r.tracker.markShipped(wt, it, sha);
+    return { kind: "pushed", sha, onOrigin: true };
+  }
   const it = need(r);
   const report = await r.agent.ship(job(r));
   let reason = `push rejected ${PUSH_ATTEMPTS} times`;
@@ -302,7 +374,7 @@ async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
 async function askRuler(r: Run, why: Why): Promise<Requeue | null> {
   const it = loaded(r);
   if (!it || !rulingAllowed(why, it.ruled)) return null;
-  const answer = await r.agent.rule({ item: it, why: why.text, findings: r.h.open });
+  const answer = await r.agent.rule({ item: it, why: why.text, findings: r.h.open, config: r.config, repo: r.repo });
   if (!answer.rule) return null;
   const head = await r.git.head(r.repo, branch(r));
   // Each finding is one entry of the `; `-separated resume line: one line, and no `;` of its own.
@@ -378,11 +450,28 @@ function step<S extends Step>(r: Run, at: At & { step: S }): Promise<Decision> {
 }
 
 async function runOnce(deps: Deps, dir: string, target: Target): Promise<{ closing: string; ran: string | null }> {
-  const r: Run = { ...deps, dir, target, config: DEFAULTS, item: null, h: fresh(""), requeue: null, sessionId: null, records: [] };
-  let at: At | null = { step: "sync" };
+  // Hooks save concurrently; one at a time, each writes the watch as it is then, so the last save holds the latest.
+  let saving: Promise<void> = Promise.resolve();
+  // Stryker disable ArrayDeclaration: build empties these lists before each round, and a resume restores them
+  const watch: Watch = {
+    sessionId: null,
+    records: [],
+    skills: [],
+    // Stryker restore ArrayDeclaration
+    denials: 0,
+    save: () => (saving = saving.catch(() => undefined).then(() => saveState(r, r.at))), // saved only once picked
+  };
+  const r: Run = { ...deps, dir, target, config: DEFAULTS, item: null, h: fresh(""), requeue: null, at: { step: "sync" }, watch, rejected: null };
+  let at: At | null = r.at;
   while (at) {
+    r.at = at;
+    if (at.step === "pick" || at.step === "round" || at.step === "fix") {
+      const paused = pausedBy(await readUsage(dir), r.config.usageThreshold, (deps.now ?? Date.now)());
+      if (paused) throw new Paused(paused);
+    }
     const d: Decision = await step(r, at);
     r.h = d.history;
+    deps.say?.(`${r.h.name ? `${r.h.name} ` : ""}${at.step} -> ${d.at?.step ?? "end"}${d.log ? `: ${d.log}` : ""}`);
     at = d.at;
     if (at && r.h.name) await saveState(r, at);
   }
