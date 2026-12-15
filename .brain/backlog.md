@@ -1,6 +1,7 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
+- [ ] Carry the picked item's source in the Node factory's state, so a replayed ship closes the current source issue: plugins/zunft/src/main.ts:302 a branch kept from an earlier stuck pick has a merge-base before the current pick, so a replay reads an outdated source: line and leaves the current issue open (Important, moved out of scope by the orchestrator's ruling, built-in code-review, second fix check, item 012-node-factory-agents)
 - [ ] Let a saved requeue whose queue file no longer parses on main end the same way on both stuck paths: plugins/zunft/src/main.ts:289 skips it on the requeue path but the note path notes it stuck, so the broken file stays queued and the next pick stops on it as malformed (Important follow-up, built-in code-review, second fix check, item 011-node-factory-core)
 - [ ] Do not route a skipped requeue replay to "requeued": plugins/zunft/src/main.ts:289 when its item is gone or no longer parses on main it pushes nothing and writes no stuck note, so the ruling and follow-ups are lost if the earlier push never landed (Important follow-up, built-in code-review, second fix check, item 011-node-factory-core)
 - [ ] Move queue-file writes behind the Tracker port: plugins/zunft/src/main.ts:264 and :326 write and delete `.brain/queue` files directly (Important follow-up, mattpocock code-review, first pass, item 011-node-factory-core)

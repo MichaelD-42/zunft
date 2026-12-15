@@ -4,6 +4,8 @@ done when: in plugins/zunft, `npm ci && npm run typecheck && npm test` passes on
 spec: .brain/specs/2026-12-14-node-factory-design.md
 plan: .brain/plans/2026-12-14-node-factory-agents.md
 source: backlog
+ruled: orchestrator
+resume: 170d6d2; Important fix: decision 2026-12-14 (every step replays after a crash) and Make Operations Idempotent principle plugins/zunft/src/main.ts:303 replayed ship's git show <merge-base>:<queue file> has no catch, so when the builder merged a main that had already lost the queue file, the ship step throws on every replay and never finishes
 
 Item 2 of the spec's Sequence, built on 011's core. It puts real Claude Code sessions behind the `Agent` port through `@anthropic-ai/claude-agent-sdk`, pinned exactly. It also adds:
 - the Schaumeister: PreToolUse denials and records, the Beschau after every green round, and the ruling on a stuck item;
@@ -30,3 +32,5 @@ Not in scope:
 
 Tests: `node:test` files under `plugins/zunft/test/`, as the plan's tasks list them: `schemas`, `schaumeister`, `checks`, `usage`, `sdk` (fake `query` over `test/fixtures/streams/*.jsonl`), the GitHub tracker through 011's shared suite with a fake `gh`, the `ci` step in `main.test.ts`, and `cli`.
 Tunable: none
+
+Orchestrator ruling (2026-12-15): the second fix check's main.ts:303 finding is fixed the way the reviewer pointed to: the replayed ship's read of the queue file at the merge-base gets back the catch the HEAD^ read had, so a failed read skips markShipped and the replay finishes instead of throwing; a test pins that the replay finishes when the merge-base has no queue file. The main.ts:302 finding (a branch kept from an earlier stuck pick has a merge-base before the current pick, so a replay can read an outdated source: line) moves out of this item's scope into a backlog follow-up: it needs the pick to carry the item's source in state, a design change beyond this item.
