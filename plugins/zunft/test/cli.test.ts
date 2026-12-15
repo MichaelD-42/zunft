@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import type { Agent } from "../src/agent.ts";
 import { run, USAGE, type CliDeps } from "../src/cli.ts";
@@ -54,19 +54,44 @@ function deps(repo: string, over: Partial<CliDeps> = {}) {
 }
 
 test("bad arguments exit 2 with the usage", async () => {
-  for (const argv of [[], ["work"], ["work", "a", "b"], ["serve"], ["play", "--auto"], ["work", "--all"]]) {
+  const bad = [[], ["work"], ["work", "a", "b"], ["play", "--auto"], ["work", "--all"]];
+  bad.push(["serve", "--port"], ["serve", "--port", "x"], ["serve", "--port", "65536"], ["serve", "--port", "-1"], ["serve", "4141"], ["serve", "--port", "1.5"], ["serve", "--port", "0", "x"], ["serve", "-p", "0"]);
+  for (const argv of bad) {
     const { d, out, order } = deps("/nowhere");
     assert.equal(await run(argv, d), 2, argv.join(" "));
     assert.deepEqual(out, [USAGE]);
     assert.deepEqual(order, [], "nothing installed or loaded");
   }
-  assert.equal(USAGE, "usage: node src/cli.ts work <item> | --auto");
+  assert.equal(USAGE, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]");
 });
 
 test("node src/cli.ts with no arguments exits 2 printing the usage", () => {
   const r = spawnSync(process.execPath, ["src/cli.ts"], { cwd: PLUGIN, encoding: "utf8" });
   assert.equal(r.status, 2);
-  assert.equal(r.stdout, "usage: node src/cli.ts work <item> | --auto\n");
+  assert.equal(r.stdout, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]\n");
+});
+
+test("serve without .zunft/ exits 2 and loads nothing", async (t) => {
+  const repo = temp(t);
+  for (const argv of [["serve"], ["serve", "--port", "0"], ["serve", "--port", "65535"]]) {
+    const { d, out, order } = deps(repo, { hasModules: () => false });
+    assert.equal(await run(argv, d), 2, argv.join(" "));
+    assert.deepEqual(out, [`error: no .zunft/ in ${repo}`]);
+    assert.deepEqual(order, []);
+  }
+});
+
+test("serve --port 0 prints its 127.0.0.1 URL and serves the queue until stopped", async (t) => {
+  const repo = emptyQueue(t, { ".zunft/config.json": "{}", ".brain/queue/011-a.md": "# Item A\nkind: feature\ndone when: x\nspec: s.md\n" });
+  const child = spawn(process.execPath, [join(PLUGIN, "src", "cli.ts"), "serve", "--port", "0"], { cwd: join(repo, ".brain") });
+  t.after(() => child.kill());
+  const line = await new Promise<string>((done, fail) => {
+    child.stdout.setEncoding("utf8").once("data", (s: string) => done(s.trim()));
+    child.once("exit", (code) => fail(new Error(`exited ${code}`)));
+  });
+  assert.match(line, /^serving http:\/\/127\.0\.0\.1:\d+\/$/);
+  const html = await (await fetch(line.slice("serving ".length))).text();
+  assert.ok(html.includes("Item A"), html);
 });
 
 test("work --auto on an empty queue exits 0 with queue empty, printing a line per step", async (t) => {

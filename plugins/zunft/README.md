@@ -19,6 +19,7 @@ From the root of the repo to build, run:
 ```sh
 node <plugin>/src/cli.ts work <item>   # one queue item, e.g. 012-node-factory-agents
 node <plugin>/src/cli.ts work --auto   # every ready item, lowest name first, until the queue is empty
+node <plugin>/src/cli.ts serve         # a read-only status page on http://127.0.0.1:4141/; --port 0 picks a free port
 ```
 
 The first run installs the plugin's `node_modules` with `npm ci --omit=dev`. `.zunft/config.json` sets the reviewers, caps, CI and mutation commands, usage threshold and tracker.

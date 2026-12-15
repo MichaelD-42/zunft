@@ -1,8 +1,10 @@
 // `node src/cli.ts work <item> | --auto`: one run of the loop with real agents. Exit codes: 0 done, queue empty or a
 // handled stuck; 1 an unexpected error (or the lock held); 2 bad usage; 3 paused for usage.
+// `node src/cli.ts serve [--port <n>]`: the read-only status page, until stopped; 2 without `.zunft/`.
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -11,12 +13,13 @@ import { parseConfig } from "./config.ts";
 import { gitOps } from "./git.ts";
 import { main, type Target } from "./main.ts";
 import { makeAgent } from "./sdk.ts";
+import { serve } from "./serve.ts";
 import type { Tracker } from "./tracker.ts";
 import { backlog } from "./trackers/backlog.ts";
 import { github, realGh, type Gh } from "./trackers/github.ts";
 import { Paused } from "./usage.ts";
 
-export const USAGE = "usage: node src/cli.ts work <item> | --auto";
+export const USAGE = "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]";
 
 /** `agent` loads the SDK, so it runs only after `install`; `gh` is GitHub's CLI, or none. */
 export type CliDeps = {
@@ -46,7 +49,30 @@ async function trackerFor(repo: string, gh: Gh | undefined): Promise<Tracker> {
   return !("error" in config) && config.tracker === "github" && gh ? github(gh, config.labels) : backlog;
 }
 
+/** `serve [--port <n>]`'s port, 4141 by default; null for anything else. */
+function servePort(argv: string[]): number | null {
+  if (argv[0] !== "serve") return null;
+  // Stryker disable next-line NumericLiteral: a test on the real default port would clash with a page already running
+  if (argv.length === 1) return 4141;
+  const port = Number(argv[2]);
+  return argv.length === 3 && argv[1] === "--port" && /^\d+$/.test(argv[2]) && port <= 65535 ? port : null;
+}
+
+/** The status page for the repo; it runs until the process is stopped. */
+async function startServe(port: number, deps: CliDeps): Promise<number> {
+  const repo = await deps.repo();
+  if (!existsSync(join(repo, ".zunft"))) {
+    deps.out(`error: no .zunft/ in ${repo}`);
+    return 2;
+  }
+  const server = await serve(repo, port, () => new Date(deps.now()));
+  deps.out(`serving http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  return 0;
+}
+
 export async function run(argv: string[], deps: CliDeps): Promise<number> {
+  const port = servePort(argv);
+  if (port !== null) return startServe(port, deps);
   const t = target(argv);
   if (!t) {
     deps.out(USAGE);
