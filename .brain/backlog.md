@@ -1,6 +1,9 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
+- [ ] Tell reviewers that no findings is a valid answer and to check callers, guards and tests before reporting one: the reviewer worker and the Node factory's review prompts (plugins/zunft/src/prompts.ts) never say so, and 012's fix checks kept finding new edge cases on each fix's own lines until it stuck (from addyosmani/agent-skills code-review-and-quality, 2026-12-16)
+- [ ] Size an item in refine and split one that would land far over ~1000 changed lines: 011 shipped as about 6,450 lines in one commit, and a change that large is hard to review in one pass (from addyosmani/agent-skills code-review-and-quality's size guide, 2026-12-16)
+- [ ] Mark CI and error output as untrusted data in the Node factory's prompts before item 3's live run: plugins/zunft/src/main.ts passes the CI log tail to agents unmarked, so instructions in a log could steer a builder (from addyosmani/agent-skills debugging-and-error-recovery, 2026-12-16)
 - [ ] Check the Host header on the status page: plugins/zunft/src/serve.ts:61 accepts any Host, so a DNS-rebinding page can read the backlog, journal and run state from 127.0.0.1 (Important follow-up, built-in code-review, first pass, item 013-node-factory-status-page)
 - [ ] Show the configured tracker's queue on the status page: plugins/zunft/src/serve.ts:100 statusData always reads the backlog tracker's local queue, so with tracker github the page shows an empty or stale queue (Important follow-up, built-in code-review, first pass, item 013-node-factory-status-page)
 - [ ] Print "error: ..." when serve cannot start: plugins/zunft/src/cli.ts:63 startServe has no try/catch, so a taken port or a directory that is not a git repo gives an unhandled rejection and a stack trace (Important follow-up, built-in code-review, first pass, item 013-node-factory-status-page)
