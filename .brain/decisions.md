@@ -126,3 +126,6 @@ Queue files stay the ready list, so both trackers share `listReady`. A defect be
 
 ## 2026-12-17: The Node factory audits the repo every N ships and queues Must-fix findings as `000-audit-` defects
 A whole-repo ponytail-audit found seven real issues on 2026-12-13 where per-diff ponytail-review found 2 in 112 runs, so the audit runs on a cadence, not per item, and what must be fixed jumps the queue. Each audit item must first fail a reproducing test, so the defect loop replaces refine as its gate. Lost: the refine gate for those items, and a batch's flow every N ships. See `.brain/specs/2026-12-17-audit-step-design.md`.
+
+## 2026-12-17: The Node factory's roles run as agents defined in code, not as seed prompts to a generic session
+Each step's session runs as `builder`, `reviewer`, `beschau` or `schaumeister`, defined in `plugins/zunft/src/agents.ts` and passed with every `query()`. The role's fixed text, tools and model then belong to the role, not to each call. Defining them in code means they don't depend on which plugins the target repo enables, and a unit test can check them. Lost: Claude Code's default system prompt in factory sessions; the role prompts carry its guidance. See `.brain/specs/2026-12-17-agent-definitions-design.md`.
