@@ -123,3 +123,6 @@ The SDK's hooks write into a watch that main saves to state at once, so a crash 
 
 ## 2026-12-15: The GitHub tracker keeps queue files, and an item without a source issue gets a new issue for its stuck note
 Queue files stay the ready list, so both trackers share `listReady`. A defect becomes an issue and a queue file whose `source:` names it; a stuck item with no `source:` issue gets one labelled `needs-triage`. Every write first checks the issue list or the issue. Lost: GitHub labels as the ready list.
+
+## 2026-12-17: The Node factory audits the repo every N ships and queues Must-fix findings as `000-audit-` defects
+A whole-repo ponytail-audit found seven real issues on 2026-12-13 where per-diff ponytail-review found 2 in 112 runs, so the audit runs on a cadence, not per item, and what must be fixed jumps the queue. Each audit item must first fail a reproducing test, so the defect loop replaces refine as its gate. Lost: the refine gate for those items, and a batch's flow every N ships. See `.brain/specs/2026-12-17-audit-step-design.md`.

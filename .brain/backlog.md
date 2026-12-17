@@ -1,6 +1,7 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
+- [ ] Node factory audit step: every `audit.every` ships (default 3), a read-only ponytail-audit of the repo queues each Must-fix finding as a `000-audit-` defect item and files Should-fix ones as follow-ups (.brain/specs/2026-12-17-audit-step-design.md, after cutover)
 - [ ] Tell reviewers that no findings is a valid answer and to check callers, guards and tests before reporting one: the reviewer worker and the Node factory's review prompts (plugins/zunft/src/prompts.ts) never say so, and 012's fix checks kept finding new edge cases on each fix's own lines until it stuck (from addyosmani/agent-skills code-review-and-quality, 2026-12-16)
 - [ ] Size an item in refine and split one that would land far over ~1000 changed lines: 011 shipped as about 6,450 lines in one commit, and a change that large is hard to review in one pass (from addyosmani/agent-skills code-review-and-quality's size guide, 2026-12-16)
 - [ ] Mark CI and error output as untrusted data in the Node factory's prompts before item 3's live run: plugins/zunft/src/main.ts passes the CI log tail to agents unmarked, so instructions in a log could steer a builder (from addyosmani/agent-skills debugging-and-error-recovery, 2026-12-16)
