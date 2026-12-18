@@ -121,7 +121,7 @@ test("paused for usage exits 3 with the pause message", async (t) => {
 test("an unexpected error exits 1 with its message", async (t) => {
   const { d, out } = deps(emptyQueue(t), { agent: async () => Promise.reject(new Error("the SDK is broken")) });
   assert.equal(await run(["work", "--auto"], d), 1);
-  assert.deepEqual(out, ["error: the SDK is broken"]);
+  assert.deepEqual(out.filter((l) => !l.startsWith("missing ")), ["error: the SDK is broken"]);
 });
 
 test("a missing node_modules is installed before the SDK is loaded; present ones are not", async (t) => {
@@ -177,7 +177,7 @@ test("a held lock exits 1 with the locked line", async (t) => {
 test("a failed install exits 1 and loads no SDK", async (t) => {
   const { d, out, order } = deps(emptyQueue(t), { hasModules: () => false, install: async () => Promise.reject(new Error("npm ci --omit=dev failed with exit 1")) });
   assert.equal(await run(["work", "--auto"], d), 1);
-  assert.deepEqual(out, ["error: npm ci --omit=dev failed with exit 1"]);
+  assert.deepEqual(out.filter((l) => !l.startsWith("missing ")), ["error: npm ci --omit=dev failed with exit 1"]);
   assert.deepEqual(order, []);
 });
 
@@ -200,8 +200,9 @@ test("node src/cli.ts doctor exits 0 and prints six lines, one per check", (t) =
 test("doctor outside a git repo still exits 0 with six lines, loading nothing", async (t) => {
   const { d, out, order } = deps("/nowhere", { repo: async () => Promise.reject(new Error("not a git repo")), hasModules: () => false });
   assert.equal(await run(["doctor"], d), 0);
+  // It checks the current directory instead, so origin's line depends on where the suite runs.
   assert.equal(out.length, 6, out.join("\n"));
-  assert.equal(out[0], "missing origin remote: git remote add origin <url>");
+  assert.match(out[0], /^(ok|missing) origin/);
   assert.deepEqual(order, []);
 });
 
@@ -219,12 +220,13 @@ test("work --auto logs doctor's lines that are not ok once, before its first ste
   const auto = deps(repo, { home: temp(t), env: { PATH: "" } });
   assert.equal(await run(["work", "--auto"], auto.d), 0);
   const notOk = [
+    "missing CI config: add a .github/workflows/*.yml that runs the test suite",
     "missing gh on PATH: install the GitHub CLI (https://cli.github.com), then gh auth login",
     "missing mattpocock-skills, ponytail enabled in the Claude Code settings: install and enable with /plugin",
   ];
-  assert.deepEqual(auto.out.slice(0, 2), notOk, auto.out.join("\n"));
+  assert.deepEqual(auto.out.slice(0, 3), notOk, auto.out.join("\n"));
   assert.ok(!auto.out.some((l) => l.startsWith("ok ")), auto.out.join("\n"));
-  assert.equal(auto.out.filter((l) => l.startsWith("missing ")).length, 2);
+  assert.equal(auto.out.filter((l) => l.startsWith("missing ")).length, 3);
   const item = deps(repo, { home: temp(t), env: { PATH: "" } });
   assert.equal(await run(["work", "011-a"], item.d), 0);
   assert.ok(!item.out.some((l) => l.startsWith("missing ")), item.out.join("\n"));
