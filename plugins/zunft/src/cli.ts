@@ -90,7 +90,7 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     if (!deps.hasModules()) await deps.install();
     const agent = await deps.agent(repo);
     const tracker = await trackerFor(repo, deps.gh);
-    const closing = await main({ agent, git: gitOps, tracker, repo, today: deps.today, now: deps.now, gh: deps.gh, say: deps.out }, t);
+    const closing = await main({ agent, git: gitOps, tracker, repo, today: deps.today, now: deps.now, say: deps.out }, t);
     deps.out(closing);
     return closing.startsWith("locked:") ? 1 : 0;
   } catch (e) {

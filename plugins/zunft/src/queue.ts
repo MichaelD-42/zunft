@@ -1,7 +1,5 @@
 export type Kind = "feature" | "defect";
 
-export type Resume = { head: string; findings: string[] };
-
 export type Item = {
   name: string;
   title: string;
@@ -10,13 +8,12 @@ export type Item = {
   spec: string;
   plan: string | null;
   source: string | null;
-  resume: Resume | null;
-  ruled: string | null;
   body: string;
 };
 
 export type ParseError = { name: string; error: string };
 
+// `resume` and `ruled` belonged to the retired ruling: still accepted, so an older queue file parses, and ignored.
 const KEYS = ["kind", "done when", "spec", "plan", "source", "resume", "ruled"] as const;
 type Key = (typeof KEYS)[number];
 
@@ -36,11 +33,9 @@ export function parseItem(name: string, text: string): Item | ParseError {
     if (header.has(key)) return fail(n + 1, `"${key}" given twice`);
     header.set(key, value);
     if (key === "kind" && value !== "feature" && value !== "defect") return fail(n + 1, `kind "${value}" is not feature or defect`);
-    if (key === "resume" && !value.includes("; ")) return fail(n + 1, "resume needs `<head>; <findings>`");
   }
   for (const key of ["kind", "done when", "spec"] as const)
     if (!header.has(key)) return fail(n + 1, `missing header line "${key}:"`);
-  const [head, ...findings] = header.get("resume")?.split("; ") ?? [];
   return {
     name,
     title: lines[0].slice(2).trim(),
@@ -49,8 +44,6 @@ export function parseItem(name: string, text: string): Item | ParseError {
     spec: header.get("spec")!,
     plan: header.get("plan") ?? null,
     source: header.get("source") ?? null,
-    resume: head ? { head, findings } : null,
-    ruled: header.get("ruled") ?? null,
     body: lines.slice(n + 1).join("\n"),
   };
 }

@@ -10,7 +10,7 @@ import { parseState } from "./state.ts";
 import { backlog } from "./trackers/backlog.ts";
 import { pausedBy, readUsage } from "./usage.ts";
 
-export type RunItem = { name: string; step: string; round: number; fixRound: number; denials: number; veto: string | null };
+export type RunItem = { name: string; step: string; round: number };
 
 export type Status = {
   today: string;
@@ -61,7 +61,6 @@ h2 b{color:var(--text)}
 .step.stuck{border-color:var(--err);color:var(--err);font-weight:700}
 .stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
 .stats b{display:block;font-size:20px;color:var(--text);font-weight:600}
-.veto{margin-top:10px;font-size:13px;color:var(--warn)}
 .bad{color:var(--err)}
 ul{list-style:none;margin:0;padding:0}
 li{padding:8px 0;border-top:1px solid var(--line)}
@@ -75,11 +74,11 @@ li:first-child{border-top:0}
 
 const empty = (text: string) => `<p class="empty">${text}</p>`;
 
-/** The item's place on the loop: every step before the current one done, the current one lit. */
+/** The item's place on the loop: every step before the current one done, the current one lit; stuck lit alone. */
 function track(step: string): string {
   const at = STEPS.indexOf(step as (typeof STEPS)[number]);
   return `<div class="track">${STEPS.map((name, i) => {
-    const cls = i < at ? "done" : i > at ? "" : step === "stuck" ? "stuck" : "now";
+    const cls = step === "stuck" ? (i === at ? "stuck" : "") : i < at ? "done" : i > at ? "" : "now";
     return `<div class="step ${cls}">${name}</div>`;
   }).join("")}</div>`;
 }
@@ -87,7 +86,7 @@ function track(step: string): string {
 function flight(r: Status["run"][number]): string {
   if ("error" in r) return `<div class="item"><h3>${esc(r.name)}</h3><p class="bad">${esc(r.error)}</p></div>`;
   const stat = (label: string, value: number) => `<div><b>${value}</b>${label}</div>`;
-  return `<div class="item"><h3>${esc(r.name)} <small>${esc(r.step)}</small></h3>${track(r.step)}<div class="stats">${stat("rounds", r.round)}${stat("fix rounds", r.fixRound)}${stat("denials", r.denials)}</div>${r.veto ? `<p class="veto">Beschau veto: ${esc(r.veto)}</p>` : ""}</div>`;
+  return `<div class="item"><h3>${esc(r.name)} <small>${esc(r.step)}</small></h3>${track(r.step)}<div class="stats">${stat("builds", r.round)}</div></div>`;
 }
 
 const light = (state: string, label: string, value: string) => `<div class="light"><span class="dot ${state}"></span>${label} <b>${value}</b></div>`;
@@ -146,8 +145,7 @@ export async function statusData(repo: string, clock: () => Date): Promise<Statu
       // Stryker disable next-line StringLiteral: a file removed since the listing reads as any text that is not JSON
       const s = parseState((await read(join(dir, f))) ?? "");
       if ("error" in s) return { name: f.slice(0, -5), error: s.error };
-      const h = s.history;
-      return { name: s.name, step: s.at.step, round: h.rounds, fixRound: h.fixRounds, denials: s.denials, veto: h.veto };
+      return { name: s.name, step: s.at.step, round: s.history.rounds };
     }),
   );
   // Stryker disable next-line StringLiteral: no config and a config that does not parse both give the defaults

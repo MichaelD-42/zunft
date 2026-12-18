@@ -1,22 +1,14 @@
 // One JSON Schema per report kind of the Agent port, sent as the SDK's `outputFormat` and checked here again before
 // anything trusts the answer: the schema the model sees is the one the program enforces.
-import type { BaselineReport, BeschauReport, ReviewReport, RoundReport, RulingReport, ShipReport } from "./agent.ts";
+import type { ReviewReport, RoundReport, ShipReport } from "./agent.ts";
 
-export type Reports = {
-  baseline: BaselineReport;
-  round: RoundReport;
-  review: ReviewReport;
-  beschau: BeschauReport;
-  ship: ShipReport;
-  ruling: RulingReport;
-};
+export type Reports = { round: RoundReport; review: ReviewReport; ship: ShipReport };
 export type Kind = keyof Reports;
 
 export class ReportError extends Error {}
 
 type Schema = Record<string, unknown>;
 const str: Schema = { type: "string" };
-const bool: Schema = { type: "boolean" };
 const nat: Schema = { type: "integer", minimum: 0 };
 const is = (value: unknown): Schema => ({ const: value });
 const oneOf = (...values: string[]): Schema => ({ enum: values });
@@ -31,12 +23,9 @@ const obj = (properties: Record<string, Schema>): Schema => ({
 const finding = obj({ reviewer: str, severity: oneOf("Critical", "Important", "Minor"), tag: oneOf("fix", "follow-up"), file: str, line: nat, summary: str });
 
 const VARIANTS: { [K in Kind]: Schema[] } = {
-  baseline: [obj({ status: is("ready") }), obj({ status: is("red-baseline"), cause: str })],
-  round: [obj({ status: oneOf("pass", "fail", "needs-approval"), cause: str, suite: obj({ passed: nat, total: nat }) })],
+  round: [obj({ status: oneOf("pass", "fail", "needs-approval"), cause: str })],
   review: [obj({ status: is("done"), findings: list(finding) }), obj({ status: is("reviewer failed"), reason: str })],
-  beschau: [obj({ inScope: bool, reason: str })],
-  ship: [obj({ commitSubject: str, commitBody: str, capability: { anyOf: [str, { type: "null" }] }, learned: str })],
-  ruling: [obj({ rule: is(true), ruling: str, openFindings: list(str), followUps: list(str) }), obj({ rule: is(false), why: str })],
+  ship: [obj({ commitSubject: str, commitBody: str, learned: str })],
 };
 
 export const KINDS = Object.keys(VARIANTS) as Kind[];

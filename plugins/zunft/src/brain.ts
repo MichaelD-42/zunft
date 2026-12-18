@@ -34,7 +34,3 @@ export async function addJournal(dir: string, date: string, title: string, text:
   const entry = `\n## ${title}\n${text}\nfactory: ${factory}\n`;
   if (!journal.includes(entry)) await put(path, journal + entry);
 }
-
-/** Adds the capabilities line `- <date>: <capability>`, once. */
-export const addCapability = (dir: string, date: string, capability: string) =>
-  addTopLine(join(dir, ".brain", "capabilities.md"), `${date}: ${capability}`, "# Capabilities");

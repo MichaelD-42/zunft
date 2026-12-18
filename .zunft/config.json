@@ -1,20 +1,11 @@
 {
-  "parallel": 1,
   "reviewers": ["mattpocock-skills:code-review", "code-review"],
-  "beschauModel": "haiku",
-  "noProgressRounds": 3,
-  "maxFixRounds": 2,
-  "reviewerFailures": 2,
-  "denialsPerRound": 3,
-  "beschauVetoes": 2,
   "usageThreshold": 0.8,
   "tracker": "backlog",
   "ci": [
-    "cd plugins/zunft && npm ci && npm run typecheck && npm test"
+    "cd plugins/zunft && npm ci && npm run typecheck && npm test",
+    "cd plugins/zunft && npm run mutate"
   ],
-  "mutation": "cd plugins/zunft && npm run mutate",
-  "testFirstSkills": ["mattpocock-skills:tdd"],
-  "debugSkills": ["mattpocock-skills:diagnosing-bugs"],
   "protectedPaths": [".github/**"],
   "labels": { "readyForAgent": "ready-for-agent", "needsTriage": "needs-triage" }
 }

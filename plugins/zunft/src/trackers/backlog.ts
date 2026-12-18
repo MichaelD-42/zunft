@@ -1,6 +1,6 @@
 // The backlog tracker: ready items are `.brain/queue/<name>.md`, notes are `- [ ]` lines at the top of
 // `.brain/backlog.md`, as `docs/agents/issue-tracker.md` describes. The ship commit itself removes a shipped item.
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { addTopLine, read } from "../brain.ts";
 import { parseItem } from "../queue.ts";
@@ -28,10 +28,5 @@ export const backlog: Tracker = {
   },
   async fileFollowUp(dir, item, f) {
     await note(dir, `${f.summary}: ${f.file}:${f.line} (${f.severity} ${f.tag}, ${f.reviewer}, item ${item.name})`);
-  },
-  async fileDefect(dir, d) {
-    if ((await read(queueFile(dir, d.name))) !== null) return;
-    await mkdir(queue(dir), { recursive: true });
-    await writeFile(queueFile(dir, d.name), `# ${d.title}\nkind: defect\ndone when: ${d.doneWhen}\nspec: none\n\n${d.cause}\n`);
   },
 };

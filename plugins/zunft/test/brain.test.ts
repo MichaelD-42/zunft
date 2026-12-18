@@ -2,16 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addCapability, addJournal, addTopLine } from "../src/brain.ts";
+import { addJournal, addTopLine } from "../src/brain.ts";
 import { temp, write } from "./helpers.ts";
 
-test("a capability goes above the newest one, once, and a new file gets its heading", async (t) => {
-  const dir = temp(t);
-  const path = join(dir, ".brain/capabilities.md");
-  await addCapability(dir, "2026-12-14", "first");
-  await addCapability(dir, "2026-12-15", "second");
-  await addCapability(dir, "2026-12-15", "second");
-  assert.equal(readFileSync(path, "utf8"), "# Capabilities\n\n- 2026-12-15: second\n- 2026-12-14: first\n");
+test("a line goes above the newest one, once, and a new file gets its heading", async (t) => {
+  const path = join(temp(t), ".brain/backlog.md");
+  await addTopLine(path, "first", "# Backlog");
+  await addTopLine(path, "second", "# Backlog");
+  await addTopLine(path, "second", "# Backlog");
+  assert.equal(readFileSync(path, "utf8"), "# Backlog\n\n- second\n- first\n");
 });
 
 test("a line goes on top of a list that starts right under the heading", async (t) => {

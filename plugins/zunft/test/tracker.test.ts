@@ -65,11 +65,6 @@ test("backlog: only .md files are items, in name order", async (t) => {
 test("backlog: a repo with no backlog or queue yet gets them", async (t) => {
   const dir = repo(t);
   assert.deepEqual(await backlog.listReady(dir), []);
-  await backlog.fileDefect(dir, { name: "000-red-suite", title: "Red", doneWhen: "green", cause: "why" });
   await backlog.markStuck(dir, item, "why");
   assert.equal(lines(dir), "# Backlog\n\n- [ ] Build A (stuck: why; branch factory/011-a)\n");
-  assert.equal(
-    readFileSync(join(dir, ".brain/queue/000-red-suite.md"), "utf8"),
-    "# Red\nkind: defect\ndone when: green\nspec: none\n\nwhy\n",
-  );
 });

@@ -10,7 +10,7 @@ done when: \`npm test\` passes
 spec: .brain/specs/x.md
 plan: .brain/plans/x.md
 source: backlog
-resume: abc1234; a.ts:3 the first finding; b.ts:9 the second
+resume: abc1234; a.ts:3 a finding
 ruled: schaumeister
 
 Body line one.
@@ -18,7 +18,7 @@ Body line one.
 Tests: more body.
 `;
 
-test("every header line, required and optional, is read", () => {
+test("every header line, required and optional, is read, and the retired resume and ruled lines are ignored", () => {
   assert.deepEqual(parseItem("011-x", full), {
     name: "011-x",
     title: "Build the thing",
@@ -27,8 +27,6 @@ test("every header line, required and optional, is read", () => {
     spec: ".brain/specs/x.md",
     plan: ".brain/plans/x.md",
     source: "backlog",
-    resume: { head: "abc1234", findings: ["a.ts:3 the first finding", "b.ts:9 the second"] },
-    ruled: "schaumeister",
     body: "Body line one.\n\nTests: more body.\n",
   });
 });
@@ -43,8 +41,6 @@ test("optional header lines may be left out", () => {
     spec: "none",
     plan: null,
     source: null,
-    resume: null,
-    ruled: null,
     body: "why\n",
   });
 });
@@ -62,7 +58,6 @@ test("a broken header is an error naming the line", () => {
     ["# T\nkind: feature\ndone when: x\nspec: none\ncolour: red\n", /line 5: .*colour/],
     ["# T\nkind: feature\nkind: defect\ndone when: x\nspec: none\n", /line 3: .*kind.*twice/],
     ["# T\nkind: feature\ndone when: x\nspec: none\nno colon here\n", /line 5/],
-    ["# T\nkind: feature\ndone when: x\nspec: none\nresume: abc1234\n", /line 5: .*resume/],
   ];
   for (const [text, error] of cases) {
     const parsed = parseItem("n", text);

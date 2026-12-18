@@ -64,16 +64,4 @@ export function trackerSuite(label: string, make: (t: T) => Promise<Harness>): v
     assert.equal(filed.length, 1);
     for (const part of ["src/a.ts:7", "code-review", "011-a"]) assert.ok(filed[0].includes(part), part);
   });
-
-  test(`${label}: a defect is filed once, as a ready defect item`, async (t) => {
-    const h = await make(t);
-    const defect = { name: "000-red-suite", title: "The suite is red on main", doneWhen: "the suite passes", cause: "a.test.ts fails" };
-    await h.tracker.fileDefect(h.dir, defect);
-    await h.tracker.fileDefect(h.dir, { ...defect, cause: "another cause" });
-    const ready = await h.tracker.listReady(h.dir);
-    assert.equal(ready.length, 1);
-    const [d] = ready as Item[];
-    assert.deepEqual([d.name, d.title, d.kind, d.doneWhen], ["000-red-suite", defect.title, "defect", "the suite passes"]);
-    assert.match(d.body, /a\.test\.ts fails/);
-  });
 }

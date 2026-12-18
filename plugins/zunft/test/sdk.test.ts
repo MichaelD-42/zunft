@@ -63,44 +63,36 @@ function fakeQuery(fixtures: (string | (SDKMessage | Error)[])[]) {
 
 function setUp(t: T) {
   const worktree = repo(t);
-  write(worktree, "plan.md", "# Plan\n\n## Every place the change reaches\n\n- `src/`\n\n## Tasks\n");
   write(worktree, "src/a.ts", "export const a = 1;\n");
   git(worktree, "add", "-A");
   git(worktree, "commit", "-qm", "base");
   const dir = join(temp(t), ".zunft", "state");
-  const saves: { sessionId: string | null; denials: number }[] = [];
-  const watch: Watch = {
-    sessionId: null,
-    records: [],
-    skills: [],
-    denials: 0,
-    save: async () => void saves.push({ sessionId: watch.sessionId, denials: watch.denials }),
-  };
+  const saves: (string | null)[] = [];
+  const watch: Watch = { sessionId: null, save: async () => void saves.push(watch.sessionId) };
   const item = parseItem("012-x", "# Build X\nkind: feature\ndone when: green\nspec: spec.md\nplan: plan.md\n\nBody of X.\n") as Item;
   return { worktree, dir, watch, saves, item, job: { item, worktree, config: DEFAULTS, watch } };
 }
 
-const round = { fixRound: 0 as const, findings: [], veto: null, rejected: null };
+const round = { findings: [], rejected: null };
+const finding = { reviewer: "code-review", severity: "Important" as const, tag: "fix" as const, file: "src/a.ts", line: 3, summary: "breaks the resume rule" };
 
 test("the builder's first call stores its session id before the report, and every later call resumes it", async (t) => {
   const s = setUp(t);
-  const { query, seen } = fakeQuery(["baseline", "round", "ship"]);
+  const { query, seen } = fakeQuery(["round", "round", "ship"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  assert.deepEqual(await agent.baseline(s.job), { status: "ready" });
+  assert.deepEqual(await agent.round({ ...s.job, ...round }), { status: "pass", cause: "none" });
   assert.equal(s.watch.sessionId, BUILDER);
-  assert.equal(s.saves[0].sessionId, BUILDER, "saved as soon as the init message arrived");
+  assert.deepEqual(s.saves, [BUILDER], "saved as soon as the init message arrived, and nothing else is saved");
   assert.equal(seen[0].options.resume, undefined);
   await agent.round({ ...s.job, ...round });
-  await agent.ship(s.job);
+  assert.deepEqual(await agent.ship(s.job), { commitSubject: "Node factory agents", commitBody: "The SDK adapter and the Schaumeister.", learned: "Hooks see Bash only as a string." });
   assert.deepEqual(seen.slice(1).map((c) => c.options.resume), [BUILDER, BUILDER]);
 });
 
-test("structured_output is parsed; a malformed one is a typed error", async (t) => {
+test("a malformed structured_output is a typed error", async (t) => {
   const s = setUp(t);
-  const { query } = fakeQuery(["round", "malformed"]);
-  const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  assert.deepEqual(await agent.round({ ...s.job, ...round }), { status: "pass", cause: "none", suite: { passed: 12, total: 12 } });
-  await assert.rejects(agent.round({ ...s.job, ...round }), (e) => e instanceof ReportError && /^round report off its schema/.test(e.message));
+  const { query } = fakeQuery(["malformed"]);
+  await assert.rejects(makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round }), (e) => e instanceof ReportError && /^round report off its schema/.test(e.message));
 });
 
 test("a rate_limit_event updates the usage record", async (t) => {
@@ -115,12 +107,12 @@ test("a rate_limit_event updates the usage record", async (t) => {
   });
 });
 
-test("the hooks are wired: denied calls get the SDK's deny shape and count, records and Skill calls reach the watch", async (t) => {
+test("the deny list is wired: denied calls get the SDK's deny shape and reason, allowed calls nothing", async (t) => {
   const s = setUp(t);
   const { query, seen } = fakeQuery(["round"]);
   await makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round });
-  const denials = seen[0].hookOutputs.filter((o) => Object.keys(o as object).length);
-  assert.deepEqual(denials, [
+  assert.deepEqual(seen[0].hookOutputs, [
+    {},
     { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Write outside the item's worktree: /etc/zunft-outside.txt" } },
     {
       hookSpecificOutput: {
@@ -129,56 +121,33 @@ test("the hooks are wired: denied calls get the SDK's deny shape and count, reco
         permissionDecisionReason: "Bash runs git push, which only the program may run: git push origin HEAD:main",
       },
     },
+    {},
   ]);
-  assert.equal(s.watch.denials, 2);
-  assert.deepEqual(s.watch.records, [{ kind: "unplanned", path: "docs/unplanned.md" }], "plan.md lists only src/");
-  assert.deepEqual(s.watch.skills, ["mattpocock-skills:tdd"]);
-  assert.deepEqual(s.saves.at(-1), { sessionId: BUILDER, denials: 2 }, "each change is saved at once");
-  assert.equal(s.saves.length, 5, "the session id, two denials, one record and one skill: a call that changes nothing saves nothing");
+  assert.deepEqual(Object.keys(seen[0].options.hooks ?? {}), ["PreToolUse"], "no hook beyond the deny list");
 });
 
-test("with plan: none nothing is recorded for unplanned files", async (t) => {
+test("every call runs in the worktree with its report's schema and the deny list; reviewers cannot write", async (t) => {
   const s = setUp(t);
-  const item = { ...s.item, plan: "none" };
-  const { query } = fakeQuery(["round"]);
-  await makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, item, ...round });
-  assert.deepEqual(s.watch.records, []);
-});
-
-test("every call runs in the worktree with its report's schema; reviewers, Beschau and ruling carry disallowedTools", async (t) => {
-  const s = setUp(t);
-  const { query, seen } = fakeQuery(["baseline", "round", "review", "beschau", "ship", "ruling"]);
+  const { query, seen } = fakeQuery(["round", "review", "ship"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  const from = git(s.worktree, "rev-parse", "HEAD");
-  await agent.baseline(s.job);
   await agent.round({ ...s.job, ...round });
-  await agent.review({ ...s.job, reviewer: "mattpocock-skills:code-review", from, earlier: [] });
-  await agent.beschau({ ...s.job, from });
+  await agent.review({ ...s.job, reviewer: "mattpocock-skills:code-review", from: git(s.worktree, "rev-parse", "HEAD") });
   await agent.ship(s.job);
-  const repoDir = temp(t);
-  await agent.rule({ item: s.item, why: "stuck", findings: [], config: DEFAULTS, repo: repoDir });
-  const kinds = ["baseline", "round", "review", "beschau", "ship", "ruling"] as const;
-  const readOnly = ["Write", "Edit", "NotebookEdit"];
-  assert.deepEqual(
-    seen.map((c) => c.options.disallowedTools),
-    [undefined, undefined, readOnly, readOnly, undefined, readOnly],
-  );
-  assert.deepEqual(seen.map((c) => c.options.cwd), [s.worktree, s.worktree, s.worktree, s.worktree, s.worktree, repoDir]);
-  kinds.forEach((kind, i) => assert.deepEqual(seen[i].options.outputFormat, { type: "json_schema", schema: schema(kind) }, kind));
-  assert.deepEqual(seen.map((c) => c.options.settingSources), Array(6).fill(undefined), "user and project settings load");
-  assert.deepEqual(seen.map((c) => c.options.model), [undefined, undefined, undefined, "haiku", undefined, undefined]);
-  for (const event of ["PreToolUse", "PostToolUse"] as const) assert.ok(seen.every((c) => c.options.hooks?.[event]?.length), event);
-  const logs = ["baseline-1", "beschau-1", "review-1", "round-1", "rule-1", "ship-1"].map((n) => `${n}.jsonl`);
-  assert.deepEqual(readdirSync(join(s.dir, "log", "012-x")).sort(), logs);
-  assert.ok(seen[0].prompt.includes("Body of X."), "the baseline names the item");
-  assert.ok(seen[4].prompt.startsWith("012-x "), "the ship call names the item");
+  assert.deepEqual(seen.map((c) => c.options.disallowedTools), [undefined, ["Write", "Edit", "NotebookEdit"], undefined]);
+  assert.deepEqual(seen.map((c) => c.options.cwd), [s.worktree, s.worktree, s.worktree]);
+  (["round", "review", "ship"] as const).forEach((kind, i) => assert.deepEqual(seen[i].options.outputFormat, { type: "json_schema", schema: schema(kind) }, kind));
+  assert.deepEqual(seen.map((c) => [c.options.settingSources, c.options.model]), Array(3).fill([undefined, undefined]), "user and project settings load, the default model runs");
+  assert.ok(seen.every((c) => c.options.hooks?.PreToolUse?.length));
+  assert.deepEqual(readdirSync(join(s.dir, "log", "012-x")).sort(), ["build-1.jsonl", "review-mattpocock-skills_code-review-1.jsonl", "ship-1.jsonl"]);
+  for (const part of ["Body of X.", "done when: green", "plan: plan.md"]) assert.ok(seen[0].prompt.includes(part), part);
+  assert.ok(seen[2].prompt.startsWith("012-x "), "the ship call names the item");
 });
 
 test("a reviewer runs its skill on the range through the Skill tool; its findings carry its name; a failed call is reviewer failed", async (t) => {
   const s = setUp(t);
   const { query, seen } = fakeQuery(["review", "error"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  const report = await agent.review({ ...s.job, reviewer: "mattpocock-skills:code-review", from: "abc1234", earlier: [] });
+  const report = await agent.review({ ...s.job, reviewer: "mattpocock-skills:code-review", from: "abc1234" });
   assert.deepEqual(report, {
     status: "done",
     findings: [{ reviewer: "mattpocock-skills:code-review", severity: "Important", tag: "fix", file: "src/a.ts", line: 3, summary: "breaks the spec's resume rule" }],
@@ -186,64 +155,50 @@ test("a reviewer runs its skill on the range through the Skill tool; its finding
   // A slash command would run a forked skill as the fork, whose report never reaches this session: the Skill tool instead.
   assert.doesNotMatch(seen[0].prompt, /^\//);
   assert.match(seen[0].prompt, /Skill tool with skill mattpocock-skills:code-review and args abc1234\.\.HEAD/);
-  assert.deepEqual(await agent.review({ ...s.job, reviewer: "code-review", from: "abc1234", earlier: [] }), {
+  assert.deepEqual(await agent.review({ ...s.job, reviewer: "code-review", from: "abc1234" }), {
     status: "reviewer failed",
-    reason: "review: error_max_turns: Reached maximum number of turns (50)",
+    reason: "review-code-review: error_max_turns: Reached maximum number of turns (50)",
   });
 });
 
-test("the Beschau reads the round's diff, the item and the records; the ruling gets the item and findings", async (t) => {
+test("parallel reviews each log to their own file", async (t) => {
   const s = setUp(t);
-  const from = git(s.worktree, "rev-parse", "HEAD");
-  write(s.worktree, "src/b.ts", "export const launcher = 1;\n");
-  git(s.worktree, "add", "-A");
-  git(s.worktree, "commit", "-qm", "b");
-  s.watch.records.push({ kind: "unplanned", path: "skills/launcher/SKILL.md" });
-  const { query, seen } = fakeQuery(["beschau", "ruling"]);
+  const { query } = fakeQuery(["review", "review", "review"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  assert.deepEqual(await agent.beschau({ ...s.job, from }), { inScope: false, reason: "adds a launcher skill the item rules out" });
-  for (const part of ["+export const launcher = 1;", "unplanned skills/launcher/SKILL.md", "Body of X.", "done when: green"]) assert.ok(seen[0].prompt.includes(part), part);
-  const finding = { reviewer: "code-review", severity: "Important" as const, tag: "fix" as const, file: "src/a.ts", line: 3, summary: "breaks the spec's resume rule" };
-  const ruling = await agent.rule({ item: s.item, why: "repeated fix findings", findings: [finding], config: DEFAULTS, repo: s.worktree });
-  assert.deepEqual(ruling, { rule: true, ruling: "keep the reviewer's reading of the resume rule", openFindings: ["src/a.ts:3 breaks the spec's resume rule"], followUps: ["split the adapter"] });
-  for (const part of ["repeated fix findings", "src/a.ts:3 breaks the spec's resume rule", "Body of X."]) assert.ok(seen[1].prompt.includes(part), part);
+  await Promise.all(["code-review", "mattpocock-skills:code-review"].map((reviewer) => agent.review({ ...s.job, reviewer, from: "abc" })));
+  await agent.review({ ...s.job, reviewer: "code-review", from: "abc" });
+  const logs = join(s.dir, "log", "012-x");
+  assert.deepEqual(readdirSync(logs).sort(), ["review-code-review-1.jsonl", "review-code-review-2.jsonl", "review-mattpocock-skills_code-review-1.jsonl"]);
+  for (const f of readdirSync(logs)) assert.equal(readFileSync(join(logs, f), "utf8").split("\n").filter(Boolean).length, load("review").length, f);
 });
 
-test("the builder is told the fix findings, the veto and why the last round did not count; a fix check, the earlier findings", async (t) => {
+test("the first build is told the item, a later one the open findings and why the last one did not count", async (t) => {
   const s = setUp(t);
-  const { query, seen } = fakeQuery(["round", "round", "review", "review"]);
+  const { query, seen } = fakeQuery(["round", "round", "round"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  const finding = { reviewer: "code-review", severity: "Important" as const, tag: "fix" as const, file: "src/a.ts", line: 3, summary: "breaks the resume rule" };
   await agent.round({ ...s.job, ...round });
-  await agent.round({ ...s.job, fixRound: 2, findings: [finding], veto: "adds a launcher", rejected: "no test-first skill ran" });
-  for (const part of ["adds a launcher", "no test-first skill ran"]) assert.ok(!seen[0].prompt.includes(part), part);
-  for (const part of ["Important fix src/a.ts:3 breaks the resume rule", "adds a launcher", "no test-first skill ran", "Fix round 2"])
-    assert.ok(seen[1].prompt.includes(part), part);
-  await agent.review({ ...s.job, reviewer: "code-review", from: "abc", earlier: [] });
-  await agent.review({ ...s.job, reviewer: "code-review", from: "abc", earlier: [finding] });
-  assert.ok(!seen[2].prompt.includes("breaks the resume rule"));
-  assert.ok(seen[3].prompt.includes("Important fix src/a.ts:3 breaks the resume rule"));
+  await agent.round({ ...s.job, findings: [finding], rejected: "CI failed: npm test" });
+  await agent.round({ ...s.job, findings: [], rejected: "CI failed: npm test" });
+  assert.ok(seen[0].prompt.includes("Body of X.") && !seen[0].prompt.includes("did not count"));
+  for (const part of ["Important fix src/a.ts:3 breaks the resume rule", "The last build did not count: CI failed: npm test"]) assert.ok(seen[1].prompt.includes(part), part);
+  assert.ok(!seen[1].prompt.includes("Body of X."), "a fix build resumes the session that read the item");
   const paragraphs = (i: number) => seen[i].prompt.split("\n\n").length;
-  assert.equal(paragraphs(1), paragraphs(0) + 2, "the veto and the rejection add a paragraph each, and only when given");
-  assert.equal(paragraphs(3), paragraphs(2) + 1, "the earlier findings add a paragraph, and only in a fix check");
+  assert.equal(paragraphs(2), paragraphs(0) + 1, "the rejection adds a paragraph, and only when given");
 });
 
 test("each stream is logged to log/<name>/<step>-<n>.jsonl, with tokens masked", async (t) => {
   const s = setUp(t);
   const leak = { type: "assistant", message: { id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: `key ${TOKEN} here and ${TOKEN}` }], stop_reason: null, stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } }, parent_tool_use_id: null, uuid: "u", session_id: BUILDER } as unknown as SDKMessage;
-  const { query } = fakeQuery([[leak, ...load("baseline")], "round", "round", "round"]);
+  const { query } = fakeQuery([[leak, ...load("round")], "round"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  await agent.baseline(s.job);
   await agent.round({ ...s.job, ...round });
-  await agent.round({ ...s.job, ...round, fixRound: 1 });
   const logs = join(s.dir, "log", "012-x");
-  assert.deepEqual(readdirSync(logs).sort(), ["baseline-1.jsonl", "fix-1.jsonl", "round-1.jsonl"]);
-  const text = readFileSync(join(logs, "baseline-1.jsonl"), "utf8");
-  assert.equal(text.split("\n").filter(Boolean).length, 4);
+  const text = readFileSync(join(logs, "build-1.jsonl"), "utf8");
+  assert.equal(text.split("\n").filter(Boolean).length, load("round").length + 1);
   assert.ok(!text.includes(TOKEN));
   assert.ok(text.includes("key sk-" + "ant-*** here and sk-" + "ant-***"), "every token in a message");
   await agent.round({ ...s.job, ...round });
-  assert.ok(existsSync(join(logs, "round-2.jsonl")));
+  assert.ok(existsSync(join(logs, "build-2.jsonl")));
 });
 
 test("a rate-limit error becomes the paused outcome, with the stored usage in its message", async (t) => {
@@ -272,7 +227,7 @@ test("a resume the SDK no longer knows falls back to a fresh builder session tha
 test("a builder call that fails is an error naming the step, not a report", async (t) => {
   const s = setUp(t);
   const { query } = fakeQuery(["error"]);
-  await assert.rejects(makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round }), /^Error: round: error_max_turns: Reached maximum number of turns \(50\)$/);
+  await assert.rejects(makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round }), /^Error: build: error_max_turns: Reached maximum number of turns \(50\)$/);
 });
 
 test("reviewersInstalled reads the init message's skills and commands", async (t) => {
@@ -292,7 +247,7 @@ test("the recorded streams hold the fields the SDK's types require", () => {
     user: ["type", "message", "parent_tool_use_id"],
     rate_limit_event: ["type", "rate_limit_info", "uuid", "session_id"],
   };
-  for (const file of readdirSync(FIXTURES))
+  for (const file of readdirSync(FIXTURES).filter((f) => f.endsWith(".jsonl")))
     for (const m of load(file.slice(0, -6)) as unknown as Record<string, unknown>[]) {
       const key = m.type === "system" ? `system/${m.subtype}` : m.type === "result" ? `result/${m.subtype === "success" ? "success" : "error"}` : String(m.type);
       assert.ok(required[key], `${file}: ${key}`);
@@ -301,10 +256,22 @@ test("the recorded streams hold the fields the SDK's types require", () => {
 });
 
 const OTHER = "9f000000-0000-4000-8000-000000000009";
-const INIT = load("baseline")[0];
+const INIT = load("round")[0];
 const status = { type: "system", subtype: "status", status: null, uuid: "s", session_id: OTHER } as unknown as SDKMessage;
 /** Not a system message, though it carries init's fields: it must never be read as one. */
 const decoy = { ...INIT, type: "stream_event", session_id: OTHER, skills: [], slash_commands: [] } as unknown as SDKMessage;
+/** A reviewer's write is refused like any other session's: reviewers run under the same deny list. */
+test("a reviewer's tool calls are checked by the deny list too", async (t) => {
+  const s = setUp(t);
+  const review = load("review");
+  const { query, seen } = fakeQuery([[review[0], writeCall("/etc/zunft-outside.txt"), ...review.slice(1)]]);
+  await makeAgent({ query, dir: s.dir, repo: s.worktree }).review({ ...s.job, reviewer: "code-review", from: "abc" });
+  assert.deepEqual(seen[0].hookOutputs, [
+    { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Write outside the item's worktree: /etc/zunft-outside.txt" } },
+    {},
+  ]);
+});
+
 const withResult = (name: string, change: object) => load(name).map((m) => (m.type === "result" ? { ...m, ...change } : m)) as SDKMessage[];
 const writeCall = (path: string) =>
   ({
@@ -315,28 +282,15 @@ const writeCall = (path: string) =>
     session_id: OTHER,
   }) as unknown as SDKMessage;
 
-test("an item with no plan, or a plan file that is missing, records no unplanned file; its prompt says plan: none", async (t) => {
-  for (const plan of [null, "missing.md"]) {
-    const s = setUp(t);
-    const { query, seen } = fakeQuery(["round", "baseline"]);
-    const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-    const item = { ...s.item, plan };
-    await agent.round({ ...s.job, item, ...round });
-    assert.deepEqual(s.watch.records, [], String(plan));
-    await agent.baseline({ ...s.job, item });
-    if (plan === null) assert.ok(seen[1].prompt.includes("plan: none") && !seen[1].prompt.includes("null"));
-  }
-});
-
 test("only the init message sets the builder's session, and a reviewer's never does", async (t) => {
   const s = setUp(t);
-  const baseline = load("baseline");
-  const { query } = fakeQuery([[baseline[0], status, decoy, ...baseline.slice(1)], "review"]);
+  const built = load("round");
+  const { query } = fakeQuery([[built[0], status, decoy, ...built.slice(1)], "review"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  await agent.baseline(s.job);
+  await agent.round({ ...s.job, ...round });
   assert.equal(s.watch.sessionId, BUILDER);
   s.watch.sessionId = null;
-  await agent.review({ ...s.job, reviewer: "code-review", from: "abc", earlier: [] });
+  await agent.review({ ...s.job, reviewer: "code-review", from: "abc" });
   assert.equal(s.watch.sessionId, null);
 });
 
@@ -345,7 +299,7 @@ test("a resumed session that fails or breaks after it started is an error, not a
   s.watch.sessionId = BUILDER;
   const { query, seen } = fakeQuery(["error", [INIT, new Error("socket closed")]]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: round: error_max_turns: Reached maximum number of turns \(50\)$/);
+  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: build: error_max_turns: Reached maximum number of turns \(50\)$/);
   await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: socket closed$/);
   assert.equal(seen.length, 2);
 });
@@ -366,14 +320,14 @@ test("a fresh call that never started, or ended without a result, is an error wi
   const s = setUp(t);
   const { query, seen } = fakeQuery(["resume-gone", [INIT], [], withResult("error", { errors: ["first", "second"] })]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: round: error_during_execution: No conversation found with session ID: 1b7e0d6a/);
+  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: build: error_during_execution: No conversation found with session ID: 1b7e0d6a/);
   assert.equal(seen.length, 1, "no retry for a call that resumed nothing");
   s.watch.sessionId = null;
-  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: round: the stream ended without a result$/);
+  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: build: the stream ended without a result$/);
   s.watch.sessionId = null;
-  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: round: the stream ended without a result$/, "an empty stream");
+  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: build: the stream ended without a result$/, "an empty stream");
   s.watch.sessionId = null;
-  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: round: error_max_turns: first; second$/);
+  await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: build: error_max_turns: first; second$/);
 });
 
 test("reviewersInstalled asks in the repo, reads only the init message, and stops the session there", async (t) => {
@@ -392,30 +346,8 @@ test("a reviewer's own reviewer failed passes through, and a rate-limited review
   const failed = { status: "reviewer failed", reason: "the skill is not installed" };
   const { query } = fakeQuery([withResult("review", { structured_output: { report: failed } }), "rate-limit-rejected"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  const job = { ...s.job, reviewer: "code-review", from: "abc", earlier: [] };
+  const job = { ...s.job, reviewer: "code-review", from: "abc" };
   assert.deepEqual(await agent.review(job), failed);
   await assert.rejects(agent.review(job), (e) => e instanceof Paused);
 });
 
-test("a denied call stays denied when its count cannot be saved", async (t) => {
-  const s = setUp(t);
-  s.watch.save = async () => {
-    if (s.watch.denials) throw new Error("ENOENT: rename .zunft/state/012-x.json.tmp");
-  };
-  const baseline = load("baseline");
-  const { query, seen } = fakeQuery([[baseline[0], writeCall("/etc/zunft-outside.txt"), ...baseline.slice(1)]]);
-  assert.deepEqual(await makeAgent({ query, dir: s.dir, repo: s.worktree }).baseline(s.job), { status: "ready" });
-  assert.equal((seen[0].hookOutputs[0] as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision, "deny");
-  assert.equal(s.watch.denials, 1, "the count stays in memory for the next save");
-});
-
-test("the ruling's tool calls are checked like any other, in the repo", async (t) => {
-  const s = setUp(t);
-  const ruling = load("ruling");
-  const { query, seen } = fakeQuery([[ruling[0], writeCall("/etc/zunft-outside.txt"), ruling[1]]]);
-  const report = await makeAgent({ query, dir: s.dir, repo: s.worktree }).rule({ item: s.item, why: "stuck", findings: [], config: DEFAULTS, repo: s.worktree });
-  assert.equal(report.rule, true);
-  assert.deepEqual(seen[0].hookOutputs, [
-    { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Write outside the item's worktree: /etc/zunft-outside.txt" } },
-  ]);
-});

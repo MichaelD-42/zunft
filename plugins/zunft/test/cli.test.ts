@@ -29,12 +29,9 @@ function emptyQueue(t: T, files: Record<string, string> = { ".zunft/config.json"
 
 const idle: Agent = {
   reviewersInstalled: async () => true,
-  baseline: async () => assert.fail("no item to build"),
   round: async () => assert.fail("no item to build"),
   review: async () => assert.fail("no item to build"),
-  beschau: async () => assert.fail("no item to build"),
   ship: async () => assert.fail("no item to build"),
-  rule: async () => assert.fail("no item to build"),
 };
 
 function deps(repo: string, over: Partial<CliDeps> = {}) {
@@ -94,18 +91,20 @@ test("serve --port 0 prints its 127.0.0.1 URL and serves the queue until stopped
   assert.ok(html.includes("Item A"), html);
 });
 
-test("work --auto on an empty queue exits 0 with queue empty, printing a line per step", async (t) => {
+test("work --auto on an empty queue exits 0 with queue empty after the serving line, and nothing between", async (t) => {
   const { d, out } = deps(emptyQueue(t));
   assert.equal(await run(["work", "--auto"], d), 0);
-  assert.equal(out.at(-1), "queue empty");
-  assert.ok(out.includes("sync -> ci"), out.join("\n"));
+  assert.equal(out.length, 2, out.join("\n"));
+  assert.match(out[0], /^serving http:/);
+  assert.equal(out[1], "queue empty");
 });
 
 test("work with no argument loops over the queue like work --auto", async (t) => {
   const { d, out } = deps(emptyQueue(t));
   assert.equal(await run(["work"], d), 0);
-  assert.equal(out.at(-1), "queue empty");
-  assert.ok(out.includes("sync -> ci"), out.join("\n"));
+  assert.equal(out.length, 2, out.join("\n"));
+  assert.match(out[0], /^serving http:/);
+  assert.equal(out[1], "queue empty");
 });
 
 test("work serves its status page on a free port first, and stops it when the run ends", async (t) => {
@@ -174,7 +173,7 @@ test("a missing node_modules is installed before the SDK is loaded; present ones
   assert.deepEqual(present.order, ["agent"]);
 });
 
-test("gh reaches the ci step, and a config naming the github tracker files its notes through gh", async (t) => {
+test("a config naming the github tracker files its notes through gh", async (t) => {
   const repo = emptyQueue(t, {
     ".zunft/config.json": JSON.stringify({ ci: [], tracker: "github" }),
     ".brain/queue/010-bad.md": "no title\n",
@@ -188,8 +187,8 @@ test("gh reaches the ci step, and a config naming the github tracker files its n
   };
   const { d, out } = deps(repo, { gh });
   assert.equal(await run(["work", "010-bad"], d), 0);
-  assert.match(out.at(-1)!, /^010-bad stuck at pick: line 1/);
-  assert.deepEqual(asked, ["run list", "issue list", "issue create"]);
+  assert.match(out.at(-1)!, /^010-bad stuck: malformed: line 1/);
+  assert.deepEqual(asked, ["issue list", "issue create"]);
 });
 
 test("the backlog tracker never asks gh about issues, and the github one without gh falls back to the backlog", async (t) => {
@@ -201,7 +200,7 @@ test("the backlog tracker never asks gh about issues, and the github one without
     const gh: Gh = async (_cwd, args) => (asked.push(args.slice(0, 2).join(" ")), "[]");
     const { d, out } = deps(repo, withGh ? { gh } : {});
     assert.equal(await run(["work", "010-bad"], d), 0, tracker);
-    assert.match(out.at(-1)!, /^010-bad stuck at pick: line 1/);
+    assert.match(out.at(-1)!, /^010-bad stuck: malformed: line 1/);
     assert.ok(!asked.some((a) => a.startsWith("issue")), asked.join());
   }
 });

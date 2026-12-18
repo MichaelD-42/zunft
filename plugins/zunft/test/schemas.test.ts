@@ -6,29 +6,26 @@ const finding = { reviewer: "code-review", severity: "Important", tag: "fix", fi
 
 /** Every report shape the fake agent of 011's main.test.ts returns, per kind. */
 const SAMPLES: { [K in Kind]: Reports[K][] } = {
-  baseline: [{ status: "ready" }, { status: "red-baseline", cause: "a.test.ts fails" }],
   round: [
-    { status: "pass", cause: "none", suite: { passed: 11, total: 11 } },
-    { status: "fail", cause: "x fails", suite: { passed: 3, total: 4 } },
-    { status: "needs-approval", cause: "departs", suite: { passed: 0, total: 0 } },
+    { status: "pass", cause: "none" },
+    { status: "fail", cause: "x fails" },
+    { status: "needs-approval", cause: "departs" },
   ],
   review: [
     { status: "done", findings: [finding, { ...finding, severity: "Critical", tag: "follow-up" }, { ...finding, severity: "Minor", line: 0 }] },
     { status: "done", findings: [] },
     { status: "reviewer failed", reason: "no skill" },
   ],
-  beschau: [{ inScope: true, reason: "in scope" }],
   ship: [
-    { commitSubject: "Build A", commitBody: "What shipped.", capability: "Build A works", learned: "Learned a thing." },
-    { commitSubject: "Build A", commitBody: "", capability: null, learned: "" },
+    { commitSubject: "Build A", commitBody: "What shipped.", learned: "Learned a thing." },
+    { commitSubject: "Build A", commitBody: "", learned: "" },
   ],
-  ruling: [{ rule: true, ruling: "fix it", openFindings: ["src/a.ts:1 x"], followUps: [] }, { rule: false, why: "no" }],
 };
 
 type Obj = { type: string; properties: Record<string, unknown>; required: string[]; additionalProperties: boolean };
 
 test("each report kind's schema is one object holding the report, so the API takes it as a tool input", () => {
-  assert.deepEqual(KINDS.toSorted(), ["baseline", "beschau", "review", "round", "ruling", "ship"]);
+  assert.deepEqual(KINDS.toSorted(), ["review", "round", "ship"]);
   for (const kind of KINDS) {
     const s = schema(kind) as Obj;
     assert.equal(s.type, "object", kind);
@@ -55,24 +52,23 @@ test("every sample report parses back to itself", () => {
 
 test("a report off its schema is a typed error naming the kind", () => {
   const bad: [Kind, unknown][] = [
-    ["round", { report: { status: "pass", cause: "none" } }],
-    ["round", { report: { status: "won", cause: "", suite: { passed: 1, total: 1 } } }],
-    ["round", { report: { status: "pass", cause: "", suite: { passed: 1.5, total: 2 } } }],
-    ["round", { report: { status: "pass", cause: "", suite: { passed: -1, total: 2 } } }],
-    ["round", { status: "pass", cause: "", suite: { passed: 1, total: 1 } }],
-    ["baseline", { report: { status: "ready", cause: "extra" } }],
+    ["round", { report: { status: "pass" } }],
+    ["round", { report: { status: "won", cause: "" } }],
+    ["round", { report: { status: "pass", cause: "", suite: { passed: 1, total: 1 } } }],
+    ["round", { status: "pass", cause: "" }],
     ["review", { report: { status: "done", findings: [{ ...finding, severity: "Blocker" }] } }],
+    ["review", { report: { status: "done", findings: [{ ...finding, line: -1 }] } }],
+    ["review", { report: { status: "done", findings: [{ ...finding, line: 1.5 }] } }],
     ["review", { report: { status: "done", findings: "none" } }],
-    ["beschau", { report: { inScope: "yes", reason: "" } }],
-    ["ship", { report: { commitSubject: "x", commitBody: "", capability: 7, learned: "" } }],
-    ["ruling", { report: { rule: true, why: "no" } }],
-    ["ruling", null],
-    ["ruling", undefined],
-    ["beschau", { report: [] }],
+    ["ship", { report: { commitSubject: "x", commitBody: "", capability: "c", learned: "" } }],
+    ["ship", { report: { commitSubject: 7, commitBody: "", learned: "" } }],
+    ["ship", null],
+    ["ship", undefined],
+    ["ship", { report: [] }],
   ];
   for (const [kind, value] of bad) {
     assert.throws(() => parseReport(kind, value), (e) => e instanceof ReportError && e.message.startsWith(`${kind} report off its schema`), JSON.stringify(value));
   }
-  const long = { report: { inScope: "x".repeat(1000), reason: "" } };
-  assert.throws(() => parseReport("beschau", long), (e: Error) => e.message === `beschau report off its schema: ${JSON.stringify(long).slice(0, 300)}`);
+  const long = { report: { status: "x".repeat(1000), cause: "" } };
+  assert.throws(() => parseReport("round", long), (e: Error) => e.message === `round report off its schema: ${JSON.stringify(long).slice(0, 300)}`);
 });

@@ -13,25 +13,13 @@ function tempDir(t: { after(fn: () => void): void }) {
   return join(dir, ".zunft", "state");
 }
 
+const finding = { reviewer: "code-review", severity: "Important", tag: "fix", file: "a.ts", line: 3, summary: "s" } as const;
 const state: State = {
   name: "011-x",
-  at: { step: "fixCheck", fixRound: 2, from: "abc1234" },
+  at: { step: "build", rejected: "CI failed: npm test" },
   worktree: "/tmp/w",
   sessionId: "5f1c2a9e-0b7d-4e44-9a51-2f7c0e8d1b33",
-  records: [
-    { kind: "test-edit", path: "test/a.test.ts" },
-    { kind: "unplanned", path: "src/b.ts" },
-  ],
-  skills: ["mattpocock-skills:tdd"],
-  denials: 2,
-  history: {
-    ...fresh("011-x"),
-    rounds: 3,
-    lastPassed: 12,
-    reviewerFailures: { "code-review": 1 },
-    findings: [{ reviewer: "code-review", severity: "Important", tag: "fix", file: "a.ts", line: 3, summary: "s" }],
-  },
-  requeue: { title: "X", text: "# X\n", ruling: "do Y", followUps: ["split Z"] },
+  history: { ...fresh("011-x"), rounds: 3, open: [finding], followUps: [{ ...finding, tag: "follow-up" }] },
 };
 
 test("a written state reads back the same", async (t) => {
@@ -58,78 +46,53 @@ test("a crash between the temp write and the rename leaves the old state", async
   assert.deepEqual(await readState(dir, "011-x"), later);
 });
 
+test("every step and reason the schema allows parses", () => {
+  const ats = [
+    { step: "build", rejected: null },
+    { step: "review" },
+    { step: "ship" },
+    ...(["needs-approval", "cap", "reviewer-failed", "ship-failed"] as const).map((kind) => ({ step: "stuck", why: { kind, step: "review", text: "" } })),
+  ] as State["at"][];
+  for (const at of ats) assert.deepEqual(parseState(JSON.stringify({ ...state, at })), { ...state, at }, JSON.stringify(at));
+  for (const severity of ["Critical", "Important", "Minor"] as const)
+    for (const tag of ["fix", "follow-up"] as const) {
+      const s = { ...state, sessionId: null, history: { ...state.history, rounds: 0, open: [{ ...finding, severity, tag }], closing: "x" } };
+      assert.deepEqual(parseState(JSON.stringify(s)), s, `${severity} ${tag}`);
+    }
+});
+
 test("a state of the wrong shape is a typed error", () => {
   const good = JSON.parse(JSON.stringify(state));
   const broken = [
-    "not json",
     "[]",
-    JSON.stringify({ ...good, at: { step: "lunch" } }),
-    JSON.stringify({ ...good, at: { step: "fix" } }),
-    JSON.stringify({ ...good, at: { step: "fix", fixRound: 3, from: "a" } }),
-    JSON.stringify({ ...good, at: { step: "fix", fixRound: 1 } }),
-    JSON.stringify({ ...good, at: { step: "beschau", fixRound: 0, extra: 1 } }),
-    JSON.stringify({ ...good, at: { step: "beschau", fixRound: 1 } }),
-    JSON.stringify({ ...good, at: { step: "beschau", fixRound: 0, from: "a" } }),
+    "null",
+    JSON.stringify({ ...good, at: null }),
+    JSON.stringify({ ...good, at: "build" }),
+    JSON.stringify({ ...good, at: { step: "build" } }),
+    JSON.stringify({ ...good, at: { step: "build", rejected: 7 } }),
+    JSON.stringify({ ...good, at: { step: "review", rejected: null } }),
     JSON.stringify({ ...good, at: { step: "stuck" } }),
-    JSON.stringify({ ...good, at: { step: "stuck", why: { kind: "bored", step: "round", text: "" } } }),
-    JSON.stringify({ ...good, at: { step: "close" } }),
-    JSON.stringify({ ...good, at: { step: "close", after: "lunch" } }),
-    JSON.stringify({ ...good, requeue: { title: "X", text: "", ruling: "", followUps: [1] } }),
-    JSON.stringify({ ...good, notedHead: "abc" }),
+    JSON.stringify({ ...good, at: { step: "stuck", why: { kind: "bored", step: "build", text: "" } } }),
+    JSON.stringify({ ...good, at: { step: "stuck", why: { kind: "cap", step: "round", text: "" } } }),
     JSON.stringify({ ...good, worktree: undefined }),
     JSON.stringify({ ...good, colour: "red" }),
+    JSON.stringify({ ...good, sessionId: 7 }),
     JSON.stringify({ ...good, history: { ...good.history, rounds: "3" } }),
-    JSON.stringify({ ...good, history: { ...good.history, findings: [{ file: "a.ts" }] } }),
-    JSON.stringify({ ...good, history: { ...good.history, reviewerFailures: { a: "1" } } }),
-    JSON.stringify({ ...good, records: ["edited test/a.test.ts"] }),
-    JSON.stringify({ ...good, records: [{ kind: "lunch", path: "a" }] }),
-    JSON.stringify({ ...good, skills: [1] }),
-    JSON.stringify({ ...good, skills: undefined }),
-    JSON.stringify({ ...good, denials: -1 }),
-    JSON.stringify({ ...good, denials: undefined }),
+    JSON.stringify({ ...good, history: { ...good.history, rounds: 1.5 } }),
+    JSON.stringify({ ...good, history: { ...good.history, rounds: -1 } }),
+    JSON.stringify({ ...good, history: { ...good.history, open: [{ file: "a.ts" }] } }),
+    JSON.stringify({ ...good, history: { ...good.history, followUps: [{ ...finding, severity: "Huge" }] } }),
+    JSON.stringify({ ...good, history: { ...good.history, closing: 1 } }),
   ];
-  for (const json of broken) assert.ok("error" in parseState(json), json);
-  assert.deepEqual(parseState(JSON.stringify(state)), state);
-  for (const at of [
-    { step: "beschau", fixRound: 0 },
-    { step: "beschau", fixRound: 1, from: "a" },
-    { step: "fix", fixRound: 2, from: "a" },
-    { step: "close", after: "ship" },
-  ] as const)
-    assert.deepEqual(parseState(JSON.stringify({ ...good, at })), { ...state, at }, JSON.stringify(at));
-  assert.deepEqual(parseState(JSON.stringify({ ...good, requeue: null })), { ...state, requeue: null });
-});
-
-test("every value the schema allows parses, and each error says which kind", () => {
-  const kinds = ["needs-approval", "no-progress", "findings", "reviewer-failed", "vetoes", "stale-worktree", "ship-failed", "malformed", "red-baseline"] as const;
-  for (const kind of kinds) {
-    const s: State = { ...state, at: { step: "stuck", why: { kind, step: "round", text: "" } } };
-    assert.deepEqual(parseState(JSON.stringify(s)), s, kind);
-  }
-  for (const severity of ["Critical", "Important", "Minor"] as const)
-    for (const tag of ["fix", "follow-up"] as const) {
-      const f = { ...state.history.findings[0], severity, tag };
-      const s = { ...state, history: { ...state.history, followUps: [f] } };
-      assert.deepEqual(parseState(JSON.stringify(s)), s, `${severity} ${tag}`);
-    }
-  const zero = { ...state, history: { ...state.history, rounds: 0, lastPassed: 0 } };
-  assert.deepEqual(parseState(JSON.stringify(zero)), zero);
+  for (const json of broken) assert.deepEqual(parseState(json), { error: "state does not match its schema" }, json);
   assert.match((parseState("{") as { error: string }).error, /^state is not JSON: \S/);
-  assert.deepEqual(parseState("{}"), { error: "state does not match its schema" });
 });
 
-test("values of the wrong shape inside the history are rejected", () => {
-  const good = JSON.parse(JSON.stringify(state));
-  const broken = [
-    { ...good, at: null },
-    { ...good, at: "round" },
-    { ...good, history: { ...good.history, rounds: 1.5 } },
-    { ...good, history: { ...good.history, rounds: -1 } },
-    { ...good, history: { ...good.history, reviewerFailures: 5 } },
-    { ...good, history: { ...good.history, reviewerFailures: [] } },
-    { ...good, history: { ...good.history, reviewerFailures: { a: 1, b: "x" } } },
-  ];
-  for (const s of broken) assert.deepEqual(parseState(JSON.stringify(s)), { error: "state does not match its schema" }, JSON.stringify(s));
+test("a state from an older zunft says so, whatever else it holds", () => {
+  for (const step of ["round", "fixCheck", "beschau", "close", "lunch"])
+    assert.deepEqual(parseState(JSON.stringify({ name: "011-x", at: { step } })), {
+      error: "state is from an older zunft: delete it to start the item over; its branch keeps the work",
+    });
 });
 
 test("a state file that cannot be read throws rather than reading as missing", async (t) => {

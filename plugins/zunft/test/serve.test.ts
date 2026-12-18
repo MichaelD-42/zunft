@@ -12,14 +12,10 @@ const clock = () => new Date("2026-12-15T08:00:00Z");
 
 const state: State = {
   name: "012-b",
-  at: { step: "fix", fixRound: 1, from: "abc1234" },
+  at: { step: "review" },
   worktree: "/tmp/w",
   sessionId: null,
-  records: [],
-  skills: [],
-  denials: 2,
-  history: { ...fresh("012-b"), rounds: 3, fixRounds: 1, veto: "touches the CLI" },
-  requeue: null,
+  history: { ...fresh("012-b"), rounds: 3 },
 };
 
 const ITEM = "# Item A\nkind: feature\ndone when: x\nspec: s.md\n\nbody\n";
@@ -32,7 +28,7 @@ function fixture(t: T): string {
   write(repo, ".zunft/config.json", JSON.stringify({ usageThreshold: 0.5 }));
   write(repo, ".zunft/state/012-b.json", JSON.stringify(state));
   write(repo, ".zunft/state/012-b.json.tmp", "{half");
-  write(repo, ".zunft/state/011-z.json", JSON.stringify({ ...state, name: "011-z", at: { step: "round" }, denials: 0, history: fresh("011-z") }));
+  write(repo, ".zunft/state/011-z.json", JSON.stringify({ ...state, name: "011-z", at: { step: "build", rejected: null }, history: fresh("011-z") }));
   write(repo, ".zunft/state/013-broken.json", "{}");
   write(repo, ".zunft/state/usage.json", usage(0.7));
   write(repo, ".zunft/state/lock", "4242");
@@ -51,8 +47,8 @@ test("statusData shows the run, the queue in pick order, the open backlog and to
     lock: "4242",
     paused: "paused: usage five_hour at 70%, resets 2026-12-15T09:00:00.000Z",
     run: [
-      { name: "011-z", step: "round", round: 0, fixRound: 0, denials: 0, veto: null },
-      { name: "012-b", step: "fix", round: 3, fixRound: 1, denials: 2, veto: "touches the CLI" },
+      { name: "011-z", step: "build", round: 0 },
+      { name: "012-b", step: "review", round: 3 },
       { name: "013-broken", error: "state does not match its schema" },
     ],
     queue: [
@@ -84,12 +80,11 @@ test("GET / is the page: names, the refresh tag, escaped file text, and no scrip
     '<meta http-equiv="refresh" content="5">',
     "lock <b>held by 4242</b>",
     '<div class="alert">paused: usage five_hour at 70%, resets 2026-12-15T09:00:00.000Z</div>',
-    '<h3>011-z <small>round</small></h3>',
-    '<div class="step now">round</div>',
-    '<h3>012-b <small>fix</small></h3>',
-    '<div class="step done">review</div><div class="step now">fix</div><div class="step ">fixCheck</div>',
-    "<div><b>3</b>rounds</div><div><b>1</b>fix rounds</div><div><b>2</b>denials</div>",
-    '<p class="veto">Beschau veto: touches the CLI</p>',
+    '<h3>011-z <small>build</small></h3>',
+    '<div class="track"><div class="step now">build</div><div class="step ">review</div>',
+    '<h3>012-b <small>review</small></h3>',
+    '<div class="step done">build</div><div class="step now">review</div><div class="step ">ship</div><div class="step ">stuck</div>',
+    "<div><b>3</b>builds</div>",
     '<h3>013-broken</h3><p class="bad">state does not match its schema</p>',
     '<span class="bad">line 1: the first line must be the title, `# &lt;title&gt;`</span>',
     '<li class="next"><span class="name">011-a</span>Item A<span class="tag">feature</span></li>',
@@ -100,8 +95,8 @@ test("GET / is the page: names, the refresh tag, escaped file text, and no scrip
     '<span class="dot err"></span>usage <b>paused</b>',
     '<span class="dot busy"></span>in flight <b>3</b>',
     '<span class="dot ok"></span>queued <b>1</b>',
-    // Items sit side by side with nothing between them, and an item without a veto ends on its stats.
-    '<div><b>0</b>denials</div></div></div><div class="item"><h3>012-b',
+    // Items sit side by side with nothing between them, each ending on its stats.
+    '<div><b>0</b>builds</div></div></div><div class="item"><h3>012-b',
     '</span></li><li class="next">',
   ])
     assert.ok(html.includes(s), s);
@@ -126,15 +121,15 @@ test("GET / with no state, lock or usage shows a free lock, no pause and empty l
     assert.ok(html.includes(s), s);
 });
 
-test("only the first readable queue item is marked next, and a stuck item's step is lit as stuck", async (t) => {
+test("only the first readable queue item is marked next, and a stuck item lights stuck alone", async (t) => {
   const repo = fixture(t);
   write(repo, ".brain/queue/012-c.md", ITEM.replace("Item A", "Item C"));
-  const stuck: State = { ...state, name: "014-s", at: { step: "stuck", why: { kind: "findings", step: "review", text: "x" } } };
+  const stuck: State = { ...state, name: "014-s", at: { step: "stuck", why: { kind: "cap", step: "review", text: "x" } } };
   write(repo, ".zunft/state/014-s.json", JSON.stringify(stuck));
   const html = await (await fetch((await started(t, repo)).url)).text();
   assert.ok(html.includes('<li><span class="name">012-c</span>Item C'), "a later item is not next");
   assert.ok(html.includes("queued <b>2</b>"), "two readable items next to one broken one");
-  assert.ok(html.includes('<div class="step done">ship</div><div class="step stuck">stuck</div><div class="step ">close</div>'), html);
+  assert.ok(html.includes('<div class="step ">build</div><div class="step ">review</div><div class="step ">ship</div><div class="step stuck">stuck</div>'), "a stuck item did not ship");
 });
 
 test("a malformed config gives the default usage threshold", async (t) => {

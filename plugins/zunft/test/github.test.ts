@@ -104,29 +104,26 @@ test("github: each operation run twice makes its writes once", async (t) => {
   const f = fakeGh();
   const tracker = github(f.gh, DEFAULTS.labels);
   const item = parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item;
-  const defect = { name: "000-ci-77", title: "CI is red on main", doneWhen: "CI passes", cause: "job test failed" };
   for (let i = 0; i < 2; i++) {
     await tracker.fileFollowUp(dir, item, finding);
-    await tracker.fileDefect(dir, defect);
     await tracker.markStuck(dir, item, "why");
     await tracker.markShipped(dir, item, "abc");
   }
-  assert.deepEqual(f.writes.map((w) => w[1]), ["create", "create", "create"]);
+  assert.deepEqual(f.writes.map((w) => w[1]), ["create", "create"]);
   assert.deepEqual(f.issues.map((i) => [i.title, i.labels]), [
     ["the retry has no cap", ["needs-triage"]],
-    ["CI is red on main", ["ready-for-agent"]],
     ["Build A (stuck)", ["needs-triage"]],
   ]);
-  assert.equal(readFileSync(join(dir, ".brain/queue/000-ci-77.md"), "utf8"), "# CI is red on main\nkind: defect\ndone when: CI passes\nspec: none\nsource: #2\n\njob test failed\n");
 });
 
-test("github: closed issues are never reused, and issue numbers keep every digit", async (t) => {
+test("github: closed issues are never reused", async (t) => {
   const dir = repo(t);
-  const closed = Array.from({ length: 11 }, (_, i) => ({ ...open(i + 1), title: "CI is red on main", state: "CLOSED" as const, body: "branch factory/011-a" }));
+  const closed = Array.from({ length: 11 }, (_, i) => ({ ...open(i + 1), title: finding.summary, state: "CLOSED" as const, body: "branch factory/011-a" }));
   const f = fakeGh(closed);
   const tracker = github(f.gh, DEFAULTS.labels);
-  await tracker.fileDefect(dir, { name: "000-ci-77", title: "CI is red on main", doneWhen: "CI passes", cause: "c" });
-  assert.match(readFileSync(join(dir, ".brain/queue/000-ci-77.md"), "utf8"), /^source: #12$/m);
+  const item = parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item;
+  await tracker.fileFollowUp(dir, item, finding);
+  assert.equal(f.issues.length, 12, "a closed issue with the same title is not the follow-up");
   const broken = { name: "011-a", error: "line 1: no title" };
   await tracker.markStuck(dir, broken, "malformed");
   assert.deepEqual(f.issues.at(-1)?.title, ".brain/queue/011-a.md (stuck)", "a closed issue naming the branch is not the note");
@@ -168,12 +165,4 @@ test("github: a stuck note someone edited after its branch still counts, so a re
   await tracker.markStuck(dir, sourced(4), "why");
   await tracker.markStuck(dir, parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item, "why");
   assert.deepEqual(f.writes, []);
-});
-
-test("github: a defect whose issue was created before a crash reuses it for the queue file", async (t) => {
-  const dir = repo(t);
-  const f = fakeGh([{ ...open(1), title: "CI is red on main" }]);
-  await github(f.gh, DEFAULTS.labels).fileDefect(dir, { name: "000-ci-77", title: "CI is red on main", doneWhen: "CI passes", cause: "c" });
-  assert.deepEqual(f.writes, []);
-  assert.match(readFileSync(join(dir, ".brain/queue/000-ci-77.md"), "utf8"), /^source: #1$/m);
 });
