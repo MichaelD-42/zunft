@@ -1,4 +1,4 @@
-// Ported case by case from tests/test_fix_lines.py. Its usage case has no port: the typed signature takes exactly two refs.
+// Ported case by case from the Python test_fix_lines.py, deleted at the cutover. Its usage case has no port: the typed signature takes exactly two refs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { placeFinding, written } from "../src/fixLines.ts";
