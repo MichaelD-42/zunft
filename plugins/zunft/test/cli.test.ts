@@ -48,6 +48,8 @@ function deps(repo: string, over: Partial<CliDeps> = {}) {
     today: () => "2026-12-15",
     now: () => Date.parse("2026-12-15T08:00:00Z"),
     out: (line) => void out.push(line),
+    home: "/no-home",
+    env: {},
     ...over,
   };
   return { d, out, order };
@@ -55,20 +57,20 @@ function deps(repo: string, over: Partial<CliDeps> = {}) {
 
 test("bad arguments exit 2 with the usage", async () => {
   const bad = [[], ["work"], ["work", "a", "b"], ["play", "--auto"], ["work", "--all"]];
-  bad.push(["serve", "--port"], ["serve", "--port", "x"], ["serve", "--port", "65536"], ["serve", "--port", "-1"], ["serve", "4141"], ["serve", "--port", "1.5"], ["serve", "--port", "0", "x"], ["serve", "-p", "0"]);
+  bad.push(["serve", "--port"], ["serve", "--port", "x"], ["serve", "--port", "65536"], ["serve", "--port", "-1"], ["serve", "4141"], ["serve", "--port", "1.5"], ["serve", "--port", "0", "x"], ["serve", "-p", "0"], ["doctor", "x"], ["doctor", "--auto"]);
   for (const argv of bad) {
     const { d, out, order } = deps("/nowhere");
     assert.equal(await run(argv, d), 2, argv.join(" "));
     assert.deepEqual(out, [USAGE]);
     assert.deepEqual(order, [], "nothing installed or loaded");
   }
-  assert.equal(USAGE, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]");
+  assert.equal(USAGE, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>] | doctor");
 });
 
 test("node src/cli.ts with no arguments exits 2 printing the usage", () => {
   const r = spawnSync(process.execPath, ["src/cli.ts"], { cwd: PLUGIN, encoding: "utf8" });
   assert.equal(r.status, 2);
-  assert.equal(r.stdout, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]\n");
+  assert.equal(r.stdout, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>] | doctor\n");
 });
 
 test("serve without .zunft/ exits 2 and loads nothing", async (t) => {
@@ -177,4 +179,53 @@ test("a failed install exits 1 and loads no SDK", async (t) => {
   assert.equal(await run(["work", "--auto"], d), 1);
   assert.deepEqual(out, ["error: npm ci --omit=dev failed with exit 1"]);
   assert.deepEqual(order, []);
+});
+
+test("node src/cli.ts doctor exits 0 and prints six lines, one per check", (t) => {
+  const repo = emptyQueue(t);
+  const home = temp(t);
+  const r = spawnSync(process.execPath, [join(PLUGIN, "src", "cli.ts"), "doctor"], {
+    cwd: repo,
+    encoding: "utf8",
+    env: { ...process.env, HOME: home, USERPROFILE: home },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trimEnd().split("\n");
+  assert.equal(lines.length, 6, r.stdout);
+  for (const line of lines) assert.match(line, /^(ok|missing|changed) /);
+  assert.equal(lines[0], "ok origin/main");
+  assert.equal(lines[3], "missing mattpocock-skills, ponytail enabled in the Claude Code settings: install and enable with /plugin");
+});
+
+test("doctor outside a git repo still exits 0 with six lines, loading nothing", async (t) => {
+  const { d, out, order } = deps("/nowhere", { repo: async () => Promise.reject(new Error("not a git repo")), hasModules: () => false });
+  assert.equal(await run(["doctor"], d), 0);
+  assert.equal(out.length, 6, out.join("\n"));
+  assert.equal(out[0], "missing origin remote: git remote add origin <url>");
+  assert.deepEqual(order, []);
+});
+
+test("a repo without .zunft/config.json prints run /zunft:setup and exits 1, loading nothing", async (t) => {
+  for (const argv of [["work", "--auto"], ["work", "011-a"]]) {
+    const { d, out, order } = deps(emptyQueue(t, { "README.md": "x\n" }), { hasModules: () => false });
+    assert.equal(await run(argv, d), 1, argv.join(" "));
+    assert.deepEqual(out, ["run /zunft:setup"]);
+    assert.deepEqual(order, []);
+  }
+});
+
+test("work --auto logs doctor's lines that are not ok once, before its first step; work <item> does not", async (t) => {
+  const repo = emptyQueue(t);
+  const auto = deps(repo, { home: temp(t), env: { PATH: "" } });
+  assert.equal(await run(["work", "--auto"], auto.d), 0);
+  const notOk = [
+    "missing gh on PATH: install the GitHub CLI (https://cli.github.com), then gh auth login",
+    "missing mattpocock-skills, ponytail enabled in the Claude Code settings: install and enable with /plugin",
+  ];
+  assert.deepEqual(auto.out.slice(0, 2), notOk, auto.out.join("\n"));
+  assert.ok(!auto.out.some((l) => l.startsWith("ok ")), auto.out.join("\n"));
+  assert.equal(auto.out.filter((l) => l.startsWith("missing ")).length, 2);
+  const item = deps(repo, { home: temp(t), env: { PATH: "" } });
+  assert.equal(await run(["work", "011-a"], item.d), 0);
+  assert.ok(!item.out.some((l) => l.startsWith("missing ")), item.out.join("\n"));
 });

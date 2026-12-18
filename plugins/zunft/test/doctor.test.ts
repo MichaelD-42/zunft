@@ -1,0 +1,154 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { doctor, TESTED } from "../src/doctor.ts";
+import { git, repo, temp, write, type T } from "./helpers.ts";
+
+const ENABLED = JSON.stringify({ enabledPlugins: { "mattpocock-skills@m": true, "ponytail@p": true } });
+
+/** A home with both plugins enabled and installed at the pins, a repo with origin/main and a workflow, and gh on PATH. */
+function setup(t: T) {
+  const home = temp(t);
+  const bin = temp(t);
+  write(bin, process.platform === "win32" ? "gh.exe" : "gh", "");
+  write(home, ".claude/settings.json", ENABLED);
+  installed(home, { "mattpocock-skills@m": [{ version: TESTED["mattpocock-skills"] }], "ponytail@p": [{ version: TESTED.ponytail }] });
+  const root = temp(t);
+  const origin = join(root, "origin.git");
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  const r = repo(t);
+  write(r, ".github/workflows/test.yml", "on: push\n");
+  git(r, "add", "-A");
+  git(r, "commit", "-qm", "seed");
+  git(r, "remote", "add", "origin", origin);
+  git(r, "push", "-q", "origin", "HEAD:main");
+  git(r, "fetch", "-q", "origin");
+  return { home, repo: r, env: { PATH: bin } as NodeJS.ProcessEnv };
+}
+
+function installed(home: string, plugins: unknown) {
+  write(home, ".claude/plugins/installed_plugins.json", JSON.stringify({ version: 2, plugins }));
+}
+
+const ALL_OK = [
+  "ok origin/main",
+  "ok CI config: .github/workflows/test.yml",
+  "ok gh on PATH",
+  "ok mattpocock-skills, ponytail enabled in the Claude Code settings",
+  "ok mattpocock-skills 1.3.1, ponytail 5.4.0 as tested",
+  "ok auth from Claude Code login",
+];
+
+test("the pins are mattpocock-skills 1.3.1 and ponytail 5.4.0", () => {
+  assert.deepEqual(TESTED, { "mattpocock-skills": "1.3.1", ponytail: "5.4.0" });
+});
+
+test("a ready repo and home give six ok lines in order", async (t) => {
+  const s = setup(t);
+  assert.deepEqual(await doctor(s.home, s.repo, s.env), ALL_OK);
+});
+
+test("origin: no remote, then a remote without origin/main", async (t) => {
+  const s = setup(t);
+  git(s.repo, "update-ref", "-d", "refs/remotes/origin/main");
+  assert.equal((await doctor(s.home, s.repo, s.env))[0], "missing origin/main: git fetch origin (push main first if the remote is empty)");
+  git(s.repo, "remote", "remove", "origin");
+  assert.equal((await doctor(s.home, s.repo, s.env))[0], "missing origin remote: git remote add origin <url>");
+});
+
+test("origin in a directory that is not a git repo is missing, not an error", async (t) => {
+  const s = setup(t);
+  const lines = await doctor(s.home, temp(t), s.env);
+  assert.equal(lines[0], "missing origin remote: git remote add origin <url>");
+  assert.equal(lines.length, 6);
+});
+
+test("ci: every workflow is named, sorted; none is missing", async (t) => {
+  const s = setup(t);
+  write(s.repo, ".github/workflows/a.yml", "");
+  write(s.repo, ".github/workflows/b.yaml", "");
+  assert.equal((await doctor(s.home, s.repo, s.env))[1], "ok CI config: .github/workflows/a.yml, .github/workflows/test.yml");
+  const bare = temp(t);
+  assert.equal((await doctor(s.home, bare, s.env))[1], "missing CI config: add a .github/workflows/*.yml that runs the test suite");
+});
+
+test("gh: missing when no PATH directory holds it", async (t) => {
+  const s = setup(t);
+  for (const env of [{ PATH: temp(t) }, {}]) {
+    assert.equal((await doctor(s.home, s.repo, env))[2], "missing gh on PATH: install the GitHub CLI (https://cli.github.com), then gh auth login");
+  }
+});
+
+test("plugins: the user, repo and local settings merge, the local file winning", async (t) => {
+  const s = setup(t);
+  write(s.repo, ".claude/settings.json", JSON.stringify({ enabledPlugins: { "ponytail@p": false } }));
+  assert.equal((await doctor(s.home, s.repo, s.env))[3], "missing ponytail enabled in the Claude Code settings: install and enable with /plugin");
+  write(s.repo, ".claude/settings.local.json", JSON.stringify({ enabledPlugins: { "ponytail@p": true, "mattpocock-skills@m": false } }));
+  assert.equal((await doctor(s.home, s.repo, s.env))[3], "missing mattpocock-skills enabled in the Claude Code settings: install and enable with /plugin");
+});
+
+test("plugins: no settings, or malformed ones, leave both missing without an error", async (t) => {
+  const s = setup(t);
+  const want = "missing mattpocock-skills, ponytail enabled in the Claude Code settings: install and enable with /plugin";
+  for (const text of ["", "not json", "[]", "null", JSON.stringify({ enabledPlugins: [] }), JSON.stringify({ enabledPlugins: { "ponytail@p": "yes" } })]) {
+    write(s.home, ".claude/settings.json", text);
+    assert.equal((await doctor(s.home, s.repo, s.env))[3], want, text);
+  }
+  assert.equal((await doctor(temp(t), s.repo, s.env))[3], want);
+});
+
+test("versions: another version is changed, naming each; one at its pin is ok", async (t) => {
+  const s = setup(t);
+  installed(s.home, { "ponytail@p": [{ version: "5.3.3" }] });
+  assert.equal(
+    (await doctor(s.home, s.repo, s.env))[4],
+    "changed ponytail 5.3.3 (tested 5.4.0): read each release's changes, run a loop on it, then raise TESTED in doctor.ts",
+  );
+  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }, { version: "5.5.0", projectPath: s.repo }], "mattpocock-skills@m": [{ version: "2.0.0" }] });
+  assert.equal(
+    (await doctor(s.home, s.repo, s.env))[4],
+    "changed mattpocock-skills 2.0.0 (tested 1.3.1); ponytail 5.4.0, 5.5.0 (tested 5.4.0): read each release's changes, run a loop on it, then raise TESTED in doctor.ts",
+  );
+  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }, { version: "9.9.9", projectPath: "/elsewhere" }] });
+  assert.equal((await doctor(s.home, s.repo, s.env))[4], "ok ponytail 5.4.0 as tested");
+});
+
+test("versions: no file, or a malformed one, has no versions to compare", async (t) => {
+  const s = setup(t);
+  const want = "ok no plugin versions to compare";
+  assert.equal((await doctor(temp(t), s.repo, s.env))[4], want);
+  for (const plugins of [null, [], { "ponytail@p": [{}] }, { "ponytail@p": null }, { "other@x": [{ version: "1.0.0" }] }]) {
+    installed(s.home, plugins);
+    assert.equal((await doctor(s.home, s.repo, s.env))[4], want, JSON.stringify(plugins));
+  }
+  write(s.home, ".claude/plugins/installed_plugins.json", "not json");
+  assert.equal((await doctor(s.home, s.repo, s.env))[4], want);
+});
+
+test("auth: ANTHROPIC_API_KEY, then CLAUDE_CODE_OAUTH_TOKEN, else the Claude Code login; always ok", async (t) => {
+  const s = setup(t);
+  const auth = async (env: NodeJS.ProcessEnv) => (await doctor(s.home, s.repo, { ...s.env, ...env }))[5];
+  assert.equal(await auth({ ANTHROPIC_API_KEY: "k", CLAUDE_CODE_OAUTH_TOKEN: "o" }), "ok auth from ANTHROPIC_API_KEY");
+  assert.equal(await auth({ CLAUDE_CODE_OAUTH_TOKEN: "o" }), "ok auth from CLAUDE_CODE_OAUTH_TOKEN");
+  assert.equal(await auth({ ANTHROPIC_API_KEY: "", CLAUDE_CODE_OAUTH_TOKEN: "" }), "ok auth from Claude Code login");
+});
+
+/** Every path under `dir` with its size, modification time and content. */
+function snapshot(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .sort()
+    .map((p) => {
+      const path = join(dir, p);
+      const st = statSync(path);
+      return `${p} ${st.mtimeMs} ${st.isFile() ? readFileSync(path, "base64") : "dir"}`;
+    });
+}
+
+test("doctor changes no file in home or repo", async (t) => {
+  const s = setup(t);
+  write(s.repo, ".claude/settings.local.json", ENABLED);
+  const before = [snapshot(s.home), snapshot(s.repo)];
+  await doctor(s.home, s.repo, s.env);
+  assert.deepEqual([snapshot(s.home), snapshot(s.repo)], before);
+});
