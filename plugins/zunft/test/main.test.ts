@@ -195,13 +195,14 @@ test("a build that does not pass is not checked by CI and goes back with its cau
   const { repo } = setUp(t, { ci: ["node -e \"process.exit(require('fs').existsSync('src') ? 1 : 0)\""] });
   let n = 0;
   const base = fakeAgent();
+  // Every build commits, so CI would be red each time: the failing one must not be checked.
   const { agent } = fakeAgent({
-    round: async (job) => (++n === 1 ? { status: "fail", cause: "a.test.ts fails" } : (await base.agent.round(job), { status: "pass", cause: "none" })),
+    round: async (job) => (await base.agent.round(job), ++n === 1 ? { status: "fail", cause: "a.test.ts fails" } : { status: "pass", cause: "none" }),
   });
   const summary = await run(repo, agent);
   assert.match(summary, /^011-a stuck at build: 4 builds and still not green: CI failed/);
   const told = builds(base.calls).map((b) => b.rejected);
-  assert.deepEqual(told[0], "the builder reported fail: a.test.ts fails");
+  assert.equal(told[1], "the builder reported fail: a.test.ts fails");
 });
 
 test("the cap: an item still red after maxRounds builds is stuck, keeping its branch", async (t) => {
@@ -222,6 +223,7 @@ test("a stuck item leaves its note and keeps its branch, and main holds no work"
   const summary = await run(repo, agent);
   assert.equal(summary, "011-a stuck at build: the plan cannot be met as written");
   assert.deepEqual(log(), ["Stuck: 011-a"]);
+  assert.equal(git(repo, "log", "-1", "--format=%B", "origin/main"), "Stuck: 011-a", "the note's commit has no body");
   assert.equal(onOrigin(".brain/queue/011-a.md"), null);
   assert.equal(
     onOrigin(".brain/backlog.md"),
@@ -791,3 +793,99 @@ test("usage that crosses the threshold in the last round lets the item ship; in 
   assert.equal(reviewing.calls.filter((c) => c.step === "round").length, 1, "no fix round ran");
 });
 
+
+test("a note that changes nothing on main pushes nothing", async (t) => {
+  const { repo, log } = setUp(t, undefined, { ".brain/queue/010-bad.md": "no title\n" });
+  const silent: Tracker = { ...backlog, markStuck: async () => undefined };
+  assert.match(await run(repo, fakeAgent().agent, { item: "010-bad" }, gitOps, silent), /^010-bad stuck: malformed/);
+  assert.deepEqual(log(), []);
+});
+
+test("a state write a crash cut off leaves a .json.tmp the next run ignores", async (t) => {
+  const { repo } = setUp(t);
+  write(repo, ".zunft/state/009-x.json.tmp", "{half");
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+});
+
+test("a worktree an earlier run left at the item's path is kept, with its uncommitted work", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const wt = join(repo, ".zunft/state/worktrees/011-a");
+  git(repo, "worktree", "add", "-q", "-b", "factory/011-a", wt, "origin/main");
+  write(wt, "src/left.ts", "export const l = 1;\n");
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  assert.ok(onOrigin("src/left.ts"));
+});
+
+test("a stuck item whose queue file turned malformed before the note is noted under its name", async (t) => {
+  const { repo, onOrigin, pushElsewhere } = setUp(t);
+  const { agent } = fakeAgent({ round: async () => ({ status: "needs-approval", cause: "no" }) });
+  let crash = true;
+  const crashing: Tracker = {
+    ...backlog,
+    markStuck: async (d, i, w) => {
+      if (crash) {
+        crash = false;
+        throw new Error("killed in the note");
+      }
+      return backlog.markStuck(d, i, w);
+    },
+  };
+  await assert.rejects(run(repo, agent, { item: "011-a" }, gitOps, crashing), /killed in the note/);
+  pushElsewhere(".brain/queue/011-a.md", "not an item\n");
+  assert.equal(await run(repo, agent, { item: "011-a" }, gitOps, crashing), "011-a stuck at build: no");
+  assert.match(onOrigin(`.brain/journal/${TODAY}.md`)!, /^## 011-a$/m);
+});
+
+test("the builder's session id is saved in state as soon as the watch saves it", async (t) => {
+  const { repo } = setUp(t);
+  const base = fakeAgent();
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      job.watch.sessionId = "s-1";
+      await job.watch.save();
+      assert.equal(JSON.parse(readFileSync(join(repo, ".zunft/state/011-a.json"), "utf8")).sessionId, "s-1");
+      return base.agent.round(job);
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+});
+
+test("a crash after the close removed a shipped item's worktree finishes on the next run", async (t) => {
+  const { repo, log } = setUp(t);
+  let crash = true;
+  const crashing: Git = {
+    ...gitOps,
+    removeWorktree: async (dir, path) => {
+      const removed = await gitOps.removeWorktree(dir, path);
+      if (crash && path.endsWith("worktrees/011-a")) {
+        crash = false;
+        throw new Error("killed in close");
+      }
+      return removed;
+    },
+  };
+  await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, crashing), /killed in close/);
+  assert.match(await run(repo, fakeAgent().agent, { item: "011-a" }, crashing), /^011-a shipped/);
+  assert.deepEqual(log(), ["Build A"]);
+  assertClean(repo, "011-a", false);
+});
+
+test("a crash after the close deleted a shipped item's branch finishes on the next run", async (t) => {
+  const { repo, log } = setUp(t);
+  let crash = true;
+  const crashing: Git = {
+    ...gitOps,
+    deleteBranch: async (dir, b) => {
+      const out = await gitOps.deleteBranch(dir, b);
+      if (crash) {
+        crash = false;
+        throw new Error("killed after the branch went");
+      }
+      return out;
+    },
+  };
+  await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, crashing), /killed after the branch went/);
+  assert.match(await run(repo, fakeAgent().agent, { item: "011-a" }, crashing), /^011-a shipped/);
+  assert.deepEqual(log(), ["Build A"]);
+  assertClean(repo, "011-a", false);
+});

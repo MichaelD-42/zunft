@@ -49,4 +49,6 @@ test("a write to a protected path is denied, matched from the worktree's root", 
   assert.equal(onPreToolUse(writeTo("vendor/x/y.ts"), { ...c, protectedPaths: ["vendor/"] }).allow, false, "a trailing slash covers the folder");
   assert.equal(onPreToolUse(writeTo("a.b"), { ...c, protectedPaths: ["a.b"] }).allow, false);
   assert.equal(onPreToolUse(writeTo("axb"), { ...c, protectedPaths: ["a.b"] }).allow, true, "a dot is literal");
+  assert.equal(onPreToolUse(writeTo("a.bc"), { ...c, protectedPaths: ["a.b"] }).allow, true, "a pattern without a trailing slash names one path");
+  assert.equal(onPreToolUse({ tool: "Read", input: { file_path: "a.ts" } }, { ...c, protectedPaths: ["**"] }).allow, true, "only writes are checked");
 });

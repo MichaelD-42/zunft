@@ -35,9 +35,7 @@ export const schema = (kind: Kind): Schema => obj({ report: { anyOf: VARIANTS[ki
 
 const TYPES: Record<string, (v: unknown) => boolean> = {
   string: (v) => typeof v === "string",
-  boolean: (v) => typeof v === "boolean",
   integer: Number.isInteger,
-  null: (v) => v === null,
   array: Array.isArray,
   object: (v) => typeof v === "object" && v !== null && !Array.isArray(v),
 };

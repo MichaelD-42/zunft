@@ -38,6 +38,7 @@ const list =
   (c: Check): Check =>
   (v) =>
     Array.isArray(v) && v.every(c);
+// Stryker disable next-line ConditionalExpression: a string or number past this check still fails every hasOwn below
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const obj =
   (shape: Record<string, Check>): Check =>

@@ -60,6 +60,7 @@ test("a report off its schema is a typed error naming the kind", () => {
     ["review", { report: { status: "done", findings: [{ ...finding, line: -1 }] } }],
     ["review", { report: { status: "done", findings: [{ ...finding, line: 1.5 }] } }],
     ["review", { report: { status: "done", findings: "none" } }],
+    ["review", { report: { status: "reviewer failed", findings: [] } }],
     ["ship", { report: { commitSubject: "x", commitBody: "", capability: "c", learned: "" } }],
     ["ship", { report: { commitSubject: 7, commitBody: "", learned: "" } }],
     ["ship", null],

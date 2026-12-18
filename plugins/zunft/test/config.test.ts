@@ -55,6 +55,7 @@ test("each rejection says what the key must be", () => {
     ["ci", "npm test", "a list of shell commands"],
     ["ci", ["npm test", ""], "a list of shell commands"],
     ["protectedPaths", [7], "a list of path patterns"],
+    ["protectedPaths", [["a"]], "a list of path patterns"],
     ["labels", { readyForAgent: "a", needsTriage: "" }, "{readyForAgent, needsTriage}, each a label name"],
     ["labels", { readyForAgent: "a", needsTriage: "b", extra: "c" }, "{readyForAgent, needsTriage}, each a label name"],
     ["labels", null, "{readyForAgent, needsTriage}, each a label name"],

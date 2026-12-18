@@ -62,6 +62,7 @@ const routes: { [S in Step]: Route<S> } = {
     return to({ step: "build", rejected }, history);
   },
   review: (_, o, h, c) => {
+    // Stryker disable next-line ArrayDeclaration: a seeded element has no tag, so both filters below drop it
     const findings: Finding[] = [];
     for (const { reviewer, report } of o.reports) {
       if (report.status !== "done") return stuck(h, "reviewer-failed", "review", `${reviewer} failed twice: ${report.reason}`);

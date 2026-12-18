@@ -81,9 +81,21 @@ test("review -> build: Critical or Important fix findings, from every reviewer, 
   assert.deepEqual(d.history.open, [a, b]);
 });
 
-test("review -> stuck: fix findings when no build is left", () => {
-  const d = go({ step: "review" }, { reports: [done(finding())] }, h({ rounds: DEFAULTS.maxRounds }));
-  assert.deepEqual(why(d), { kind: "cap", step: "review", text: `${DEFAULTS.maxRounds} builds and review still finds: src/a.ts:3 breaks the spec (code-review)` });
+test("review -> build: a pass with fixes and follow-ups opens the fixes and keeps only the follow-ups", () => {
+  const fix = finding();
+  const follow = finding({ tag: "follow-up", summary: "later" });
+  const d = go({ step: "review" }, { reports: [done(fix, follow)] }, h({ rounds: 1 }));
+  assert.deepEqual(d.history.open, [fix]);
+  assert.deepEqual(d.history.followUps, [follow]);
+});
+
+test("review -> stuck: fix findings when no build is left, each cited", () => {
+  const d = go({ step: "review" }, { reports: [done(finding(), finding({ line: 9, summary: "no test" }))] }, h({ rounds: DEFAULTS.maxRounds }));
+  assert.deepEqual(why(d), {
+    kind: "cap",
+    step: "review",
+    text: `${DEFAULTS.maxRounds} builds and review still finds: src/a.ts:3 breaks the spec (code-review); src/a.ts:9 no test (code-review)`,
+  });
 });
 
 test("review -> stuck: a reviewer that failed its retry", () => {
@@ -103,7 +115,11 @@ test("ship -> stuck: a failed push, or a pushed commit missing from origin/main"
     step: "ship",
     text: "rebase onto origin/main conflicts",
   });
-  assert.equal(why(go({ step: "ship" }, { kind: "pushed", sha: "abc1234", onOrigin: false }))?.text, "pushed abc1234 is missing from origin/main");
+  assert.deepEqual(why(go({ step: "ship" }, { kind: "pushed", sha: "abc1234", onOrigin: false })), {
+    kind: "ship-failed",
+    step: "ship",
+    text: "pushed abc1234 is missing from origin/main",
+  });
 });
 
 test("stuck ends the item with its reason", () => {

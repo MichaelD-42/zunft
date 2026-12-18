@@ -118,12 +118,14 @@ test("github: each operation run twice makes its writes once", async (t) => {
 
 test("github: closed issues are never reused", async (t) => {
   const dir = repo(t);
-  const closed = Array.from({ length: 11 }, (_, i) => ({ ...open(i + 1), title: finding.summary, state: "CLOSED" as const, body: "branch factory/011-a" }));
-  const f = fakeGh(closed);
+  const body = "src/a.ts:7 (Important follow-up, code-review, item 011-a)";
+  const closed = Array.from({ length: 10 }, (_, i) => ({ ...open(i + 1), title: finding.summary, state: "CLOSED" as const, body }));
+  const branchNamed = { ...open(12), title: "Build A (stuck)", state: "CLOSED" as const, body: "stuck: why; branch factory/011-a" };
+  const f = fakeGh([...closed, { ...open(11), title: "another finding at the same place", body }, branchNamed]);
   const tracker = github(f.gh, DEFAULTS.labels);
   const item = parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item;
   await tracker.fileFollowUp(dir, item, finding);
-  assert.equal(f.issues.length, 12, "a closed issue with the same title is not the follow-up");
+  assert.equal(f.issues.length, 13, "neither a closed issue with the same title and body nor an open one with another title is the follow-up");
   const broken = { name: "011-a", error: "line 1: no title" };
   await tracker.markStuck(dir, broken, "malformed");
   assert.deepEqual(f.issues.at(-1)?.title, ".brain/queue/011-a.md (stuck)", "a closed issue naming the branch is not the note");

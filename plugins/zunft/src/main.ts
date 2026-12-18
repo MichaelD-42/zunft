@@ -104,8 +104,8 @@ async function checkUsage(r: Run): Promise<void> {
 
 /** The item a state file names, at its step; or null when no item is in flight. */
 async function resume(r: Run): Promise<At | null> {
-  // Item names start with digits, so sorted, an item's state comes before lock, log/, usage.json and worktrees/.
-  const name = (await readdir(r.dir).catch(() => [] as string[])).sort().find((f) => f.endsWith(".json") && f !== "usage.json")?.slice(0, -5);
+  // One item is in flight at a time, so at most one state file; the lock made the folder.
+  const name = (await readdir(r.dir)).find((f) => f.endsWith(".json") && f !== "usage.json")?.slice(0, -5);
   if (!name) return null;
   const saved = parseState(String(await readFile(join(r.dir, `${name}.json`))));
   if ("error" in saved) throw new Error(`.zunft/state/${name}.json: ${saved.error}`);
@@ -195,12 +195,17 @@ async function shipped(r: Run): Promise<Outcomes["ship"]> {
     // The crash may have cut off the tracker's update: give it again, from the queue file as the item's branch found it
     // at pick, which holds it whatever main or the builder did with it since.
     const sha = await r.git.head(wt);
+    // No branch: the close had begun, which it does only after the tracker heard of the ship.
+    // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
+    if (!(await r.git.hasBranch(r.repo, branch(r)))) return { kind: "pushed", sha, onOrigin: true };
     const picked = await r.git.run(wt, "merge-base", "origin/main", branch(r));
     // A builder that merged a main without the queue file leaves none at the merge-base: nothing to tell.
     const text = await r.git.run(wt, "show", `${picked}:${queuePath(r.h.name)}`).catch(() => null);
     const it = text === null ? null : parseItem(r.h.name, text);
     // Stryker disable next-line StringLiteral,ConditionalExpression: this queue file parsed at pick, from the same commit
     if (it && !("error" in it)) await r.tracker.markShipped(wt, it, sha);
+    await detach(r); // as after a ship: a worktree reopened on the branch would keep close from deleting it
+    // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
     return { kind: "pushed", sha, onOrigin: true };
   }
   const it = need(r);
@@ -244,6 +249,7 @@ async function landed(r: Run, it: Item): Promise<Outcomes["ship"]> {
   await r.git.fetch(r.repo);
   const onOrigin = await r.git.isAncestor(wt, sha, "origin/main");
   if (onOrigin) await r.tracker.markShipped(wt, it, sha);
+  // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
   return { kind: "pushed", sha, onOrigin };
 }
 
@@ -286,6 +292,7 @@ function step<S extends Step>(r: Run, at: At & { step: S }): Promise<Decision> {
 
 async function runOnce(deps: Deps, dir: string, target: Target): Promise<{ closing: string; ran: string | null }> {
   const watch: Watch = { sessionId: null, save: () => saveState(r, r.at) };
+  // Stryker disable next-line StringLiteral,ObjectLiteral: placeholders; resume or start sets h and the loop sets at before anything reads them
   const r: Run & { at: At } = { ...deps, dir, config: DEFAULTS, item: null, h: fresh(""), watch, at: { step: "build", rejected: null } };
   await deps.git.fetch(deps.repo);
   const text = await deps.git.show(deps.repo, ".zunft/config.json");
