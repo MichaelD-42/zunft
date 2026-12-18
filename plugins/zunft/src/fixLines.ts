@@ -1,4 +1,4 @@
-// Port of skills/work/scripts/fix_lines.py: which lines a fix round wrote, and whether a finding sits on one.
+// Port of the Python fix_lines.py, deleted at the cutover: which lines a fix round wrote, and whether a finding sits on one.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
