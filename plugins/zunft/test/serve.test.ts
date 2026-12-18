@@ -82,13 +82,27 @@ test("GET / is the page: names, the refresh tag, escaped file text, and no scrip
   const html = await r.text();
   for (const s of [
     '<meta http-equiv="refresh" content="5">',
-    "<p>lock: 4242</p>\n<p>paused: usage five_hour at 70%, resets 2026-12-15T09:00:00.000Z</p>",
-    "<li>011-z: round, round 0, fix round 0, denials 0, Beschau veto: none</li>",
-    "<li>012-b: fix, round 3, fix round 1, denials 2, Beschau veto: touches the CLI</li>",
-    "<li>013-broken: <em>state does not match its schema</em></li>",
-    "<li>010-bad: <em>line 1: the first line must be the title, `# &lt;title&gt;`</em></li><li>011-a: Item A (feature)</li>",
+    "lock <b>held by 4242</b>",
+    '<div class="alert">paused: usage five_hour at 70%, resets 2026-12-15T09:00:00.000Z</div>',
+    '<h3>011-z <small>round</small></h3>',
+    '<div class="step now">round</div>',
+    '<h3>012-b <small>fix</small></h3>',
+    '<div class="step done">review</div><div class="step now">fix</div><div class="step ">fixCheck</div>',
+    "<div><b>3</b>rounds</div><div><b>1</b>fix rounds</div><div><b>2</b>denials</div>",
+    '<p class="veto">Beschau veto: touches the CLI</p>',
+    '<h3>013-broken</h3><p class="bad">state does not match its schema</p>',
+    '<span class="bad">line 1: the first line must be the title, `# &lt;title&gt;`</span>',
+    '<li class="next"><span class="name">011-a</span>Item A<span class="tag">feature</span></li>',
     "<li>&lt;script&gt;alert(1)&lt;/script&gt; &amp; co</li><li>second</li>",
     "<li>Shipped A</li><li>Shipped B</li>",
+    // The lights: a held lock and a run are busy, a pause is an error, and only readable items count as queued.
+    '<span class="dot busy"></span>lock <b>held by 4242</b>',
+    '<span class="dot err"></span>usage <b>paused</b>',
+    '<span class="dot busy"></span>in flight <b>3</b>',
+    '<span class="dot ok"></span>queued <b>1</b>',
+    // Items sit side by side with nothing between them, and an item without a veto ends on its stats.
+    '<div><b>0</b>denials</div></div></div><div class="item"><h3>012-b',
+    '</span></li><li class="next">',
   ])
     assert.ok(html.includes(s), s);
   assert.ok(!html.includes("<script"));
@@ -98,7 +112,29 @@ test("GET / with no state, lock or usage shows a free lock, no pause and empty l
   const repo = temp(t);
   write(repo, ".zunft/config.json", "{}");
   const html = await (await fetch((await started(t, repo)).url)).text();
-  assert.ok(html.includes("<h2>Run</h2>\n<p>lock: free</p>\n<p>not paused</p>\n<p>none</p>\n<h2>Queue</h2>\n<p>none</p>"), html);
+  for (const s of [
+    '<span class="dot ok"></span>lock <b>free</b>',
+    '<span class="dot ok"></span>usage <b>not paused</b>',
+    '<span class="dot "></span>in flight <b>0</b>',
+    '<span class="dot "></span>queued <b>0</b>',
+    "</header>\n\n<main>",
+    "No item in flight.",
+    "Queue empty.",
+    "Nothing yet today.",
+    "Backlog empty.",
+  ])
+    assert.ok(html.includes(s), s);
+});
+
+test("only the first readable queue item is marked next, and a stuck item's step is lit as stuck", async (t) => {
+  const repo = fixture(t);
+  write(repo, ".brain/queue/012-c.md", ITEM.replace("Item A", "Item C"));
+  const stuck: State = { ...state, name: "014-s", at: { step: "stuck", why: { kind: "findings", step: "review", text: "x" } } };
+  write(repo, ".zunft/state/014-s.json", JSON.stringify(stuck));
+  const html = await (await fetch((await started(t, repo)).url)).text();
+  assert.ok(html.includes('<li><span class="name">012-c</span>Item C'), "a later item is not next");
+  assert.ok(html.includes("queued <b>2</b>"), "two readable items next to one broken one");
+  assert.ok(html.includes('<div class="step done">ship</div><div class="step stuck">stuck</div><div class="step ">close</div>'), html);
 });
 
 test("a malformed config gives the default usage threshold", async (t) => {

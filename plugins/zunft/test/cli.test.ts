@@ -54,7 +54,7 @@ function deps(repo: string, over: Partial<CliDeps> = {}) {
 }
 
 test("bad arguments exit 2 with the usage", async () => {
-  const bad = [[], ["work"], ["work", "a", "b"], ["play", "--auto"], ["work", "--all"]];
+  const bad = [[], ["work", "a", "b"], ["play", "--auto"], ["work", "--all"]];
   bad.push(["serve", "--port"], ["serve", "--port", "x"], ["serve", "--port", "65536"], ["serve", "--port", "-1"], ["serve", "4141"], ["serve", "--port", "1.5"], ["serve", "--port", "0", "x"], ["serve", "-p", "0"]);
   for (const argv of bad) {
     const { d, out, order } = deps("/nowhere");
@@ -62,13 +62,13 @@ test("bad arguments exit 2 with the usage", async () => {
     assert.deepEqual(out, [USAGE]);
     assert.deepEqual(order, [], "nothing installed or loaded");
   }
-  assert.equal(USAGE, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]");
+  assert.equal(USAGE, "usage: node src/cli.ts work [<item> | --auto] | serve [--port <n>]");
 });
 
 test("node src/cli.ts with no arguments exits 2 printing the usage", () => {
   const r = spawnSync(process.execPath, ["src/cli.ts"], { cwd: PLUGIN, encoding: "utf8" });
   assert.equal(r.status, 2);
-  assert.equal(r.stdout, "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]\n");
+  assert.equal(r.stdout, "usage: node src/cli.ts work [<item> | --auto] | serve [--port <n>]\n");
 });
 
 test("serve without .zunft/ exits 2 and loads nothing", async (t) => {
@@ -101,6 +101,48 @@ test("work --auto on an empty queue exits 0 with queue empty, printing a line pe
   assert.ok(out.includes("sync -> ci"), out.join("\n"));
 });
 
+test("work with no argument loops over the queue like work --auto", async (t) => {
+  const { d, out } = deps(emptyQueue(t));
+  assert.equal(await run(["work"], d), 0);
+  assert.equal(out.at(-1), "queue empty");
+  assert.ok(out.includes("sync -> ci"), out.join("\n"));
+});
+
+test("work serves its status page on a free port first, and stops it when the run ends", async (t) => {
+  for (const [name, over, code] of [
+    ["done", {}, 0],
+    ["error", { agent: async () => Promise.reject(new Error("the SDK is broken")) }, 1],
+  ] as const) {
+    let url = "";
+    const { d, out } = deps(emptyQueue(t), {
+      ...over,
+      // Read the page while the run is still going: the agent loads after the page starts.
+      out: (line) => void (out.push(line), line.startsWith("serving ") && (url = line.slice("serving ".length))),
+    });
+    const code_ = await run(["work"], d);
+    assert.equal(code_, code, name);
+    assert.match(out[0], /^serving http:\/\/127\.0\.0\.1:\d+\/$/, name);
+    await assert.rejects(fetch(url), name + ": the page stopped with the run");
+  }
+});
+
+test("the page is up during the run and shows the run's date", async (t) => {
+  let url = "";
+  let html = "";
+  const { d } = deps(emptyQueue(t), {
+    out: (line) => void (line.startsWith("serving ") && (url = line.slice("serving ".length))),
+    agent: async () => ((html = await (await fetch(url)).text()), idle),
+  });
+  assert.equal(await run(["work"], d), 0);
+  assert.ok(html.includes(">2026-12-15<"), html);
+});
+
+test("work in a repo without .zunft/ serves no page", async (t) => {
+  const { d, out } = deps(emptyQueue(t, { "README.md": "x" }));
+  await run(["work"], d);
+  assert.ok(!out.some((l) => l.startsWith("serving ")), out.join("\n"));
+});
+
 test("work <item> not in the queue exits 0 with queue empty", async (t) => {
   const { d, out } = deps(emptyQueue(t));
   assert.equal(await run(["work", "011-a"], d), 0);
@@ -119,7 +161,7 @@ test("paused for usage exits 3 with the pause message", async (t) => {
 test("an unexpected error exits 1 with its message", async (t) => {
   const { d, out } = deps(emptyQueue(t), { agent: async () => Promise.reject(new Error("the SDK is broken")) });
   assert.equal(await run(["work", "--auto"], d), 1);
-  assert.deepEqual(out, ["error: the SDK is broken"]);
+  assert.deepEqual(out.slice(1), ["error: the SDK is broken"]);
 });
 
 test("a missing node_modules is installed before the SDK is loaded; present ones are not", async (t) => {
@@ -175,6 +217,6 @@ test("a held lock exits 1 with the locked line", async (t) => {
 test("a failed install exits 1 and loads no SDK", async (t) => {
   const { d, out, order } = deps(emptyQueue(t), { hasModules: () => false, install: async () => Promise.reject(new Error("npm ci --omit=dev failed with exit 1")) });
   assert.equal(await run(["work", "--auto"], d), 1);
-  assert.deepEqual(out, ["error: npm ci --omit=dev failed with exit 1"]);
+  assert.deepEqual(out.slice(1), ["error: npm ci --omit=dev failed with exit 1"]);
   assert.deepEqual(order, []);
 });

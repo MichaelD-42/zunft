@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-18: `node src/cli.ts work` with no item loops over the queue and serves a mission-control status page on a free port while it runs (status lights, a step track per item in flight, the queue with the next item marked, today's journal, the backlog); a missing npm says so
 - 2026-12-15: `node src/cli.ts serve [--port <n>]` shows a read-only status page on 127.0.0.1 (default port 4141), with the run's items, the lock, a usage pause, the queue in pick order with any parse errors, the open backlog and today's journal headings. It refreshes every 5 seconds, and `/state.json` serves the same data as JSON
 - 2026-12-15: The Node factory runs real Claude Code sessions through the pinned Agent SDK, with the Schaumeister's denials and records, its own skill-log, tests-first and mutation checks, a GitHub Issues tracker, a `ci` step, a usage pause, and the CLI `node src/cli.ts work <item> | --auto` (preview; the first live run is item 3)
 - 2026-12-15: The factory loop runs as a tested Node program in `plugins/zunft`: it routes a queue item from sync to ship through a fake agent, writes its state after every step so a crash resumes there, and ships each item as one commit

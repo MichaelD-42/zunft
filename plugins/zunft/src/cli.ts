@@ -1,9 +1,11 @@
-// `node src/cli.ts work <item> | --auto`: one run of the loop with real agents. Exit codes: 0 done, queue empty or a
+// `node src/cli.ts work [<item> | --auto]`: one run of the loop with real agents, every ready item unless one is named,
+// with the status page on a free port while it runs. Exit codes: 0 done, queue empty or a
 // handled stuck; 1 an unexpected error (or the lock held); 2 bad usage; 3 paused for usage.
 // `node src/cli.ts serve [--port <n>]`: the read-only status page, until stopped; 2 without `.zunft/`.
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +21,7 @@ import { backlog } from "./trackers/backlog.ts";
 import { github, realGh, type Gh } from "./trackers/github.ts";
 import { Paused } from "./usage.ts";
 
-export const USAGE = "usage: node src/cli.ts work <item> | --auto | serve [--port <n>]";
+export const USAGE = "usage: node src/cli.ts work [<item> | --auto] | serve [--port <n>]";
 
 /** `agent` loads the SDK, so it runs only after `install`; `gh` is GitHub's CLI, or none. */
 export type CliDeps = {
@@ -34,9 +36,9 @@ export type CliDeps = {
 };
 
 function target(argv: string[]): Target | null {
-  if (argv.length !== 2 || argv[0] !== "work") return null;
+  if (argv[0] !== "work" || argv.length > 2) return null;
   // Stryker disable next-line ObjectLiteral,BooleanLiteral: main tells the targets apart by `item` alone
-  if (argv[1] === "--auto") return { auto: true };
+  if (argv.length === 1 || argv[1] === "--auto") return { auto: true };
   return argv[1].startsWith("-") ? null : { item: argv[1] };
 }
 
@@ -78,8 +80,13 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     deps.out(USAGE);
     return 2;
   }
+  let page: Server | null = null;
   try {
     const repo = await deps.repo();
+    if (existsSync(join(repo, ".zunft"))) {
+      page = await serve(repo, 0, () => new Date(deps.now()));
+      deps.out(`serving http://127.0.0.1:${(page.address() as AddressInfo).port}/`);
+    }
     if (!deps.hasModules()) await deps.install();
     const agent = await deps.agent(repo);
     const tracker = await trackerFor(repo, deps.gh);
@@ -93,6 +100,10 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     }
     deps.out(`error: ${(e as Error).message}`);
     return 1;
+  } finally {
+    // A browser keeps its connection open, and an open connection would keep the process alive after the run.
+    page?.closeAllConnections();
+    page?.close();
   }
 }
 
@@ -104,7 +115,9 @@ const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 function install(): Promise<void> {
   return new Promise((done, fail) => {
     const child = spawn("npm", ["ci", "--omit=dev"], { cwd: PLUGIN, stdio: "ignore", shell: process.platform === "win32" });
-    child.on("error", fail);
+    child.on("error", (e: NodeJS.ErrnoException) =>
+      fail(e.code === "ENOENT" ? new Error("npm is not on PATH: install npm, Node's package manager") : e),
+    );
     child.on("close", (code) => (code === 0 ? done() : fail(new Error(`npm ci --omit=dev failed with exit ${code}`))));
   });
 }
