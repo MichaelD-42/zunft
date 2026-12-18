@@ -1,0 +1,65 @@
+# The Node factory's loop: four steps, one cap
+
+On 2026-12-18 the user found the loop far from simple: 13 steps, 33 transitions, seven tunables and four kinds of agent session (builder, reviewers, the Beschau, the Schaumeister's ruling), each added to fix a pilot failure. They asked for a minimal system with few moving parts and settled the design in two grilling rounds the same day. The same day's live run showed the cost: 014 stuck because one reviewer's report never arrived, 015 stuck on a gate it could not change, and the loop went on to 016.
+
+Plugin 0.6.0, after 015-node-factory-cutover (0.5.0) ships: it builds on 015's `cli.ts`, `doctor.ts` and README.
+
+## The loop
+
+Four steps: `build`, `review`, `ship`, `stuck`. Everything else is plain code before or after them, not a step.
+
+- **Before the first step** (today's sync, ci, pick, recovery, baseline): fetch, read `.zunft/config.json` from origin/main, resume an item a state file names, else pick the lowest ready item, make its worktree on `factory/<name>` (an existing branch is kept, so a requeued item carries on from its earlier work), and run the config's `ci` commands in the fresh worktree. A red baseline on a feature item stops the run with `red baseline: <command>: <output tail>` and exit 1, leaving the queue file where it is; a defect item skips the baseline, since its red suite is the defect.
+- **build**: one builder session, given either the item or the open `fix` findings of the last review. Then the program runs the `ci` commands in the worktree. Green and a `pass` report go to review; otherwise back to build with the reason, until the cap.
+- **review**: every configured reviewer runs at the same time on `merge-base..HEAD`, the whole branch. A reviewer whose report is missing or off its schema runs once more inside the step; a second failure sends the item to stuck. Critical or Important `fix` findings go back to build; none go to ship. `follow-up` findings are kept for ship.
+- **ship**: as today, a ship session for the commit message, capability and learned line, then one squashed commit on origin/main with the queue file removed, the journal and capability lines and the follow-ups.
+- **stuck**: a stuck note through the tracker, naming the step, the reason and the branch. A person decides what happens next.
+- **After ship or stuck**: the worktree is removed, the state file deleted, and the branch deleted after a ship.
+
+The transitions, kept as an `EDGES` table in `route.ts` that a test holds `next()` to:
+
+| from | to | when |
+|---|---|---|
+| build | build | CI red or the report is not `pass`, under the cap |
+| build | review | CI green and `pass` |
+| build | stuck | `needs-approval`, or the cap is reached |
+| review | build | `fix` findings, under the cap |
+| review | ship | no `fix` findings |
+| review | stuck | a reviewer failed twice, or `fix` findings at the cap |
+| ship | stuck | the push failed |
+
+A ship that lands and a stuck note end the item.
+
+**The cap.** `maxRounds`, default 4, counts every build session of the item: the first build and each one after a red CI run or a review. Build number `maxRounds + 1` never starts; the item goes to stuck instead.
+
+## What goes
+
+- The Beschau, its prompt, report schema, veto counter and `beschauModel`.
+- The Schaumeister's records (test edits, unplanned paths), the Skill log and denial counting; `planPaths`.
+- The ruling: `rule`, its schema and prompt, the `Requeue` state, `ruled:` and `resume:` queue lines, and `rulingAllowed`.
+- Fix checks and `fixLines.ts`; the second fix round's own steps.
+- The program's checks on a green build: `skillCheck`, `testsFirst`, `mutation` (`checks.ts`). Test-first stays an instruction in the build prompt, and the reviewers judge it. A repo that wants mutation testing puts its command in `ci`; zunft's config does (`npm run mutate`).
+- Filing CI runs on GitHub as `000-ci-*` defects (`gh` leaves `Deps`), and filing `000-red-suite`.
+- The baseline agent session: the program runs `ci` itself.
+- The round report's `suite` counts and the no-progress rule.
+- Config keys `parallel`, `beschauModel`, `noProgressRounds`, `maxFixRounds`, `reviewerFailures`, `denialsPerRound`, `beschauVetoes`, `mutation`, `testFirstSkills`, `debugSkills`. They become unknown keys, which the parser rejects, so every repo's `.zunft/config.json` drops them with this change.
+
+## What stays
+
+- The deny list on every session: writes outside the worktree or on `protectedPaths`, and `git push`, `rebase` and `reset --hard` through Bash. A denied call is refused and not counted.
+- The builder resuming its own session; the session logs under `.zunft/state/log/`.
+- One state file per item, written after every step, so a crash resumes at that step. It holds the name, the step (with the open findings or the stuck reason), the builder's session id, the round count and the follow-ups.
+- The usage pause before pick and before every build.
+- The tracker port, minus `fileDefect`.
+- Two reviewers by default, `mattpocock-skills:code-review` and `code-review`.
+
+## The reviewer that never answered
+
+014 stuck because the built-in `code-review` skill runs in a forked context. The review prompt opens with `/code-review <range>`, so the session runs the skill as that fork; the fork calls `StructuredOutput` itself, and the outer session ends with `result: "Command completed"` and no `structured_output`. Its log says `Skill code-review is already executing in this forked context`. `mattpocock-skills:code-review` does not fork and answered both times. The review prompt therefore no longer starts with the slash command: it asks the session to run the skill through the Skill tool and then answer with the report, so the fork returns its text to the session that owns the schema. That a forked skill called through the Skill tool hands its text back is not yet shown: the first task of the plan runs one live review of each reviewer before anything else is built on it.
+
+## Upgrading
+
+A state file from 0.5.0 names a step that no longer exists and fails to parse; the error says to finish or stop the item first. The plugin version goes to 0.6.0, so repos running the loop pick the change up, and the next loop runs on it before the next protocol change.
+
+## Not in scope
+
+The status page's new design (B, with the flow chart drawn from `EDGES`), which follows as 0.6.1. 014's untrusted-output prompts and 016's agent definitions, both refined again afterwards. The audit step.
