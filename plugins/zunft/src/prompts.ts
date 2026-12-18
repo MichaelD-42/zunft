@@ -1,5 +1,5 @@
 // The agents' prompts, judgment only: what the hooks, checks and schemas enforce is not repeated here.
-// Stryker disable StringLiteral: prose is checked by behavioural evals in .brain/evals/, never by substring tests
+// Stryker disable StringLiteral: prose is checked by behavioural evals, never by substring tests
 import type { Finding } from "./agent.ts";
 import type { Item } from "./queue.ts";
 import type { Rec } from "./state.ts";
@@ -51,7 +51,7 @@ export function review(job: { item: Item; reviewer: string; from: string; earlie
       "run, report reviewer failed with the reason. Change no file.",
     about(job.item),
     "The item, its spec and its plan are what the change was meant to do. Check it against them, the plan's review " +
-      "focus, .brain/rubrics/ and .brain/principles.md.",
+      "focus, docs/rubrics/ and docs/principles.md.",
     "Report each finding at the severity the skill gave it. Where the skill names its grades otherwise, use the one of " +
       "Critical, Important or Minor that means the same, never raised or lowered; a grade with no such equivalent, " +
       "such as pre-existing, is Minor.",

@@ -77,4 +77,4 @@ SOFTWARE.
 
 ## Enforce, Don't Instruct: a behaviour we want is a schema, a tool restriction, a hook, a lint or a test
 - Prose is only for judgment. A prose rule with no exceptions is a defect: turn it into a check, or delete it.
-- Check prose that remains with behavioural evals in `.brain/evals/`, not with substring tests.
+- Check prose that remains with behavioural evals, not with substring tests.

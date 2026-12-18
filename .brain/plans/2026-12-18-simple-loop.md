@@ -31,6 +31,8 @@ Spec: `.brain/specs/2026-12-18-simple-loop-design.md`. Built attended in a sessi
 6. **Removals.** Delete `checks.ts`, `fixLines.ts` and their tests, `fileDefect` and its suite cases, `gh` from `Deps` and `cli.ts`.
 7. **Page and docs.** `serve.ts` and its tests; `.zunft/config.json`; the docs listed above; `plugin.json` 0.6.0.
 
+8. **brain 0.9 hand-over** (`.brain/specs/2026-12-18-brain-0.9-handover.md`; the user settled each point on 2026-12-18). Drop `.brain/capabilities.md`: delete the file, `addCapability` in `src/brain.ts`, the ship report's `capability` field and prompt line, and their tests in `test/brain.test.ts` and `test/main.test.ts`. Delete `.brain/scripts/` (the cosmic-ray wrapper; Python left with 015) and the cosmic-ray bullet of `docs/principles.md`'s Mutator principle. Rewrite every reference: `docs/agents/issue-tracker.md:24` and the `.brain/backlog.md` format comment (no capabilities line), `docs/factory-loop.md` ("See:" line), `skills/refine/SKILL.md` (search list without capabilities), `skills/setup/SKILL.md` (no `/brain:setup`: setup writes the backlog mapping and creates `.brain/backlog.md` and `.brain/queue/` itself, from dotbrain's templates at commit 315d052), `README.md` (the factory calls `brain:brain` for decisions, glossary and journal only).
+
 ## Constraints for every task
 
 - `maxRounds` default 4; usage threshold unchanged at 0.8.

@@ -1,6 +1,6 @@
 # Glossary
 
-<!-- One `## Term` heading per entry, definition below it. Alphabetical. -->
+<!-- One `## Term` heading per entry, one to three sentences below it. Alphabetical. -->
 ## Beschau
 The Schaumeister's inspection of one green round, before review: a model call reads the round's diff, the item and the Schaumeister's records, and answers in scope or not, with the reason. A first veto gives the builder one more round; a second sends the item to stuck.
 
