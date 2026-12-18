@@ -46,9 +46,9 @@ export const ship = (it: Item) =>
 export function review(job: { item: Item; reviewer: string; from: string; earlier: Finding[] }): string {
   const range = `${job.from}..HEAD`;
   return [
-    `/${job.reviewer} ${range}`,
-    `Run the skill ${job.reviewer} on ${range} in this worktree; do not review by hand instead. If the skill cannot ` +
-      "run, report reviewer failed with the reason. Change no file.",
+    `Call the Skill tool with skill ${job.reviewer} and args ${range}, in this worktree; do not review by hand ` +
+      "instead. When it returns, answer with its findings as the report. If the skill cannot run, report reviewer " +
+      "failed with the reason. Change no file.",
     about(job.item),
     "The item, its spec and its plan are what the change was meant to do. Check it against them, the plan's review " +
       "focus, docs/rubrics/ and docs/principles.md.",

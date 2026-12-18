@@ -174,7 +174,7 @@ test("every call runs in the worktree with its report's schema; reviewers, Besch
   assert.ok(seen[4].prompt.startsWith("012-x "), "the ship call names the item");
 });
 
-test("a reviewer runs its skill on the range by prompt; its findings carry its name; a failed call is reviewer failed", async (t) => {
+test("a reviewer runs its skill on the range through the Skill tool; its findings carry its name; a failed call is reviewer failed", async (t) => {
   const s = setUp(t);
   const { query, seen } = fakeQuery(["review", "error"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
@@ -183,7 +183,9 @@ test("a reviewer runs its skill on the range by prompt; its findings carry its n
     status: "done",
     findings: [{ reviewer: "mattpocock-skills:code-review", severity: "Important", tag: "fix", file: "src/a.ts", line: 3, summary: "breaks the spec's resume rule" }],
   });
-  assert.match(seen[0].prompt, /^\/mattpocock-skills:code-review abc1234\.\.HEAD\n/);
+  // A slash command would run a forked skill as the fork, whose report never reaches this session: the Skill tool instead.
+  assert.doesNotMatch(seen[0].prompt, /^\//);
+  assert.match(seen[0].prompt, /Skill tool with skill mattpocock-skills:code-review and args abc1234\.\.HEAD/);
   assert.deepEqual(await agent.review({ ...s.job, reviewer: "code-review", from: "abc1234", earlier: [] }), {
     status: "reviewer failed",
     reason: "review: error_max_turns: Reached maximum number of turns (50)",
