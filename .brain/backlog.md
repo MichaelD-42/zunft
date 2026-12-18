@@ -1,6 +1,7 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
+- [ ] Refine 016-node-factory-agent-definitions again on top of the simplified loop (plugin 0.5.0): it was refined for the 13-step machine and defines Beschau and Schaumeister roles that 0.5.0 deletes, so it shrinks to builder and reviewer or folds into 0.5.0; restore its queue file from commit 2d2186c, and its partial build is on branch factory/016-node-factory-agent-definitions (.brain/specs/2026-12-17-agent-definitions-design.md)
 - [ ] Mark tool output, diffs and other agents' text as untrusted data in the Node factory's prompts (stuck: code-review failed 2 times: review report off its schema: undefined; branch factory/014-untrusted-ci-output)
 - [ ] Watch the first item the Node factory builds after 016-node-factory-agent-definitions ships, attended (ready-for-human): its sessions run as defined agents without Claude Code's default system prompt, so confirm the builder still works test-first, commits its work and reports, and that reviewers still run their skills; note what failed in the journal (.brain/specs/2026-12-17-agent-definitions-design.md)
 - [ ] Preload each role's skills through the agent definition's `skills` field, such as `mattpocock-skills:tdd` for the builder, so the role gets the skill without being asked (Enforce, Don't Instruct); not built in 016-node-factory-agent-definitions because nobody asked for it yet (plugins/zunft/src/agents.ts)
