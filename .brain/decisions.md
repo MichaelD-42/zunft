@@ -4,9 +4,6 @@
 ## 2026-11-28: Ship the strategy as a plugin, not a per-repo AGENTS.md
 A template AGENTS.md copied into each repo drifts, and changing the strategy means editing every copy. The plugin holds the convention; each repo holds only `.brain/` data. Lost: zero-install portability to non-Claude tools, recoverable with a one-line AGENTS.md pointer.
 
-## 2026-12-05: The factory ships to trunk after its own review, with no pull requests
-Reviews already run inside the loop, and the CI commands gate the push. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
-
 ## 2026-12-05: Queue items are one file each, built in a worktree each
 A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
 
@@ -108,3 +105,6 @@ The user chose this over judging only the window a usage event names, which let 
 
 ## 2026-12-19: Reviewers tag a finding `fix`, `old-bug` or `cosmetic`, without a severity
 A bug the change brought could ship when it broke nothing the item said, and 16 such lines had piled up in the backlog. The user wants fixes close to detection and only cosmetics filed. So every bug of the change goes back, and an old one too when it is in a function the item changes. The grades then decide nothing. See `.brain/specs/2026-12-19-review-tags-design.md`. Lost: robustness findings no longer wait, so more builds count against the cap of four. Replaces: "Review sends only in-scope findings back to the builder"; the Minor part of "The builder's fixed rules are appended to its system prompt, and the reviewers hold it to the same bar"
+
+## 2026-12-19: The factory pushes to main by default, and opens pull requests where a repo is set to
+Reviews and CI already gate the push, so a pull request only adds a wait, but some repos require one. There GitHub Issues holds the queue, since main refuses the factory's notes too. The factory goes on to the next item and never merges. Changes requested by people with write access go back to build; a closed one is dropped. Planned for 0.8.0. Lost: one way to ship. Replaces: "The factory ships to trunk after its own review, with no pull requests"

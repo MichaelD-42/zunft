@@ -24,4 +24,4 @@ If the concept you need isn't in the glossary, either you are inventing language
 
 If your output contradicts an entry in `.brain/decisions.md`, say so explicitly. Never override it silently:
 
-> _Contradicts "2026-12-05: The factory ships to trunk after its own review, with no pull requests", but worth reopening because…_
+> _Contradicts "2026-12-05: Queue items are one file each, built in a worktree each", but worth reopening because…_
