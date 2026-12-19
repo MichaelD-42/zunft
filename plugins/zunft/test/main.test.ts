@@ -1085,6 +1085,7 @@ test("old bugs of every review are filed at the ship", async (t) => {
   });
   assert.match(await run(repo, agent), /^011-a shipped/);
   assert.match(onOrigin(".brain/backlog.md")!, /the retry has no cap/);
+  assert.doesNotMatch(onOrigin(".brain/backlog.md")!, /Cosmetics/, "no remarks, no ticket for them");
 });
 
 test("only the commit the reviewers started on ships, whatever a reviewer or the ship session commits", async (t) => {
