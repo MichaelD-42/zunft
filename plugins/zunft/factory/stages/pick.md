@@ -1,1 +1,0 @@
-List the queue with `git ls-tree --name-only origin/main .brain/queue/` and take the lowest-named `*.md`. If there is none, report "queue empty" and schedule the next wake-up about 30 minutes out. Done when you have an item, or have found the queue empty.

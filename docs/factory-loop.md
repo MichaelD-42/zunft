@@ -8,27 +8,27 @@ The factory lets Claude work through agreed tasks on its own while you stay on t
             refine session                 factory session
 Backlog ──► [Refine ⟲] ──► Queue ──► [Plan → Build → Validate ⟲] ──► Review ──► Ship
    ▲                          │ ▲     defects: [Reproduce → Fix → Retest ⟲]
-   │                          │ └── stuck once: one orchestrator ruling, requeued
+   │                          │ └── stuck once: one Schaumeister ruling, requeued
    └──────────────────────────┘ stuck again: back to backlog with notes
 ```
 
 A bracket is a loop, not a sequence. Its last step is the exit check. A failed check goes back to the loop's first step, and only a passing one leaves the loop.
 
-[`factory.yaml`](../plugins/zunft/factory/factory.yaml) draws the loop as a blueprint and holds its routing; what the orchestrator does in each stage, the review protocol and the stuck rule included, is in [the stage files](../plugins/zunft/factory/stages/); the builder, reviewer and note briefs and their reports are in [the worker files](../plugins/zunft/factory/workers/); and [the factory skill](../plugins/zunft/skills/work/SKILL.md) holds the rules and drives the blueprint.
+The factory is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). Its steps are `sync → ci → pick → baseline → round → beschau → review → fix → fixCheck → ship → close`, with `recovery` for an item an earlier run left half done and `stuck` for one it cannot finish. The program runs git, CI and the push itself and routes on each agent's report ([`route.ts`](../plugins/zunft/src/route.ts)); every builder, reviewer and ruling is a Claude Code session it starts. It writes each item's progress to `.zunft/state/`, so a stopped run resumes where it was.
 
 ## Running it
 
 1. Run `/zunft:setup` to name the source tracker that refine and the factory read work from.
 2. In one session, run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. In another session, in **auto mode**, run `/clear`, then run `/loop /zunft:work`: every orchestrator turn reads the session's whole context again, so an earlier conversation costs tokens on every turn. The plugin grants no permissions, and a permission prompt pauses the loop until you answer it.
+3. Run `/zunft:work`, or `node <plugin>/src/cli.ts work --auto` from the repo root in a plain terminal, which suits an overnight run better. The program loops by itself until the queue is empty or usage pauses it; no `/loop`. `node <plugin>/src/cli.ts doctor` checks the prerequisites first.
 
 ## Staying on the loop
 
 You never get asked, but you can always see and steer:
 
-- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog. Each item's journal entry ends with a `factory:` line counting its rounds and fix rounds. To compare loops, run `python3 <plugin>/skills/work/scripts/factory_runs.py ~/.claude/projects/<project dir> --since <date>`: it lists each subagent's skills, how many source edits followed a red test run, how many file writes a builder made through Bash where that count cannot see them, each reviewer's findings by severity, and tokens per role.
+- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog. Each item's journal entry ends with a `factory:` line counting its rounds and fix rounds. `node <plugin>/src/cli.ts serve` shows the queue, the item in progress and the journal on a local page.
 - **Steer:** reorder, edit or delete queue files in a refine session. The factory reads the queue fresh from `origin` each iteration.
-- **Stop:** end the `/loop`.
+- **Stop:** Ctrl-C. A second run while one holds `.zunft/state/lock` exits at once.
 
 ## Scope
 

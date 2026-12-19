@@ -9,28 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  pytest:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Windows defaults to cp1252, which checks that every read and write names UTF-8.
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      # actions/checkout cannot fetch SHA-256 repos (actions/checkout#1843), so fetch the commit by hand.
-      # shortcut: no token, so this works only while the repo is public; pass GITHUB_TOKEN if it goes private.
-      - shell: bash
-        run: |
-          git init -q --object-format=sha256 .
-          git fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
-          git checkout -q FETCH_HEAD
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"  # the plugin's floor
-      # No LLM calls: the evals' own tests fake the nested claude, so the suite needs only python and git.
-      - run: uv run --locked pytest -q
-      - if: matrix.os == 'ubuntu-latest'
-        run: uvx ruff@0.17.7 format --check  # same version as local; config in pyproject.toml
   node:
     strategy:
       fail-fast: false

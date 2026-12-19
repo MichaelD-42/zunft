@@ -22,17 +22,11 @@ The orchestrator writes a machine-local status file at each stage change and the
 ## 2026-12-12: The run on the new factory version is the next factory loop, and Factory changes is its own CLAUDE.md section
 The person ruled that "a loop run on the new version" means the next factory loop after the change ships, not a separate test run, and that the rule sits under its own `##` heading because it is a process rule, not a pointer to an agent skill. Lost: a dedicated trial run before the next loop picks up queued work.
 
-## 2026-12-12: The report-contract test waits for the blueprint's worker frontmatter instead of marking today's SKILL.md
-Item 001 stuck because SKILL.md's briefs mix indented prose with report lines, so a test cannot find them without a marker. The blueprint spec already moves report fields to `x-brain.report` frontmatter, so a marker added now would be thrown away; the test and the `ready` clause join the blueprint's first item, and the 001 branch is deleted. Lost: a contract guard on the factory until that item ships.
-
 ## 2026-12-12: Markdown files are the source of truth; any graph is derived
 A graph such as Neo4j is built from the markdown and can be rebuilt from it at any time. Lost: no fact may live only in the graph, and every graph query needs a current rebuild.
 
 ## 2026-12-12: dotbrain builds its successors, then is decommissioned
 dotbrain (brain and factory) plans and builds vogt, urbar/kanzlei and zunft; its factory moves into zunft and its project brain into urbar. It is scaffolding, not a product: it gets no new features beyond what building the successors needs. Lost: improvements to dotbrain that the successors don't need.
-
-## 2026-12-12: zunft builds the blueprint factory beside dotbrain's prose factory, which stays the source until cutover
-The person chose a parallel build over a cutover now, so a working factory exists throughout. zunft takes refine, the factory skill, `factory_runs.py`, `doctor` and `docs/factory-loop.md`, and builds blueprint steps 1 to 3 (default blueprint transcribing dotbrain's protocol at a pinned commit, `factory_check.py`, orchestrator driving it); steps 4 to 7 stay backlog. Lost: protocol changes made in dotbrain before cutover are ported by hand.
 
 ## 2026-12-12: zunft's plugin calls dotbrain's `brain` skill by name until urbar exists
 The factory writes the journal, backlog and capabilities through `brain:brain` before every ship and note. Naming that skill is the whole C1 contract for now, recorded in zunft's plugin README; no adapter is built. Lost: zunft cannot run where dotbrain's plugin is not installed.
@@ -46,35 +40,17 @@ zunft's setup names the source tracker (urbar's backlog or GitHub Issues) in `do
 ## 2026-12-12: The factory creates and closes GitHub issues unattended when GitHub is the source tracker
 With a GitHub source, flaky reports publish through `gh issue create`, a stuck item is commented on its source issue and relabelled `needs-triage`, and a ship closes the source issue, all after the push and with no human in the loop, only on the repo being built. The factory already pushes to `main` unattended, so this is the same trust level. zunft ships only the GitHub mapping and reuses the brain's for the backlog. Lost: a human look before anything appears on the issue tracker.
 
-## 2026-12-13: zunft's skills are `work`, `refine` and `setup`; roles, worker files and report fields keep their English names
+## 2026-12-13: zunft's skills are `work`, `refine` and `setup`; roles and report fields keep their English names
 The factory skill becomes `/zunft:work`, refine keeps its name, the planned setup skill is `/zunft:setup`; no alias stubs, since nothing outside zunft calls the old names, and a README table maps `/brain:*` and `/zunft:factory` to the new names. Theming stops at skill names because agents parse role names, report fields and OFS keys, where a second name costs clarity. Lost: German guild names (werkstatt, zuschnitt) and themed role names.
-
-## 2026-12-13: The default blueprint's close stage is "Before the next iteration", and a `when` names a report field as `` `<field>:` ``
-Item 004 describes SKILL.md as origin/main holds it, where 001's tracker close is not built, so `close` runs the closing report and ends the iteration; 001's close operations join it when 001 ships. Writing each field a transition reads as `` `<field>: ...` `` in backticks lets a test, and invariant 7 of `factory_check.py`, find field names in prose conditions. Lost: free wording of field names in transitions.
-
-## 2026-12-13: In the default blueprint only `round` leads back to itself; fix-round and reviewer retries live in stage prompts
-The user ruled on 004's fix check: `fix` sends `fix:`, then `round` until a report passes, and a reviewer reporting `findings: reviewer failed` once re-runs inside `review` or `fix-check`, that reviewer only. A self-edge on those stages re-entered the whole pass and made cycles with no `noProgressLimit` stage, which `factory_check.py`'s invariant 1 would flag. Lost: the blueprint graph showing those retries; the prompt carries them.
-
-## 2026-12-13: `factory_check.py` takes the stuck stage to be a `note` stage, and a stage to push when its prompt says push
-The invariants may read only `x-brain` keys, and in the default only stuck has `kind: note`, so "reaches stuck" and "leads to stuck" mean a `note` stage. No `x-brain` key says that a stage pushes, so the check reads the stage's own prompt. Lost: a stuck stage recognised by anything but its kind.
-
-## 2026-12-13: Fix-check finding lines carry no repeat/new/outside marker; the orchestrator decides
-002 stuck because marked lines escaped `factory_runs.py`'s severity count, and dotbrain 0.8.14 runs the same review without markers: the orchestrator already holds the earlier findings and the fix round's range, so it can tell a repeat or an out-of-range finding itself. Lost: a reviewer's own judgement of whether a finding repeats.
 
 ## 2026-12-13: Tracker operations are never retried; each checks the issue before it writes
 001 stuck three times on retry logic that could repost comments and labels. A failed note ends the iteration, and close, comment and label swap each check the issue's state first, so a rerun is harmless. Lost: automatic recovery from a failed tracker write; a person reruns it.
 
-## 2026-12-13: The blueprint's sync stage leads to close when origin/main has no tracker mapping
-Item 006 has sync end the iteration without `docs/agents/issue-tracker.md`, so the default blueprint gives `sync` a second edge to `close` beside `ci`, as `pick` has for an empty queue; the blueprint then still describes SKILL.md. Lost: sync as a single-edge stage.
+## 2026-12-13: The Schaumeister resolves a stuck item itself and tells the user afterwards
+The user ruled that the loop must keep running: when an item goes to stuck, the Schaumeister decides how to resolve it (a ruling on the findings and a requeue; see the next entry for its limits) instead of waiting for the user, records the decision here or in the item and the journal, and reports it in its next message. The safety limits stay: no weakened check, no force push, no destructive git. Lost: the user's ruling before each unstick.
 
-## 2026-12-13: A resumed item takes its baseline on origin/main; the second fix round has its own stages
-A resumed builder takes its baseline on origin/main, reinstalling dependencies there, so `red-baseline` always means main is red and a red kept branch still reaches its fix round with the ruling; a baseline on the kept branch made resume unreachable for items stuck on `needs-approval` or no progress. Replaces the first ruling, a resumed red baseline to stuck. The second fix round has its own `fix-2` and `fix-check-2` stages, so `factory_check.py` sees its build loop. Lost: a baseline of the kept branch itself.
-
-## 2026-12-13: The orchestrator resolves a stuck item itself and tells the user afterwards
-The user ruled that the loop must keep running: when an item goes to stuck, the orchestrator decides how to resolve it (a ruling on the findings and a requeue; see the next entry for its limits) instead of waiting for the user, records the decision here or in the item and the journal, and reports it in its next message. The safety limits stay: no weakened check, no force push, no destructive git. Lost: the user's ruling before each unstick.
-
-## 2026-12-13: The orchestrator rules once per item, only on review findings or no progress, and a builder applies the ruling
-A ruling made from the reports, applied through the resume path, keeps the orchestrator out of diffs. A cap of one stops 007-style repeat stucks. No progress is requeued without `resume:`, so the whole change still gets a first-pass review. `needs-approval`, environment failures and a second stuck stay with the user, and a ruling never changes `done when`, tests, Tunable ranges or the spec. Replaces: the hand-fix option of the entry above. Lost: the hand fix that finished 007.
+## 2026-12-13: The Schaumeister rules once per item, only on review findings or no progress, and a builder applies the ruling
+A ruling made from the reports, applied through the resume path, keeps the Schaumeister out of diffs. A cap of one stops 007-style repeat stucks. No progress is requeued without `resume:`, so the whole change still gets a first-pass review. `needs-approval`, environment failures and a second stuck stay with the user, and a ruling never changes `done when`, tests, Tunable ranges or the spec. Replaces: the hand-fix option of the entry above. Lost: the hand fix that finished 007.
 
 ## 2026-12-13: A round makes progress only when `suite:` passes more tests
 `cause:` is one line of free text whose wording changes every round, so "the cause changed" held almost always and the no-progress limit never stopped a round loop. A rising passed count is a number the orchestrator compares without judgement. Lost: a round that moves a failure to a new cause without passing another test now counts as no progress.
@@ -89,7 +65,7 @@ zunft's protocol has never run, so one watched repo takes the first loop, and th
 A plan approved with the spec is part of the approved design, and superpowers is disabled while most of `writing-plans` covers execution modes zunft does not use, so refine holds the plan's sections in its own words. Pocock's planning skills cannot be invoked by a model. Lost: upstream improvements to `writing-plans`. Replaces: the written-plans part of "Pocock's skills replace superpowers in refine and the factory". See `.brain/specs/2026-12-13-refine-plans-design.md`.
 
 ## 2026-12-13: Pocock and ponytail stay plugins, pinned by the versions the factory last ran on
-Their skills are part of the factory's protocol, so an upstream release is an unreviewed protocol change; copying them in would stop the loop improving as they do and make the reviewers zunft's own. `doctor.py` names the tested versions, and sync reports a changed one each iteration without stopping. Lost: a guarantee; doctor only reports. See `.brain/specs/2026-12-13-dependency-pinning-design.md`.
+Their skills are part of the factory's protocol, so an upstream release is an unreviewed protocol change; copying them in would stop the loop improving as they do and make the reviewers zunft's own. `doctor.ts` names the tested versions, and `work --auto` reports a changed one at start without stopping. Lost: a guarantee; doctor only reports. See `.brain/specs/2026-12-13-dependency-pinning-design.md`.
 
 ## 2026-12-13: Factory review is Pocock and the built-in `code-review`, and a fix check reruns only the reviewers with `fix` findings
 Across 112 runs in four repos, ponytail-review reported 2 blocking spots the other two missed, at 7.2M tokens; Pocock and the built-in reported 44 and 46 of their own. The builder still invokes `ponytail:ponytail`. A fix check still reviews only the fix, because a fresh full pass found new issues every time. Lost: ponytail-review's rare lone catches and its Minor simplification findings. Replaces: "Factory review is Pocock, the built-in `code-review` and ponytail, and the second pass checks only the fixes". See `.brain/specs/2026-12-13-two-reviewers-design.md`.
@@ -129,3 +105,6 @@ A whole-repo ponytail-audit found seven real issues on 2026-12-13 where per-diff
 
 ## 2026-12-17: The Node factory's roles run as agents defined in code, not as seed prompts to a generic session
 Each step's session runs as `builder`, `reviewer`, `beschau` or `schaumeister`, defined in `plugins/zunft/src/agents.ts` and passed with every `query()`. The role's fixed text, tools and model then belong to the role, not to each call. Defining them in code means they don't depend on which plugins the target repo enables, and a unit test can check them. Lost: Claude Code's default system prompt in factory sessions; the role prompts carry its guidance. See `.brain/specs/2026-12-17-agent-definitions-design.md`.
+
+## 2026-12-17: The Node program is zunft's only factory; the blueprint and Python are gone
+`/zunft:work` starts the Node program, which loops itself, and `zunft doctor` is ported to TypeScript, so a second factory and a second toolchain only cost upkeep and invite the two to drift. `factory_runs.py` is dropped: the program sees every SDK result itself. See `.brain/specs/2026-12-17-node-factory-cutover-design.md`. Replaces: "zunft builds the blueprint factory beside dotbrain's prose factory, which stays the source until cutover". Lost: `factory_runs.py`'s transcript summary until the program logs tokens per role; the pytest checks on setup and refine wording; Python as a second toolchain for `.brain/scripts`.
