@@ -1,6 +1,6 @@
 # Research for 0.7.0: backlog and refine
 
-Input for refining 0.7.0, not a design: nothing here is decided. Gathered on 2026-12-19.
+Input for refining 0.7.0, not a design. Gathered on 2026-12-19. Decided so far, by the user on the same day: 0.7.0 is about the backlog and refine, and dependencies between queue items are part of it (candidate 4). Building several items at once is not.
 
 ## What our own history shows
 
@@ -46,4 +46,4 @@ Not proposed: a new tracker, scores or estimates, user stories, longer specs, an
 - Is the sweep a part of refine or a skill of its own?
 - May the sweep delete lines that are already built without asking, or only propose?
 - Should every Important follow-up reach the backlog, or only those someone would really build? Minor ones are dropped already.
-- Does `after:` belong in 0.7.0, or with parallel runs, where the Node factory design has it?
+- `after:`, which is in: what happens to an item whose predecessor is stuck, withdrawn or not in the queue at all, how the run's last line names the items that wait, and whether a circle is caught in refine, in the program or in both. Pocock's `to-tickets` is the model for splitting work and naming what blocks what.

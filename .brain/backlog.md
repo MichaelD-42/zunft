@@ -1,6 +1,7 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it. -->
+- [ ] Refine plugin 0.7.0, backlog and refine: a cold read of each item before it is queued, a sweep of the backlog, sizing and splitting, and `after: <item>` so that an item waits for the one it needs (.brain/specs/2026-12-19-backlog-refine-research.md)
 - [ ] Refine 016-node-factory-agent-definitions again on top of the simplified loop (plugin 0.6.0): it was refined for the 13-step machine and defines Beschau and Schaumeister roles that 0.6.0 deletes, so it shrinks to builder and reviewer or folds into 0.6.0; restore its queue file from commit 2d2186c, and its partial build is on branch factory/016-node-factory-agent-definitions (.brain/specs/2026-12-17-agent-definitions-design.md)
 - [ ] The Node program logs tokens per role in `.zunft/state/log/` and `zunft serve` shows them, replacing factory_runs.py (.brain/specs/2026-12-17-node-factory-cutover-design.md)
 - [ ] Mark tool output, diffs and other agents' text as untrusted data in the Node factory's prompts (stuck: code-review failed 2 times: review report off its schema: undefined; branch factory/014-untrusted-ci-output)
@@ -19,7 +20,7 @@
 - [ ] Use one validator for state and reports: plugins/zunft/src/schemas.ts:18 adds a second small validator (str/nat/oneOf/list/obj and valid) beside state.ts's own checks (Important follow-up, mattpocock code-review, first pass, item 012-node-factory-agents)
 - [ ] Carry the picked item's source in the Node factory's state, so a replayed ship closes the current source issue: plugins/zunft/src/main.ts:302 a branch kept from an earlier stuck pick has a merge-base before the current pick, so a replay reads an outdated source: line and leaves the current issue open (Important, moved out of scope by the orchestrator's ruling, built-in code-review, second fix check, item 012-node-factory-agents)
 - [ ] Move queue-file writes behind the Tracker port: plugins/zunft/src/main.ts:264 and :326 write and delete `.brain/queue` files directly (Important follow-up, mattpocock code-review, first pass, item 011-node-factory-core)
-- [ ] Node factory parallel runs: up to N items at once, `after: <item>` in a queue file, rebase and CI rerun at ship, an open `000-` item stops new picks (.brain/specs/2026-12-14-node-factory-design.md, after cutover)
+- [ ] Node factory parallel runs: up to N items at once, with the `after:` lines of 0.7.0, rebase and CI rerun at ship, an open `000-` item stops new picks (.brain/specs/2026-12-14-node-factory-design.md, after cutover)
 
 - [ ] Tell refine and the GitHub issue-tracker template to run gh outside the sandbox: plugins/zunft/skills/refine/SKILL.md:33 never says so, so fetch and the `ready-for-agent` label fail with 401/403 and the issue can be refined twice (Important follow-up, built-in code-review, first pass, item 006-tracker-mapping)
 - [ ] Make setup fetch and commit off origin/main before its push: plugins/zunft/skills/setup/SKILL.md:14 commits on the current branch and runs `git push origin HEAD:main` without a fetch, so it can push unrelated unpushed commits to main or be rejected with no recovery (Important follow-up, built-in code-review, first pass, item 006-tracker-mapping)
