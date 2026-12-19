@@ -73,5 +73,7 @@ export function review(job: { item: Item; reviewer: string; from: string }): str
       "- any Critical finding.",
     "So these are follow-up: a vaguer remark on complexity, and the wording or style of a document. A trivial change (a " +
       "typo, a renamed label, a moved constant) needs no test: a missing one is follow-up, if you report it at all.",
+    "Similar code in two slices (code grouped by feature) may stay when it can change for different reasons; a rule that " +
+      "must always match, such as a price calculation or a permission check, belongs in one shared place.",
   ].join("\n\n");
 }

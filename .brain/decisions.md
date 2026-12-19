@@ -99,3 +99,6 @@ The build prompt never named the skills, so the builder loaded `tdd` in three of
 
 ## 2026-12-19: On a Markdown file, a document the change makes wrong is a `fix`; a principle alone still is not
 Items 004 to 010 went through fix rounds and into stuck on principle findings about prose, so principles count for code only, and wording and style stay follow-ups. But a document the change makes wrong misleads the next reader, so the same item corrects it. Lost: a prose change held to the principles before it ships. Replaces: "A principle alone does not make a finding on a Markdown file `fix`"
+
+## 2026-12-19: Refine prefers vertical slices for new code, and plans tasks as thin working pieces
+With everything one feature needs in one place, a change stays local, and a task that works end to end can be tested on its own. Another clear structure or a recorded decision in the repo wins. The user approves the structure with the spec and plan, so the builder gets no architecture rule. See `.brain/specs/2026-12-19-vertical-slices-design.md`. Lost: one shared place for similar code that may change for different reasons.
