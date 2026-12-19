@@ -226,7 +226,7 @@ test("the cap: an item still red after maxRounds builds is stuck, keeping its br
   const { agent, calls } = fakeAgent();
   assert.match(await run(repo, agent), /^011-a stuck at build: 2 builds and still not green: CI failed: node -e/);
   assert.equal(builds(calls).length, 2);
-  assert.deepEqual(log(), ["Stuck: 011-a"]);
+  assert.deepEqual(log(), ["chore: stuck 011-a"]);
   assertClean(repo, "011-a", true);
 });
 
@@ -237,8 +237,8 @@ test("a stuck item leaves its note and keeps its branch, and main holds no work"
   });
   const summary = await run(repo, agent);
   assert.equal(summary, "011-a stuck at build: the plan cannot be met as written");
-  assert.deepEqual(log(), ["Stuck: 011-a"]);
-  assert.equal(git(repo, "log", "-1", "--format=%B", "origin/main"), "Stuck: 011-a", "the note's commit has no body");
+  assert.deepEqual(log(), ["chore: stuck 011-a"]);
+  assert.equal(git(repo, "log", "-1", "--format=%B", "origin/main"), "chore: stuck 011-a", "the note's commit has no body");
   assert.equal(onOrigin(".brain/queue/011-a.md"), null);
   assert.equal(
     onOrigin(".brain/backlog.md"),
@@ -445,7 +445,7 @@ test("a rebase conflict at ship leaves the worktree clean and the item stuck, ne
   });
   assert.equal(await run(repo, agent), "011-a stuck at ship: rebase onto origin/main conflicts");
   assert.equal(onOrigin("README.md"), "theirs");
-  assert.deepEqual(log(), ["Stuck: 011-a", "elsewhere: README.md"]);
+  assert.deepEqual(log(), ["chore: stuck 011-a", "elsewhere: README.md"]);
   assert.equal(git(repo, "show", "factory/011-a:README.md"), "ours");
   assertClean(repo, "011-a", true);
 });
@@ -471,11 +471,11 @@ test("a push rejected every time is stuck, and main gets only the note", async (
   const { repo, log } = setUp(t);
   // Every push from the item's worktree is rejected; the stuck note's push goes through.
   let tries = 0;
-  const refusing: Git = { ...gitOps, push: async (dir) => (dir.endsWith("011-a") ? (tries++, false) : gitOps.push(dir)) };
+  const refusing: Git = { ...gitOps, push: async (dir) => (dir.endsWith("011-a") ? (tries++, "refused") : gitOps.push(dir)) };
   const summary = await run(repo, fakeAgent().agent, { item: "011-a" }, refusing);
   assert.equal(summary, "011-a stuck at ship: push rejected 3 times");
   assert.equal(tries, 3);
-  assert.deepEqual(log(), ["Stuck: 011-a"]);
+  assert.deepEqual(log(), ["chore: stuck 011-a"]);
 });
 
 
@@ -604,7 +604,7 @@ test("a red CI at ship is stuck with the failing command", async (t) => {
   const { repo, log } = setUp(t, { ci: [failsOnJournal] });
   const summary = await run(repo, fakeAgent().agent);
   assert.match(summary, /^011-a stuck at ship: CI failed: node -e/);
-  assert.deepEqual(log(), ["Stuck: 011-a"]);
+  assert.deepEqual(log(), ["chore: stuck 011-a"]);
 });
 
 
@@ -678,7 +678,7 @@ test("a push that reports success but leaves origin/main without the commit is s
   const { repo } = setUp(t);
   const shipped: string[] = [];
   const tracker = { ...backlog, markShipped: async (...args: Parameters<typeof backlog.markShipped>) => (shipped.push(args[1].name), backlog.markShipped(...args)) };
-  const lying: Git = { ...gitOps, push: async (dir) => dir.endsWith("011-a") || gitOps.push(dir) };
+  const lying: Git = { ...gitOps, push: async (dir) => (dir.endsWith("011-a") ? null : gitOps.push(dir)) };
   const summary = await main({ agent: fakeAgent().agent, git: lying, tracker: () => tracker, repo, today: () => TODAY }, { item: "011-a" });
   assert.match(summary, /^011-a stuck at ship: pushed [0-9a-f]+ is missing from origin\/main$/);
   assert.deepEqual(shipped, []);
@@ -689,10 +689,34 @@ test("a push that reports success but leaves origin/main without the commit is s
 test("a stuck note rejected three times fails the run", async (t) => {
   const { repo } = setUp(t);
   const { agent } = fakeAgent({ round: async () => ({ status: "needs-approval", cause: "no" }) });
-  const refusing: Git = { ...gitOps, push: async () => false };
-  await assert.rejects(run(repo, agent, { item: "011-a" }, refusing), /^Error: Stuck: 011-a: push rejected 3 times$/);
+  const refusing: Git = { ...gitOps, push: async () => "main moved" };
+  await assert.rejects(run(repo, agent, { item: "011-a" }, refusing), /^Error: chore: stuck 011-a: push rejected 3 times: main moved$/);
 });
 
+
+test("a hook of the repo's that refuses the stuck note fails the run with the item's name and the hook's message", async (t) => {
+  for (const [hook, script] of [["commit-msg", "echo 'no ticket' >&2; exit 1"], ["pre-push", "echo 'no ticket'; exit 1"]]) {
+    const { repo, log } = setUp(t);
+    const path = join(repo, ".git/hooks", hook);
+    write(repo, `.git/hooks/${hook}`, `#!/bin/sh\n${script}\n`);
+    chmodSync(path, 0o755);
+    const { agent } = fakeAgent({ round: async () => ({ status: "needs-approval", cause: "no" }) });
+    await assert.rejects(run(repo, agent), /chore: stuck 011-a: [^]*no ticket/, hook);
+    assert.deepEqual(log(), []);
+    chmodSync(path, 0o644);
+    assert.equal(await run(repo, agent), "011-a stuck at build: no", "the next run writes the note once the hook lets it");
+    assert.deepEqual(log(), ["chore: stuck 011-a"]);
+  }
+});
+
+test("an item named in another script, or like a folder of the program's, is built and shipped", async (t) => {
+  for (const name of ["010-größe", "010-日本", "_main"]) {
+    const { repo, onOrigin } = setUp(t, undefined, { [`.brain/queue/${name}.md`]: item("Build it") });
+    assert.match(await run(repo, fakeAgent().agent, { item: name }), new RegExp(`^${name} shipped`));
+    assert.equal(onOrigin(`.brain/queue/${name}.md`), null);
+    assertClean(repo, name, false);
+  }
+});
 
 test("a credential in a stuck reason or in the item's title is masked before the tracker, the journal and the closing line get it", async (t) => {
   const token = "sk-" + "ant-" + "api03-abc";
@@ -706,7 +730,7 @@ test("a credential in a stuck reason or in the item's title is masked before the
   assert.ok(!told.join().includes(token));
   assert.ok(onOrigin(".brain/backlog.md")!.includes("- [ ] Rotate sk-" + "ant *** (stuck: saw sk-" + "ant ***; branch factory/011-a)"));
   assert.ok(onOrigin(`.brain/journal/${TODAY}.md`)!.includes("011-a stuck at build: saw sk-" + "ant ***"));
-  assert.deepEqual(log(), ["Stuck: 010-bad", "Stuck: 011-a"]);
+  assert.deepEqual(log(), ["chore: stuck 010-bad", "chore: stuck 011-a"]);
 });
 
 test("a credential in ci's output is masked before the output is cut, so no part of it is left", async (t) => {
@@ -743,7 +767,7 @@ test("a crash after the stuck note's push leaves one note: the next run writes n
   await assert.rejects(run(repo, agent, { item: "011-a" }, crashing), /killed after the note's push/);
   assert.equal(await run(repo, agent), "011-a stuck at build: no");
   assert.equal(onOrigin(".brain/backlog.md"), "# Backlog\n\n- [ ] Build A (stuck: no; branch factory/011-a)\n- [ ] an older line");
-  assert.deepEqual(log(), ["Stuck: 011-a"]);
+  assert.deepEqual(log(), ["chore: stuck 011-a"]);
   assertClean(repo, "011-a", false); // the builder committed nothing, so the branch held nothing to keep
 });
 
@@ -1106,7 +1130,7 @@ test("a push that lands but reports an error is a ship, told to the tracker once
   const { agent } = fakeAgent({ round: async (job) => (commit(job.worktree, "README.md", "one\n"), commit(job.worktree, "README.md", "two\n"), PASS) });
   const told: string[] = [];
   const tracker: Tracker = { ...backlog, markShipped: async (_d, i) => void told.push(i.name) };
-  const dropped = once("push", async (dir) => (await gitOps.push(dir), false));
+  const dropped = once("push", async (dir) => (await gitOps.push(dir), "connection lost"));
   assert.match(await run(repo, agent, { item: "011-a" }, dropped, tracker), /^011-a shipped/);
   assert.deepEqual(log(), ["Build A"]);
   assert.deepEqual(told, ["011-a"]);
@@ -1218,7 +1242,7 @@ test("a close killed after the worktree's .git went finishes on the next run, an
 test("a checkout of main that a killed run left, in whatever state, stops no later run and goes with it", async (t) => {
   for (const spoil of [() => undefined, (d: string) => rmSync(join(d, ".git")), (d: string) => git(d, "worktree", "lock", d)]) {
     const { repo } = setUp(t);
-    const left = join(repo, ".zunft/state/worktrees/_main");
+    const left = join(repo, ".zunft/state/worktrees/.main");
     git(repo, "worktree", "add", "-q", "--detach", left, "origin/main");
     spoil(left);
     assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
@@ -1381,7 +1405,7 @@ test("a ship commit git refuses is stuck with git's message, keeping the branch"
   const closing = await run(hooked.repo, fakeAgent().agent);
   assert.match(closing, /^011-a stuck at ship: commit refused: x+ no ticket$/);
   assert.equal(closing.length, "011-a stuck at ship: commit refused: ".length + 300);
-  assert.deepEqual(hooked.log(), ["Stuck: 011-a"]);
+  assert.deepEqual(hooked.log(), ["chore: stuck 011-a"]);
 });
 
 test("a ticket's text reaches the tracker as one line, without a credential", async (t) => {

@@ -21,8 +21,9 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
     });
     return stdout.trim();
   } catch (e) {
-    const err = e as { stderr?: string; message: string };
-    throw new GitError(`git ${args.join(" ")}: ${(err.stderr || err.message).trim()}`);
+    const err = e as { stdout?: string; stderr?: string; message: string };
+    // A pre-push hook's own words are on stdout.
+    throw new GitError(`git ${args.join(" ")}: ${(`${err.stdout ?? ""}${err.stderr ?? ""}` || err.message).trim()}`);
   }
 }
 
@@ -112,8 +113,8 @@ export const gitOps = {
   stagedDiff: (dir: string) => git(dir, "diff", "--cached", "--no-color", "--no-ext-diff"),
   commit: (dir: string, subject: string, body: string) =>
     git(dir, "commit", "-q", "-m", subject, ...(body ? ["-m", body] : [])),
-  /** Pushes HEAD to main, never forced; a rejection (main moved) is false. */
-  push: (dir: string) => ok(git(dir, "push", "-q", "origin", "HEAD:main")),
+  /** Pushes HEAD to main, never forced. Null, or why it was refused: main moved, or a hook. */
+  push: (dir: string): Promise<string | null> => git(dir, "push", "-q", "origin", "HEAD:main").then(() => null, (e: Error) => e.message),
 };
 
 export type Git = typeof gitOps;

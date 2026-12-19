@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { basename } from "node:path";
 import { parseItem } from "../src/queue.ts";
 
@@ -107,9 +107,18 @@ test("every queue file in this repo's git history parses", () => {
   if (git("rev-parse", "--is-shallow-repository").trim() === "false") assert.ok(seen > 0);
 });
 
-test("a file name git could not use in the item's branch is a parse error", () => {
+test("a file name is malformed exactly when git refuses the item's branch or it would leave the queue folder", () => {
   const text = "# T\nkind: feature\ndone when: x\nspec: none\n";
-  for (const name of ["010 my item", "010-gr\u00f6\u00dfe", "..", ".hidden", "_main", "-x", "a..b", "a.", "a.lock", "a/b", ""])
-    assert.deepEqual(parseItem(name, text), { name, error: `the file name must start with a letter or digit and hold only those, "-", "_" and single dots, with no ".lock" at the end` }, name);
-  for (const name of ["010-my_item", "011-v1.2-x", "a", "a.locked"]) assert.ok("title" in parseItem(name, text), name);
+  const error = "the file name must be one git takes in a branch name: no spaces or control characters, none of ~^:?*[\\/, no \"..\" or \"@{\", no dot at either end and no \".lock\" at the end";
+  const git = (name: string) => spawnSync("git", ["check-ref-format", `refs/heads/factory/${name}`]).status === 0;
+  const bad = ["010 my item", "..", ".hidden", "a..b", "a.", "a.lock", "a@{b", "a\tb", "a\x7fb", "", ...[..."~^:?*[\\"].map((c) => `a${c}b`)];
+  for (const name of bad) {
+    assert.deepEqual(parseItem(name, text), { name, error }, name);
+    assert.equal(git(name), false, name);
+  }
+  assert.deepEqual(parseItem("a/b", text), { name: "a/b", error }, "git takes it, but it is another folder's file");
+  for (const name of ["010-gr\u00f6\u00dfe", "010-\u65e5\u672c", "010-my_item", "_main", "-x", "011-v1.2-x", "a", "a.locked", "a.lock.b", "@", "a@b", "a{b", "it's", "a,b(c)"]) {
+    assert.ok("title" in parseItem(name, text), name);
+    assert.equal(git(name), true, name);
+  }
 });

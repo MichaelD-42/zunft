@@ -40,7 +40,7 @@ zunft needs Node 22.18 or later, npm, and a repo whose `origin` remote has a `ma
 
 ## What it will never do
 
-The factory pushes nothing but one commit per shipped item and one note per stuck item, both to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. The builder commits its work on the item's own branch; the program makes the ship commit and pushes, and refuses an agent's `git push`.
+The factory pushes nothing but one commit per shipped item and one note per stuck item, both to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. Your repo's git hooks apply to the program's commits and pushes too: an item whose ship commit a hook refuses goes to stuck, and a refused stuck note, `chore: stuck <name>`, ends the run with the hook's message and exit code 1. The builder commits its work on the item's own branch; the program makes the ship commit and pushes, and refuses an agent's `git push`.
 
 ## Repo layout
 

@@ -51,7 +51,7 @@ The program pauses, with exit code 3, when one of your Claude usage windows, the
 ## Watching and steering
 
 - **Watch:** `work` prints one line per step, one when an item ends with the commit or the reason, and the address of a local status page, which shows the item in progress, the queue, the backlog and today's journal. Afterwards, read `git log` on `main` and the journal, where each entry ends with a `factory:` line counting the builds.
-- **Steer:** add, rename, edit or delete queue files and push. The program reads the queue from `origin/main` before each pick. A file name becomes a branch name, so it starts with a letter or digit and holds only those, `-`, `_` and single dots; any other goes to stuck.
+- **Steer:** add, rename, edit or delete queue files and push. The program reads the queue from `origin/main` before each pick. A file name becomes a branch name, so it must be one git takes: letters of any script are fine; spaces, any of `~^:?*[\`, `..`, `@{`, a dot at either end or `.lock` at the end are not, and send the item to stuck.
 - **Settle a stuck item:** put your ruling into the item's text and queue it again under the same name. The builder finds its earlier work, uncommitted files included.
 - **Stop:** Ctrl-C. The next run carries on from the step it had reached.
 

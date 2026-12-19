@@ -20,7 +20,7 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 | Exit | Means |
 |------|-------|
 | 0 | the run ended by itself: shipped, queue empty or a stuck item noted |
-| 1 | an unexpected error, a red baseline, or a run that could not start: no or an invalid `.zunft/config.json`, a reviewer or builder skill that is not installed and enabled, or another run holds the lock |
+| 1 | an unexpected error, a red baseline, a stuck note that a hook of the repo refuses, or a run that could not start: no or an invalid `.zunft/config.json`, a reviewer or builder skill that is not installed and enabled, or another run holds the lock |
 | 2 | bad usage |
 | 3 | paused for usage until the window it names resets |
 

@@ -151,7 +151,8 @@ test("github: a stuck note for an item whose name another extends is still writt
   const dir = repo(t);
   const longer = "stuck: why; branch factory/011-ab";
   const dotted = "stuck: why; branch factory/011-a.b";
-  const f = fakeGh([{ ...open(4), comments: [longer, dotted] }, { ...open(5), title: "Build AB (stuck)", body: longer }]);
+  const script = ["\u00f6", "\u0308", "2"].map((c) => `stuck: why; branch factory/011-a${c}`);
+  const f = fakeGh([{ ...open(4), comments: [longer, dotted, ...script] }, { ...open(5), title: "Build AB (stuck)", body: longer }]);
   const tracker = github(f.gh, DEFAULTS.labels);
   await tracker.markStuck(dir, sourced(4), "why");
   await tracker.markStuck(dir, parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item, "why");

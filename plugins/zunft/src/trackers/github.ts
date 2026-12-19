@@ -47,7 +47,7 @@ export function github(gh: Gh, labels: Config["labels"]): Tracker {
       await unqueue(dir, item);
       const note = `stuck: ${why}; branch factory/${item.name}`;
       // Wherever an edit left it. Another reason is another note, and so is one whose item's name extends this one's.
-      const noted = (body: string) => body.split(note).slice(1).some((rest) => !/^\.?[\w-]/.test(rest));
+      const noted = (body: string) => body.split(note).slice(1).some((rest) => !/^\.?[\p{L}\p{M}\p{N}_-]/u.test(rest));
       const n = issueOf(item);
       if (!n) {
         // No source issue: the note becomes one, unless an open issue already is it.

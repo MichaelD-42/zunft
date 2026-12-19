@@ -92,20 +92,21 @@ async function runCi(r: Run): Promise<string | null> {
   return failed;
 }
 
-/** Commits what `fn` changes on origin/main and pushes it, starting over from a fresh main when main moved. */
-async function onMain(r: Run, message: string, fn: (d: string) => Promise<void>): Promise<void> {
+/** Commits what `fn` changes on origin/main as the stuck note and pushes it, starting over from a fresh main when main moved. */
+async function noteStuck(r: Run, fn: (d: string) => Promise<void>): Promise<void> {
+  const message = `chore: stuck ${r.h.name}`; // the form common commit-message hooks accept
   for (let attempt = 1; ; attempt++) {
-    const pushed = await withMain(r, async (d) => {
+    const refused = await withMain(r, async (d) => {
       await fn(d);
       await r.git.addAll(d);
       const diff = await r.git.stagedDiff(d);
-      if (!diff) return true;
+      if (!diff) return null;
       if (findSecret(diff)) throw new Error(`${message}: the staged diff holds a credential; commit refused`);
       await r.git.commit(d, message, "");
       return r.git.push(d);
     });
-    if (pushed) return;
-    if (attempt === PUSH_ATTEMPTS) throw new Error(`${message}: push rejected ${attempt} times`);
+    if (refused === null) return;
+    if (attempt === PUSH_ATTEMPTS) throw new Error(`${message}: push rejected ${attempt} times: ${refused}`);
   }
 }
 
@@ -161,7 +162,7 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   r.h = fresh(item.name);
   if ("error" in item) {
     const why = clean(`malformed: ${item.error}`);
-    await onMain(r, `Stuck: ${item.name}`, (d) => r.tracker.markStuck(d, item, why));
+    await noteStuck(r, (d) => r.tracker.markStuck(d, item, why));
     return { closing: `${item.name} stuck: ${why}` };
   }
   await openWorktree(r);
@@ -186,10 +187,10 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   return { step: "build", rejected: null };
 }
 
-/** Runs `fn` in a fresh detached checkout of origin/main, removed afterwards. The lock allows one run, so one fixed folder; no item can have its name. */
+/** Runs `fn` in a fresh detached checkout of origin/main, removed afterwards. The lock allows one run, so one fixed folder; no item can have its name, which starts with a dot. */
 async function withMain<T>(r: Run, fn: (d: string) => Promise<T>): Promise<T> {
   await r.git.fetch(r.repo);
-  const d = join(r.dir, "worktrees", "_main");
+  const d = join(r.dir, "worktrees", ".main");
   await r.git.dropWorktree(r.repo, d); // a killed run left it
   await r.git.addDetached(r.repo, d);
   try {
@@ -272,11 +273,11 @@ async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
   for (let attempt = 1; attempt <= PUSH_ATTEMPTS; attempt++) {
     const failure = await squash(r, it, report, reviewed);
     if (failure !== null) return failed(r, failure);
-    const pushed = await r.git.push(wt);
+    const refused = await r.git.push(wt);
     // A push can land and still report an error, when the connection drops: origin/main decides.
     const outcome = await landed(r, it);
     if (!outcome.onOrigin) await checkout(r, branch(r)); // as after any failed ship
-    if (pushed || outcome.onOrigin) return outcome;
+    if (refused === null || outcome.onOrigin) return outcome;
   }
   return failed(r, `push rejected ${PUSH_ATTEMPTS} times`);
 }
@@ -357,7 +358,7 @@ async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
   const why = { ...at.why, text: clean(at.why.text) + kept };
   // Gone from main: the note's own push removed the queue file before a crash, or someone did. No second note.
   if (item !== null) {
-    await onMain(r, `Stuck: ${r.h.name}`, async (d) => {
+    await noteStuck(r, async (d) => {
       const title = clean(loaded(r)?.title ?? r.h.name);
       await r.tracker.markStuck(d, "title" in item ? { ...item, title } : item, why.text);
       await addJournal(d, r.today(), title, `${r.h.name} stuck at ${why.step}: ${why.text}`, factoryLine(r.h, `stuck at ${why.step}`));
