@@ -6,8 +6,8 @@ Input for refining 0.7.0, not a design: nothing here is decided. Gathered on 202
 
 Window: 2026-12-12 to 2026-12-19, this repo only, 17 queue files, almost all built by loops 0.6.0 replaces.
 
-- **The backlog fills faster than it empties.** Open lines at the end of each day: 5, 12, 15, 37, 40, 41, 43. The 0.6.0 clean-up brought it to 28. Of those, 15 are reviewers' follow-ups, 12 of them from items 012 and 013 alone.
-- **Lines go stale.** 16 lines from reviews name a `file:line`. After the 0.6.0 rewrite, 1 of the 16 still points at the code it means. Some describe code that has changed since, and nothing rechecks them.
+- **The backlog fills faster than it empties.** Open lines at the end of each day: 5, 12, 15, 37, 40, 41, 43. The 0.6.0 clean-up brought it to 28. Of those, 16 come from reviews, 12 of them from items 012 and 013 alone.
+- **Lines go stale.** All 16 lines from reviews name a `file:line`. After the 0.6.0 rewrite, 1 of the 16 still points at the code it means. Some describe code that has changed since, and nothing rechecks them.
 - **Nothing ranks or groups.** Newest is on top, and refine proposes "the top open one". A line averages 46 words, so 28 of them are hard to scan.
 - **Two of twelve stops were the item's own fault.** 015 could not be met as written: it deletes pytest, while the gate on main still ran pytest. 005 asked for something its own constraints ruled out. The other ten were review findings (9) and a lost reviewer report (1), mostly a matter of the old loop. The sorting into causes is a judgement from the journal.
 - **Size.** 011 shipped as 6,391 added lines and 012 as 3,478. A backlog line from 2026-12-16 already asks refine to size and split.
@@ -45,5 +45,5 @@ Not proposed: a new tracker, scores or estimates, user stories, longer specs, an
 
 - Is the sweep a part of refine or a skill of its own?
 - May the sweep delete lines that are already built without asking, or only propose?
-- Should Minor and Important follow-ups reach the backlog at all, or only those someone would really build?
+- Should every Important follow-up reach the backlog, or only those someone would really build? Minor ones are dropped already.
 - Does `after:` belong in 0.7.0, or with parallel runs, where the Node factory design has it?
