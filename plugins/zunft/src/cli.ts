@@ -3,7 +3,7 @@
 // handled stuck; 1 an unexpected error, or a run that could not start; 2 bad usage; 3 paused for usage.
 // `node src/cli.ts serve [--port <n>]`: the read-only status page, until stopped; 2 without `.zunft/`.
 // `node src/cli.ts doctor`: one line per prerequisite; always 0. A work run without `.zunft/config.json` exits 1.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Server } from "node:http";
@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import type { Agent } from "./agent.ts";
 import { parseConfig } from "./config.ts";
 import { doctor } from "./doctor.ts";
@@ -154,7 +155,8 @@ async function realAgent(repo: string): Promise<Agent> {
 const entry = process.argv[1];
 if (entry && existsSync(entry) && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)))
   process.exitCode = await run(process.argv.slice(2), {
-    repo: () => gitOps.run(process.cwd(), "rev-parse", "--show-toplevel"),
+    // Not through gitOps, which looks no further up than the folder it gets.
+    repo: async () => (await promisify(execFile)("git", ["rev-parse", "--show-toplevel"])).stdout.trim(),
     hasModules: () => existsSync(join(PLUGIN, "node_modules")),
     install,
     agent: realAgent,

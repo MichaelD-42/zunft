@@ -1,7 +1,7 @@
 // The behaviour test: the whole loop on a temp repo with a bare origin, every agent step played by a scripted fake.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent, Finding, ReviewReport, RoundReport } from "../src/agent.ts";
 import { gitOps, type Git } from "../src/git.ts";
@@ -1123,5 +1123,57 @@ test("an item withdrawn from main while in flight is stuck without a note, keepi
     assert.deepEqual(calls, []);
     assert.deepEqual(log(), ["elsewhere: removed .brain/queue/011-a.md"]);
     assertClean(repo, "011-a", true);
+  }
+});
+
+/** The user's own work in the checkout around the worktrees: an unpushed commit and an edit. Returns a check that both are untouched. */
+function usersWork(repo: string) {
+  commit(repo, "mine.txt");
+  write(repo, "README.md", "my edit\n");
+  const head = git(repo, "rev-parse", "HEAD");
+  return () => {
+    assert.equal(git(repo, "rev-parse", "HEAD"), head, "the checkout's commit");
+    assert.equal(git(repo, "branch", "--show-current"), "main", "the checkout's branch");
+    assert.equal(git(repo, "status", "--short"), "M README.md", "the checkout's edit");
+    assert.equal(readFileSync(join(repo, "README.md"), "utf8"), "my edit\n");
+  };
+}
+
+test("a worktree folder a killed removal left without its .git is made again, and the user's checkout stays as it was", async (t) => {
+  for (const registered of [true, false]) {
+    const { repo, pushElsewhere } = setUp(t);
+    const untouched = usersWork(repo);
+    const wt = join(repo, ".zunft/state/worktrees/011-a");
+    if (registered) git(repo, "worktree", "add", "-q", "-b", "factory/011-a", wt, "origin/main");
+    write(wt, "node_modules/x", "1");
+    rmSync(join(wt, ".git"), { force: true });
+    pushElsewhere("other", "1");
+    const base = fakeAgent();
+    const { agent } = fakeAgent({ round: async (job) => (assert.equal(git(job.worktree, "rev-parse", "--show-toplevel"), wt), base.agent.round(job)) });
+    assert.match(await run(repo, agent), /^011-a shipped/);
+    untouched();
+  }
+});
+
+test("a close killed after the worktree's .git went finishes on the next run, and the user's checkout stays as it was", async (t) => {
+  const { repo, log } = setUp(t);
+  const untouched = usersWork(repo);
+  const wt = join(repo, ".zunft/state/worktrees/011-a");
+  const killed: Git = { ...gitOps, removeWorktree: async () => (rmSync(join(wt, ".git")), Promise.reject(new Error("killed in close"))) };
+  await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, killed), /killed in close/);
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  untouched();
+  assert.deepEqual(log(), ["Build A"]);
+  assert.equal(existsSync(wt), false);
+});
+
+test("a checkout of main that a killed run left, in whatever state, stops no later run and goes with it", async (t) => {
+  for (const spoil of [() => undefined, (d: string) => rmSync(join(d, ".git")), (d: string) => git(d, "worktree", "lock", d)]) {
+    const { repo } = setUp(t);
+    const left = join(repo, ".zunft/state/worktrees/_main");
+    git(repo, "worktree", "add", "-q", "--detach", left, "origin/main");
+    spoil(left);
+    assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+    assertClean(repo, "011-a", false);
   }
 });

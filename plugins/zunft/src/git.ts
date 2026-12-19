@@ -1,18 +1,20 @@
 // The real git and shell operations the loop runs. Only the program runs them; agents never push.
 import { execFile, spawn } from "node:child_process";
-import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 export class GitError extends Error {}
 
+/** Runs git in `cwd`, which must be the top folder of a checkout. */
 async function git(cwd: string, ...args: string[]): Promise<string> {
   try {
     // Stryker disable next-line ObjectLiteral: without its cwd, git would run in the sandbox's own repo and could push to its origin
     const { stdout } = await promisify(execFile)("git", ["-c", "core.quotePath=false", ...args], {
       cwd,
       // Without credentials git would ask for a username on the terminal, and an unattended run would wait forever.
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      // The worktrees lie inside the user's checkout: in one that lost its `.git`, git must fail, not go on to the checkout.
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CEILING_DIRECTORIES: dirname(resolve(cwd)) },
       encoding: "utf8",
       maxBuffer: 1 << 28,
     });
@@ -77,7 +79,11 @@ export const gitOps = {
     else await git(repo, "worktree", "add", "-q", "-b", branch, path, "origin/main");
   },
   addDetached: (repo: string, path: string) => git(repo, "worktree", "add", "-q", "--detach", path, "origin/main"),
-  forceRemoveWorktree: (repo: string, path: string) => git(repo, "worktree", "remove", "--force", path),
+  /** Deletes a worktree in whatever state a kill left it: a folder without its `.git`, an entry without its folder, a locked one. None there is no error. */
+  async dropWorktree(repo: string, path: string): Promise<void> {
+    await rm(path, { recursive: true, force: true });
+    await ok(git(repo, "worktree", "remove", "-f", "-f", path));
+  },
 
   /** What git status lists, untracked files included whatever the user's config says; empty for a clean worktree. */
   uncommitted: (dir: string) => git(dir, "status", "--porcelain", "--untracked-files=normal"),

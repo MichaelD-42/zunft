@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { GitError, gitOps, sh } from "../src/git.ts";
 import { git, repo, temp, write } from "./helpers.ts";
 
@@ -117,4 +117,16 @@ test("git never asks on the terminal, and keeps the rest of the environment", as
   t.after(() => void delete process.env.ZUNFT_TEST);
   git(dir, "config", "alias.env", "!node -p 'process.env.GIT_TERMINAL_PROMPT + process.env.ZUNFT_TEST'");
   assert.equal(await gitOps.run(dir, "env"), "0kept");
+});
+
+test("git in a folder that is no repo of its own fails, and never acts on the repo around it", async (t) => {
+  const dir = repo(t);
+  write(dir, "a", "a\n");
+  git(dir, "add", "a");
+  git(dir, "commit", "-qm", "a");
+  write(dir, "a", "edited\n");
+  write(dir, "worktrees/x/f", "f\n");
+  await assert.rejects(gitOps.discard(join(dir, "worktrees/x")), /not a git repository/);
+  assert.equal(readFileSync(join(dir, "a"), "utf8"), "edited\n");
+  await assert.rejects(gitOps.discard(relative(process.cwd(), join(dir, "worktrees/x"))), /not a git repository/, "a relative path too");
 });

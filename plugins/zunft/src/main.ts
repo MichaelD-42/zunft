@@ -133,10 +133,14 @@ async function resume(r: Run): Promise<At | null> {
   return saved.at;
 }
 
-/** The worktree on `factory/<name>`, kept from an earlier run when it is there; a stale one elsewhere is removed. */
+/**
+ * The item's worktree: the one an earlier run left, as it left it, or a new one on `factory/<name>`. A folder that lost
+ * its `.git` is what a killed removal leaves, so it goes first. A stale worktree elsewhere is removed.
+ */
 async function openWorktree(r: Run): Promise<void> {
+  if (existsSync(join(worktree(r), ".git"))) return;
+  await r.git.dropWorktree(r.repo, worktree(r));
   const holder = await r.git.worktreeHolding(r.repo, branch(r));
-  if (holder === worktree(r)) return;
   if (holder && !(await r.git.removeWorktree(r.repo, holder))) throw new Error(`${r.h.name}: stale worktree ${holder} refuses removal`);
   await r.git.addWorktree(r.repo, worktree(r), branch(r));
 }
@@ -169,15 +173,16 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   return { step: "build", rejected: null };
 }
 
-/** Runs `fn` in a fresh detached checkout of origin/main, removed afterwards. */
+/** Runs `fn` in a fresh detached checkout of origin/main, removed afterwards. The lock allows one run, so one fixed folder; no item can have its name. */
 async function withMain<T>(r: Run, fn: (d: string) => Promise<T>): Promise<T> {
   await r.git.fetch(r.repo);
-  const d = join(r.dir, `_main-${process.pid}`);
+  const d = join(r.dir, "worktrees", "_main");
+  await r.git.dropWorktree(r.repo, d); // a killed run left it
   await r.git.addDetached(r.repo, d);
   try {
     return await fn(d);
   } finally {
-    await r.git.forceRemoveWorktree(r.repo, d);
+    await r.git.dropWorktree(r.repo, d);
   }
 }
 
@@ -351,8 +356,7 @@ async function runOnce(deps: Deps, dir: string, target: Target, first: boolean):
   const begun = resumed ?? (await start(r, target));
   if (begun === null) return { closing: "queue empty", ran: null };
   if ("closing" in begun) return { closing: begun.closing, ran: r.h.name };
-  // A resumed item keeps the worktree it left, detached or not; one removed before the crash is opened again.
-  if (resumed && !existsSync(worktree(r))) await openWorktree(r);
+  if (resumed) await openWorktree(r);
 
   let at: At | null = begun;
   let last: Step = at.step;
