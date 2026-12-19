@@ -37,9 +37,6 @@ The factory skill becomes `/zunft:work`, refine keeps its name, the planned setu
 ## 2026-12-13: Tracker operations are never retried; each checks the issue before it writes
 001 stuck three times on retry logic that could repost comments and labels. A failed note ends the iteration, and close, comment and label swap each check the issue's state first, so a rerun is harmless. Lost: automatic recovery from a failed tracker write; a person reruns it.
 
-## 2026-12-13: A principle alone does not make a finding on a Markdown file `fix`
-Items 004 to 010 changed the factory's own prose, and each first pass drew Important findings against broad principles, which sent them through fix rounds and into stuck. On a `.md` file only the item's done-when, its spec, a recorded decision or a rubric makes a finding `fix`; the rest are follow-ups. Code keeps the principle clause. Lost: a prose change held to the principles before it ships.
-
 ## 2026-12-13: Refine writes the plan itself, from superpowers' and ponytail's sections, attended
 A plan approved with the spec is part of the approved design, and superpowers is disabled while most of `writing-plans` covers execution modes zunft does not use, so refine holds the plan's sections in its own words. Pocock's planning skills cannot be invoked by a model. Lost: upstream improvements to `writing-plans`. Replaces: the written-plans part of "Pocock's skills replace superpowers in refine and the factory". See `.brain/specs/2026-12-13-refine-plans-design.md`.
 
@@ -96,3 +93,9 @@ The brain 0.9 format no longer has the file, and its setup offers to delete it. 
 
 ## 2026-12-19: zunft runs mutation testing before each release, not in the factory's `ci`
 A full `npm run mutate` took 47 minutes on the user's machine on 2026-12-18, at concurrency 8, and the loop runs `ci` at least three times per item: before the first build, after every passing build and at ship. That is about 2 hours 20 minutes per item. The threshold of 100 stays. Lost: a weak test can reach main and shows up only at the next release run.
+
+## 2026-12-19: The builder's fixed rules are appended to its system prompt, and the reviewers hold it to the same bar
+The build prompt never named the skills, so the builder loaded `tdd` in three of eight sessions, and a first message does not survive compaction. Reviewers and builder share one bar, or reviewers send back what the builder may leave out. No hook: it would reach every session of the user. See `.brain/specs/2026-12-19-builder-rules-design.md`. Lost: proof that a skill was loaded; only the release run shows it.
+
+## 2026-12-19: On a Markdown file, a document the change makes wrong is a `fix`; a principle alone still is not
+Items 004 to 010 went through fix rounds and into stuck on principle findings about prose, so principles count for code only, and wording and style stay follow-ups. But a document the change makes wrong misleads the next reader, so the same item corrects it. Lost: a prose change held to the principles before it ships. Replaces: "A principle alone does not make a finding on a Markdown file `fix`"

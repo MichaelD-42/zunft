@@ -6,8 +6,8 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 
 ## The four steps
 
-- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass` and left nothing uncommitted, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded.
-- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more.
+- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass` and left nothing uncommitted, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, and a last look over the diff for what can go.
+- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. They tag a finding `fix` when the change breaks what the item asked for or adds what it did not, lacks a test it needs, leaves a document wrong, or has a simpler version the reviewer names. The rest is `follow-up`.
 - **ship:** the commits the reviewers read, and nothing added since, become one commit on top of `origin/main`, with the journal entry and the follow-ups of all its reviews. The `ci` commands run again on it before the push.
 - **stuck:** the source tracker gets a note with the reason and the branch, and the item leaves the queue. A person decides what happens next.
 
@@ -27,6 +27,8 @@ One cap bounds the loop: `maxRounds`, 4 by default, counts every build of the it
 
 ## Before and after
 
+A run first checks that the configured reviewers and the builder's skills are installed and enabled. If one is missing it builds nothing, names it and stops with exit code 1; `/zunft:setup` installs the plugins zunft needs.
+
 Before the first step, the program reads `.zunft/config.json` from `origin/main` and finishes an item that an earlier run left unfinished. Otherwise it takes the queue file with the lowest name and opens a worktree on the branch `factory/<name>`. A branch that already exists is kept, so a requeued item carries on from its earlier work.
 
 It then runs the `ci` commands on that worktree, unless it holds earlier work of a requeued item, which may be what is red. If they fail, the run stops with `red baseline: ...` and exit code 1, and the item stays in the queue. Repair the suite first, or queue a `kind: defect` item for it: a defect skips this check, because the red suite may be the defect.
@@ -35,7 +37,7 @@ After a ship or a stuck note, the worktree and the state file go. A shipped item
 
 ## Running it
 
-1. Run `/zunft:setup` to name the source tracker and the `ci` commands.
+1. Run `/zunft:setup` to name the source tracker and the `ci` commands, and to install the plugins zunft needs.
 2. In one session, run `/zunft:refine` and work through tickets with Claude until a few are queued.
 3. Run `/zunft:work`, or `node <plugin>/src/cli.ts work --auto` from the repo root in a plain terminal, which suits an overnight run better. The program loops by itself until the queue is empty or it pauses.
 

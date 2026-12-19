@@ -11,7 +11,7 @@ The repo (`~/workspace/dotbrain`) of the `brain` plugin, whose `brain:brain` ski
 The autonomous build mode: the Node program, started with `/zunft:work` or `node <plugin>/src/cli.ts work --auto`. It takes each queue item through build, review and ship, or to stuck. The human is on the loop, not in it.
 
 ## Follow-up
-A Critical or Important review finding outside the item's scope: it breaks none of the item's done-when, spec, decisions, rubrics or principles. It never goes back to the builder; the ship files it on the source tracker.
+A Critical or Important review finding that the item need not settle, because none of the reasons for a `fix` tag in the review prompt (`plugins/zunft/src/prompts.ts`) applies. It never goes back to the builder; the ship files it on the source tracker.
 
 ## kanzlei
 Domain- or department-level second brain. It harvests and combines knowledge from many urbar instances. A second package in the urbar repo.

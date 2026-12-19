@@ -20,7 +20,7 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 | Exit | Means |
 |------|-------|
 | 0 | the run ended by itself: shipped, queue empty or a stuck item noted |
-| 1 | an unexpected error, a red baseline, or a run that could not start: no or an invalid `.zunft/config.json`, a missing reviewer, or another run holds the lock |
+| 1 | an unexpected error, a red baseline, or a run that could not start: no or an invalid `.zunft/config.json`, a reviewer or builder skill that is not installed and enabled, or another run holds the lock |
 | 2 | bad usage |
 | 3 | paused: usage is past the threshold until its window resets |
 
@@ -53,5 +53,5 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 
 ## Depends on
 
-- `mattpocock-skills`, for refine's grilling and prototypes and for one of the two default reviewers, and `ponytail`. `doctor` checks that both are enabled and names a version the factory has not been tested on.
+- `mattpocock-skills`, for refine's grilling and prototypes, the builder's test-first and debugging skills and one of the two default reviewers, and `ponytail`, for how much the builder builds. `/zunft:setup` offers to install them. `work` stops before the first item when a skill it needs is missing, and `doctor` checks that both are enabled and names a version the factory has not been tested on.
 - `brain:brain` from dotbrain's `brain` plugin is optional. No zunft code or skill calls it. It holds the format of `.brain/`'s decisions, glossary and journal; the backlog and the queue are zunft's own.

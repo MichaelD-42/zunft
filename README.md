@@ -17,7 +17,7 @@ In Claude Code:
 /plugin install zunft@zunft
 ```
 
-zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `ponytail@ponytail`:
+zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `ponytail@ponytail`. `/zunft:setup` offers to install what is missing; by hand it is:
 
 ```
 /plugin install mattpocock-skills@claude-plugins-official
@@ -34,7 +34,7 @@ zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `
 
 ## Quickstart
 
-1. Run `/zunft:setup` to name the tracker your work lives in, the `.brain/` backlog or GitHub Issues, and the commands that test your repo.
+1. Run `/zunft:setup` to name the tracker your work lives in, the `.brain/` backlog or GitHub Issues, and the commands that test your repo. It also installs the plugins zunft needs, if you say yes.
 2. Run `/zunft:refine` and work through backlog items with Claude until a few are queued.
 3. Run `/zunft:work`. It starts the factory program, which loops by itself until the queue is empty or it pauses. For an overnight run, a plain terminal suits better: `node <plugin>/src/cli.ts work --auto` from the repo root.
 
@@ -56,7 +56,51 @@ The command CI runs:
 cd plugins/zunft && npm ci && npm run typecheck && npm test
 ```
 
-Before a release, which is a version bump that gets pushed, run `npm run mutate` in `plugins/zunft`. It must score 100. It takes about 45 minutes and has to run outside the Claude Code sandbox.
+Before a release, which is a version bump that gets pushed, do both of these outside the Claude Code sandbox:
+
+1. **Mutation run.** Run `npm run mutate` in `plugins/zunft`. It must score 100. It takes about 45 minutes.
+2. **Release run.** Let this checkout's program build one tiny item with real agents. It uses your Claude login or API key, so it costs usage.
+
+For the release run, make a scratch repo with a local bare origin, outside this checkout. Set `zunft` to this checkout's path first:
+
+```sh
+zunft=<path to this checkout>
+scratch=$(mktemp -d) && cd "$scratch"
+git init -q --bare -b main origin.git
+git clone -q origin.git repo && cd repo
+mkdir -p .zunft .brain/queue
+echo '{ "ci": ["npm test"] }' > .zunft/config.json
+echo '{ "name": "scratch", "type": "module", "scripts": { "test": "node --test" } }' > package.json
+printf '# Backlog\n' > .brain/backlog.md
+cat > .brain/queue/001-slugify.md <<'EOF'
+# Add slugify
+kind: feature
+done when: `npm test` passes, and `slugify("Hello, World!")`, exported from `slugify.js`, returns "hello-world"
+spec: none
+
+Lower-case the text, turn each run of other characters than a-z and 0-9 into one hyphen, and leave none at either end.
+
+Tests: `slugify`, called as its user does.
+EOF
+git add .zunft .brain package.json && git commit -qm "Seed" && git push -q origin HEAD:main
+node "$zunft/plugins/zunft/src/cli.ts" work --auto
+```
+
+Then check it, still in `repo`:
+
+```sh
+git fetch -q && git show --stat origin/main
+grep -c '"structured_output":{"report":{"status":"done"' .zunft/state/log/001-slugify/review-*.jsonl
+grep -oh '"skill":"[^"]*"' .zunft/state/log/001-slugify/build-*.jsonl | sort -u
+```
+
+It passes when all of these hold:
+
+- The run printed `001-slugify shipped at <sha>`, and that commit on `origin/main` holds `slugify.js` and a test for it.
+- Both reviewers, `code-review` and `mattpocock-skills_code-review`, have a log file that counts 1. A 0 beside a 1 is a retry.
+- The skills listed include `ponytail:ponytail` and `mattpocock-skills:tdd`.
+
+Afterwards, set `TESTED` in `plugins/zunft/src/doctor.ts` to the plugin versions it ran on, which `claude plugin list` shows.
 
 ## License
 
