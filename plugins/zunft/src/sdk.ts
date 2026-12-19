@@ -64,6 +64,8 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
       cwd: c.cwd,
       outputFormat: { type: "json_schema", schema: schema(c.kind) },
       hooks: hooks(c.ctx),
+      // The ship call too: it resumes the same conversation, which keeps one system prompt.
+      ...(c.builder ? { systemPrompt: { type: "preset", preset: "claude_code", append: prompts.BUILDER_RULES } } : {}),
       // Only a build may write: what a reviewer or the ship session changes was never reviewed.
       ...(c.kind === "round" ? {} : { disallowedTools: READ_ONLY }),
       ...(resume ? { resume } : {}),

@@ -8,6 +8,7 @@ import type { Watch } from "../src/agent.ts";
 import { DEFAULTS } from "../src/config.ts";
 import { parseItem, type Item } from "../src/queue.ts";
 import { ReportError, schema } from "../src/schemas.ts";
+import { BUILDER_RULES } from "../src/prompts.ts";
 import { makeAgent, type QueryFn } from "../src/sdk.ts";
 import { Paused } from "../src/usage.ts";
 import { git, repo, temp, write, type T } from "./helpers.ts";
@@ -137,10 +138,23 @@ test("every call runs in the worktree with its report's schema and the deny list
   assert.deepEqual(seen.map((c) => c.options.cwd), [s.worktree, s.worktree, s.worktree]);
   (["round", "review", "ship"] as const).forEach((kind, i) => assert.deepEqual(seen[i].options.outputFormat, { type: "json_schema", schema: schema(kind) }, kind));
   assert.deepEqual(seen.map((c) => [c.options.settingSources, c.options.model]), Array(3).fill([undefined, undefined]), "user and project settings load, the default model runs");
+  assert.deepEqual(seen[2].options.systemPrompt, seen[0].options.systemPrompt, "the ship call resumes the builder's session under the same rules");
   assert.ok(seen.every((c) => c.options.hooks?.PreToolUse?.length));
   assert.deepEqual(readdirSync(join(s.dir, "log", "012-x")).sort(), ["build-1.jsonl", "review-mattpocock-skills_code-review-1.jsonl", "ship-1.jsonl"]);
   for (const part of ["Body of X.", "done when: green", "plan: plan.md"]) assert.ok(seen[0].prompt.includes(part), part);
   assert.ok(seen[2].prompt.startsWith("012-x "), "the ship call names the item");
+});
+
+test("the builder's session gets the builder rules after Claude Code's own system prompt, on every call; a reviewer's does not", async (t) => {
+  const s = setUp(t);
+  const { query, seen } = fakeQuery(["round", "round", "review", "resume-gone", "fresh-round"]);
+  const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
+  await agent.round({ ...s.job, ...round });
+  await agent.round({ ...s.job, findings: [finding], rejected: null });
+  await agent.review({ ...s.job, reviewer: "code-review", from: "abc" });
+  await agent.round({ ...s.job, ...round });
+  const rules = { type: "preset", preset: "claude_code", append: BUILDER_RULES };
+  assert.deepEqual(seen.map((c) => c.options.systemPrompt), [rules, rules, undefined, rules, rules]);
 });
 
 test("a reviewer runs its skill on the range through the Skill tool; its findings carry its name; a failed call is reviewer failed", async (t) => {
