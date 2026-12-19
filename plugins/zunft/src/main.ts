@@ -275,7 +275,7 @@ async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
     const pushed = await r.git.push(wt);
     // A push can land and still report an error, when the connection drops: origin/main decides.
     const outcome = await landed(r, it);
-    if (pushed && !outcome.onOrigin) await checkout(r, branch(r)); // stuck, as after a failure
+    if (!outcome.onOrigin) await checkout(r, branch(r)); // as after any failed ship
     if (pushed || outcome.onOrigin) return outcome;
   }
   return failed(r, `push rejected ${PUSH_ATTEMPTS} times`);

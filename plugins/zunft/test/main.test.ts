@@ -1316,19 +1316,19 @@ test("a stuck item whose worktree the builder broke is noted without a claim abo
 });
 
 test("an item withdrawn after its ship was cut off before the commit is stuck, not shipped, and keeps its branch", async (t) => {
-  const inRebase = async (dir: string, onto: string) => {
-    assert.throws(() => git(dir, "rebase", "-q", "--exec", "git definitely-not-a-git-command", onto));
+  const inRebase = (...how: string[]) => async (dir: string, onto: string) => {
+    assert.throws(() => git(dir, "rebase", "-q", ...how, onto));
     // What a kill before the first commit is replayed leaves: main checked out, nothing staged.
     git(dir, "reset", "-q", "--hard", onto);
     throw new Error("killed");
   };
-  for (const [step, killed] of [
-    ["squash", once("addAll", async () => Promise.reject(new Error("killed")))],
-    ["rebase", once("rebase", inRebase)],
-    ["old-style rebase", once("rebase", async (dir, onto) => (git(dir, "config", "rebase.backend", "apply"), inRebase(dir, onto)))],
+  for (const [step, theirs, killed] of [
+    ["squash", "other.md", once("addAll", async () => Promise.reject(new Error("killed")))],
+    ["rebase", "other.md", once("rebase", inRebase("--exec", "git definitely-not-a-git-command"))],
+    ["rebase with the apply backend, in a conflict", "src/011-a-1.ts", once("rebase", inRebase("--apply"))],
   ] as const) {
     const { repo, log, pushElsewhere, removeElsewhere } = setUp(t);
-    const { agent } = fakeAgent({ review: async (job) => (job.reviewer === "code-review" && pushElsewhere("other.md", "x\n"), { status: "done", findings: [] }) });
+    const { agent } = fakeAgent({ review: async (job) => (job.reviewer === "code-review" && pushElsewhere(theirs, "x\n"), { status: "done", findings: [] }) });
     await assert.rejects(run(repo, agent, { item: "011-a" }, killed), /^Error: killed$/, step);
     removeElsewhere(".brain/queue/011-a.md");
     const told: string[] = [];
@@ -1344,6 +1344,7 @@ test("an item withdrawn after its ship was cut off before the commit is stuck, n
 test("a main that moves during the ship, fetched by someone else, keeps its new commit", async (t) => {
   const { repo, log, onOrigin, pushElsewhere } = setUp(t);
   const moved = once("rebase", async (dir, onto) => {
+    assert.equal(onto, git(repo, "rev-parse", "origin/main"), "the commit, which no fetch moves");
     const rebased = await gitOps.rebase(dir, onto);
     pushElsewhere("theirs.txt", "important\n");
     git(repo, "fetch", "-q", "origin");
