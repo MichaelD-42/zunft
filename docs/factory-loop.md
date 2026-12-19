@@ -6,20 +6,20 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 
 ## The four steps
 
-- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass` and left nothing uncommitted, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, a last look over the diff for what can go, and a small clean-up of the functions it had to change, in a commit of its own.
-- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. They tag a finding `fix` when the change breaks what the item asked for or adds what it did not, lacks a test it needs, leaves a document wrong, or has a simpler version the reviewer names. The builder's small clean-ups are no such addition. A decision, rubric or principle alone makes a `fix` only from Important up. The rest is `follow-up`; a Minor one is dropped.
+- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass`, left nothing uncommitted and is on the item's branch, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, a last look over the diff for what can go, and a small clean-up of the functions it had to change, in a commit of its own.
+- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. Afterwards the worktree goes back to the commit they started from. They tag a finding `fix` when the change breaks what the item asked for or adds what it did not, lacks a test it needs, leaves a document wrong, or has a simpler version the reviewer names. The builder's small clean-ups are no such addition. A decision, rubric or principle alone makes a `fix` only from Important up. The rest is `follow-up`; a Minor one is dropped.
 - **ship:** the commits the reviewers read, and nothing added since, become one commit on top of `origin/main`, with the journal entry and the follow-ups of all its reviews. The `ci` commands run again on it before the push.
 - **stuck:** the source tracker gets a note with the reason and the branch, and the item leaves the queue. A person decides what happens next.
 
 | From | To | When |
 |---|---|---|
-| build | build | the builder did not report `pass` or left work uncommitted, or CI is red |
+| build | build | the builder did not report `pass`, left work uncommitted or off the branch, or CI is red |
 | build | review | `pass` and CI is green |
 | build | stuck | the builder reports `needs-approval`, or the last allowed build failed |
 | review | build | a finding is tagged `fix`, whatever its severity |
 | review | ship | no such finding |
 | review | stuck | a reviewer failed twice, or there are `fix` findings and no build is left |
-| ship | stuck | the rebase conflicts, CI is red, the diff holds a credential, or the push fails |
+| ship | stuck | the rebase conflicts, git or a hook refuses the commit, CI is red, the diff holds a credential, or the push fails |
 
 An item in progress whose queue file was deleted or broken on `main` goes to stuck when the next run resumes it; a deleted one gets no note.
 
@@ -33,7 +33,7 @@ Before the first step, the program reads `.zunft/config.json` from `origin/main`
 
 It then runs the `ci` commands on that worktree, unless it holds earlier work of a requeued item, which may be what is red. If they fail, the run stops with `red baseline: ...` and exit code 1, and the item stays in the queue. Repair the suite first, or queue a `kind: defect` item for it: a defect skips this check, because the red suite may be the defect.
 
-After a ship or a stuck note, the worktree and the state file go. A shipped item's branch is deleted; a stuck item's branch stays if it holds work, and its worktree stays too if that work is uncommitted.
+After a ship or a stuck note, the worktree and the state file go. A shipped item's branch is deleted; a stuck item's branch stays if it holds work, and its worktree stays too if that work is uncommitted or was committed off the branch, and in the second case the note names it. Credentials in a reason are masked.
 
 ## Running it
 
@@ -43,18 +43,18 @@ After a ship or a stuck note, the worktree and the state file go. A shipped item
 
 The [plugin README](../plugins/zunft/README.md) lists the commands, the config keys and the exit codes.
 
-The program pauses, with exit code 3, when your Claude usage is past `usageThreshold`. It checks before it picks an item and before every build, and it also stops when a session is refused for usage. Start it again after the reset time it prints; it carries on at the step it had reached.
+The program pauses, with exit code 3, when your Claude usage has reached `usageThreshold`, or Claude refuses a session or warns without giving a number. It checks before it picks an item and before every build, and it also stops at once when a session is refused. Start it again after the reset time it prints; it carries on at the step it had reached.
 
 ## Watching and steering
 
-- **Watch:** `work` prints one line per step and the address of a local status page, which shows the item in progress, the queue, the backlog and today's journal. Afterwards, read `git log` on `main` and the journal, where each entry ends with a `factory:` line counting the builds.
-- **Steer:** add, rename, edit or delete queue files and push. The program reads the queue from `origin/main` before each pick.
+- **Watch:** `work` prints one line per step, one when an item ends with the commit or the reason, and the address of a local status page, which shows the item in progress, the queue, the backlog and today's journal. Afterwards, read `git log` on `main` and the journal, where each entry ends with a `factory:` line counting the builds.
+- **Steer:** add, rename, edit or delete queue files and push. The program reads the queue from `origin/main` before each pick. A file name becomes a branch name, so it starts with a letter or digit and holds only those, `-`, `_` and single dots; any other goes to stuck.
 - **Settle a stuck item:** put your ruling into the item's text and queue it again under the same name. The builder finds its earlier work, uncommitted files included.
 - **Stop:** Ctrl-C. The next run carries on from the step it had reached.
 
 ## State and logs
 
-Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest usage numbers in `usage.json`, and the worktrees in `worktrees/`. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
+Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest usage numbers in `usage.json`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git` gets a new worktree from its branch. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
 
 ## Scope
 
