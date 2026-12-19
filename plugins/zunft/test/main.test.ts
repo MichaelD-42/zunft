@@ -1244,6 +1244,7 @@ test("a close killed anywhere in the worktree's removal names the ship's commit 
     ["without .git", (wt) => rmSync(join(wt, ".git"))],
     ["some files gone, .git not", (wt) => rmSync(join(wt, "README.md"))],
     ["all gone", (wt, repo) => git(repo, "worktree", "remove", wt)],
+    ["nothing gone yet", () => undefined],
   ];
   for (const [what, cut] of cuts)
     for (const removedByHand of [false, true]) {
@@ -1262,13 +1263,38 @@ test("a close killed anywhere in the worktree's removal names the ship's commit 
       const { agent, calls } = fakeAgent();
       if (what === "some files gone, .git not" && removedByHand) await assert.rejects(run(repo, agent), /factory\/011-a/, "a worktree with changes that nothing shows as shipped is not deleted");
       else {
-        const closing = removedByHand ? "011-a closed: its queue file and branch are gone, and no commit on origin/main shows its ship" : `011-a shipped at ${ship}`;
+        const closing = removedByHand && what !== "nothing gone yet" ? "011-a closed: its queue file and branch are gone, and no commit on origin/main shows its ship" : `011-a shipped at ${ship}`;
         assert.equal(await run(repo, agent), closing, what);
         assertClean(repo, "011-a", false);
       }
       assert.deepEqual(calls, [], what);
       assert.deepEqual(log(), commits, what);
     }
+});
+
+test("an item whose queue file turned malformed before its ship is stuck, and no ship session starts", async (t) => {
+  const { repo, pushElsewhere } = setUp(t);
+  await assert.rejects(run(repo, fakeAgent({ ship: async () => Promise.reject(new Error("killed")) }).agent), /^Error: killed$/);
+  pushElsewhere(".brain/queue/011-a.md", "not an item\n");
+  const { agent } = fakeAgent({ ship: async () => assert.fail("a ship session started") });
+  assert.match(await run(repo, agent), /^011-a stuck at ship: its queue file on origin\/main no longer parses: line 1/);
+  assertClean(repo, "011-a", true);
+});
+
+test("a worktree deleted while its item was being built is made again on the next run", async (t) => {
+  const { repo, log } = setUp(t);
+  await assert.rejects(run(repo, fakeAgent({ round: async () => Promise.reject(new Error("killed")) }).agent), /^Error: killed$/);
+  git(repo, "worktree", "remove", join(repo, ".zunft/state/worktrees/011-a"));
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  assert.deepEqual(log(), ["Build A"]);
+});
+
+test("a credential a tracker writes into the stuck note stops the run, and nothing is pushed", async (t) => {
+  const { repo, log } = setUp(t);
+  const leaky: Tracker = { ...backlog, markStuck: async (d) => write(d, "note.md", `${"sk-" + "ant-"}api03-x\n`) };
+  const { agent } = fakeAgent({ round: async () => ({ status: "needs-approval", cause: "x" }) });
+  await assert.rejects(run(repo, agent, { item: "011-a" }, gitOps, leaky), /^Error: chore: stuck 011-a: the staged diff holds a credential; commit refused$/);
+  assert.deepEqual(log(), []);
 });
 
 test("an item still in the queue ships though its worktree and branch were deleted before the ship", async (t) => {

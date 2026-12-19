@@ -282,9 +282,9 @@ test("doctor outside a git repo still exits 0 with six lines, loading nothing", 
 });
 
 test("a repo without .zunft/config.json prints run /zunft:setup and exits 1, loading nothing", async (t) => {
-  for (const argv of [["work", "--auto"], ["work", "011-a"]]) {
-    const { d, out, order } = deps(emptyQueue(t, { "README.md": "x\n" }), { hasModules: () => false });
-    assert.equal(await run(argv, d), 1, argv.join(" "));
+  for (const [file, ...argv] of [["README.md", "work", "--auto"], ["README.md", "work", "011-a"], [".zunft/other", "work", "--auto"]]) {
+    const { d, out, order } = deps(emptyQueue(t, { [file]: "x\n" }), { hasModules: () => false });
+    assert.equal(await run(argv, d), 1, `${file}: ${argv.join(" ")}`);
     assert.deepEqual(out, ["run /zunft:setup"]);
     assert.deepEqual(order, []);
   }

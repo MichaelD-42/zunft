@@ -136,6 +136,8 @@ test("a malformed config gives the default usage threshold", async (t) => {
   const repo = fixture(t);
   write(repo, ".zunft/config.json", "nope");
   assert.equal((await statusData(repo, clock)).paused, null, "0.7 is under the default 0.8");
+  write(repo, ".zunft/state/usage", usage(0.8));
+  assert.match(String((await statusData(repo, clock)).paused), /five_hour at 80%/);
 });
 
 test("a file that cannot be read answers 500 with the error", async (t) => {

@@ -14,6 +14,8 @@ test("a failing git command throws a GitError naming the command and git's messa
   });
   // With no stderr (git never started), the error's own message stands in.
   await assert.rejects(gitOps.run(join(dir, "missing"), "status"), (e: Error) => e.message === "git status: spawn git ENOENT");
+  // Nor with an argument Node refuses to pass on, which gives an error without any output.
+  await assert.rejects(gitOps.run(dir, "log", "a\0b"), /^Error: git log a\0b: The argument /);
 });
 
 test("yes-or-no operations answer false, not undefined", async (t) => {

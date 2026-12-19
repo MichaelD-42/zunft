@@ -233,6 +233,10 @@ test("a rate-limit error becomes the paused outcome, with the stored usage in it
     const { query } = fakeQuery([fixture]);
     await assert.rejects(makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round }), (e) => e instanceof Paused && e.message === message, fixture);
   }
+  const unnamed = setUp(t);
+  const { query } = fakeQuery([load("rate-limit-error").filter((m) => m.type !== "rate_limit_event")]);
+  const paused = makeAgent({ query, dir: unnamed.dir, repo: unnamed.worktree }).round({ ...unnamed.job, ...round });
+  await assert.rejects(paused, (e) => e instanceof Paused && e.message === "paused: usage ? at ?%, resets ?", "no event named the window");
 });
 
 test("a resume the SDK no longer knows falls back to a fresh builder session that reads the kept branch", async (t) => {
@@ -243,7 +247,7 @@ test("a resume the SDK no longer knows falls back to a fresh builder session tha
   assert.equal(report.status, "fail");
   assert.equal(seen[0].options.resume, BUILDER);
   assert.equal(seen[1].options.resume, undefined);
-  assert.match(seen[1].prompt, /git log/);
+  assert.match(seen[1].prompt, /^Your earlier session is gone\. First read .*git log/);
   assert.equal(s.watch.sessionId, "2c8f1e7b-6d20-4d66-9e1f-4a7b3c0d5e22");
 });
 

@@ -20,7 +20,9 @@ const name = (key: string) => key.split("@")[0];
 
 function json(path: string): unknown {
   try {
+    // Stryker disable next-line StringLiteral: JSON.parse reads a Buffer as UTF-8 too
     return JSON.parse(readFileSync(path, "utf8"));
+    // Stryker disable next-line BlockStatement: undefined reads as no settings and no config, as null does
   } catch {
     return null;
   }

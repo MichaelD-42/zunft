@@ -42,6 +42,7 @@ function parsed(text: string): Usage | null {
 }
 
 /** The stored record; none, or one that does not parse, reads as null and the next event replaces it. */
+// Stryker disable next-line StringLiteral: JSON.parse reads a Buffer as UTF-8 too
 export const readUsage = (dir: string): Promise<Usage | null> => readFile(file(dir), "utf8").then(parsed, () => null);
 
 /** The undocumented windows, as far as each can be read. */
@@ -68,6 +69,7 @@ export function recordUsage(dir: string, info: RateLimitInfo): [string, Window] 
   mkdirSync(dir, { recursive: true });
   let old: Usage | null = null;
   try {
+    // Stryker disable next-line StringLiteral: JSON.parse reads a Buffer as UTF-8 too
     old = parsed(readFileSync(file(dir), "utf8"));
   } catch {}
   writeFileSync(`${file(dir)}.tmp`, JSON.stringify({ ...old, ...windows, [name]: about }));

@@ -180,6 +180,7 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   // A defect item is built on a red suite: the red suite is the defect.
   let red: string | null = null;
   if (untouched && item.kind !== "defect") {
+    // Stryker disable next-line StringLiteral: only whether the file exists counts
     await writeFile(baseline, "");
     red = await runCi(r);
   }
@@ -257,6 +258,7 @@ async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
     const sha = await shipCommit(r);
     if (sha || !existsSync(join(wt, ".git"))) {
       await r.git.dropWorktree(r.repo, wt);
+      // Stryker disable next-line StringLiteral: routing tells a pushed ship apart by elimination
       return sha ? { kind: "pushed", sha, onOrigin: true } : { kind: "closed" };
     }
   }
