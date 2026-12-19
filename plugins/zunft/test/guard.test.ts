@@ -52,3 +52,11 @@ test("a write to a protected path is denied, matched from the worktree's root", 
   assert.equal(onPreToolUse(writeTo("a.bc"), { ...c, protectedPaths: ["a.b"] }).allow, true, "a pattern without a trailing slash names one path");
   assert.equal(onPreToolUse({ tool: "Read", input: { file_path: "a.ts" } }, { ...c, protectedPaths: ["**"] }).allow, true, "only writes are checked");
 });
+
+test("every tool that runs a command is under the same list", (t) => {
+  const c = ctx(t);
+  for (const tool of ["PowerShell", "Monitor"]) {
+    assert.deepEqual(onPreToolUse({ tool, input: { command: "git push" } }, c), { allow: false, reason: `${tool} runs git push, which only the program may run: git push` });
+    assert.deepEqual(onPreToolUse({ tool, input: { command: "git status" } }, c), { allow: true });
+  }
+});

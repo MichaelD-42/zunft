@@ -2,7 +2,7 @@
 // file knows the SDK. Everything else sees the Agent port.
 import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { HookCallback, Options, PreToolUseHookInput, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { HookCallback, Options, PreToolUseHookInput, SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { Agent, Job, Watch } from "./agent.ts";
 import * as prompts from "./prompts.ts";
 import { onPreToolUse, type Ctx } from "./guard.ts";
@@ -71,11 +71,11 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
       ...(resume ? { resume } : {}),
     };
     let started = false;
-    let last: SDKMessage | null = null;
+    let result: SDKResultMessage | null = null;
     try {
       for await (const m of query({ prompt: c.prompt, options })) {
         await appendFile(file, `${JSON.stringify(m).replace(TOKEN, MASK)}\n`);
-        last = m;
+        if (m.type === "result") result = m; // the last one counts, and not always as the last message
         if (m.type === "system" && m.subtype === "init") {
           started = true;
           if (c.builder) {
@@ -91,7 +91,6 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
       if (resume && !started && !(e instanceof Paused)) return "gone";
       throw e;
     }
-    const result = last?.type === "result" ? last : null; // the result ends the stream
     if (result?.subtype === "success") return parseReport(c.kind, result.structured_output);
     if (resume && !started) return "gone";
     throw new Error(`${c.step}: ${result ? `${result.subtype}: ${result.errors.join("; ")}` : "the stream ended without a result"}`);

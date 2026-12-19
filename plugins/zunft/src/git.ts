@@ -39,6 +39,8 @@ export function sh(cwd: string, command: string): Promise<{ ok: boolean; output:
     child.stdout.on("data", (d) => (output += d));
     child.stderr.on("data", (d) => (output += d));
     child.on("error", (e) => resolve({ ok: false, output: e.message }));
+    // A process the command left in the background holds the pipes open, maybe for ever: closing them ends the wait.
+    child.on("exit", () => setTimeout(() => (child.stdout.destroy(), child.stderr.destroy()), 1000).unref());
     child.on("close", (code) => resolve({ ok: code === 0, output: output.slice(-2000) }));
   });
 }

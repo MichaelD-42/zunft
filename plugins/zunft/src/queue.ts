@@ -20,6 +20,9 @@ type Key = (typeof KEYS)[number];
 /** A queue file: `# title`, header lines `key: value` up to the first blank line, then the body. */
 export function parseItem(name: string, text: string): Item | ParseError {
   const fail = (line: number, why: string): ParseError => ({ name, error: `line ${line}: ${why}` });
+  // It names the item's branch and worktree folder.
+  if (!/^[A-Za-z\d][\w-]*(\.[\w-]+)*(?<!\.lock)$/.test(name))
+    return { name, error: `the file name must start with a letter or digit and hold only those, "-", "_" and single dots, with no ".lock" at the end` };
   const lines = text.replaceAll("\r\n", "\n").split("\n");
   if (!lines[0].startsWith("# ") || !lines[0].slice(2).trim()) return fail(1, "the first line must be the title, `# <title>`");
   const header = new Map<Key, string>();

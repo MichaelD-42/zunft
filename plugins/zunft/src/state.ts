@@ -83,12 +83,13 @@ function parse<T>(what: string, check: Check, json: string): T | StateError {
   return check(raw) ? (raw as T) : { error: `${what} does not match its schema` };
 }
 
-/** A state whose step this version does not have was written by an older zunft, whose loop had other steps. */
+/** A state with a step this version does not have, or with 0.5.0's `records`, was written by an older zunft. */
 export function parseState(json: string): State | StateError {
   const parsed = parse<State>("state", state, json);
   if (!("error" in parsed) || parsed.error !== "state does not match its schema") return parsed; // only valid JSON gets here
-  const step = (JSON.parse(json) as { at?: { step?: unknown } } | null)?.at?.step;
-  const older = typeof step === "string" && !(STEPS as readonly string[]).includes(step);
+  const old = JSON.parse(json) as { at?: { step?: unknown }; records?: unknown } | null;
+  const step = old?.at?.step;
+  const older = old?.records !== undefined || (typeof step === "string" && !(STEPS as readonly string[]).includes(step));
   return older ? { error: "state is from an older zunft: delete it to start the item over; its branch keeps the work" } : parsed;
 }
 export const parseUsage = (json: string) => parse<Usage>("usage", usage, json);

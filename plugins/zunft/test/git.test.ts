@@ -130,3 +130,11 @@ test("git in a folder that is no repo of its own fails, and never acts on the re
   assert.equal(readFileSync(join(dir, "a"), "utf8"), "edited\n");
   await assert.rejects(gitOps.discard(relative(process.cwd(), join(dir, "worktrees/x"))), /not a git repository/, "a relative path too");
 });
+
+test("a CI command that leaves a background process ends when it does, with its output", async () => {
+  const started = Date.now();
+  const left = `require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},20000)'],{stdio:'inherit'}).unref()`;
+  const result = await sh(process.cwd(), `node -e "${left};console.log('out');process.exitCode=3"`);
+  assert.deepEqual(result, { ok: false, output: "out\n" });
+  assert.ok(Date.now() - started < 15_000, "it did not wait for the process left behind");
+});

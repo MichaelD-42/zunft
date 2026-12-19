@@ -18,10 +18,11 @@ function glob(pattern: string): string {
 
 export function onPreToolUse(call: Call, ctx: Ctx): Verdict {
   const input = (call.input ?? {}) as Record<string, unknown>;
-  if (call.tool === "Bash") {
-    const hit = GIT.exec(String(input.command));
-    if (hit) return { allow: false, reason: `Bash runs git ${hit[1].startsWith("reset") ? "reset --hard" : hit[1]}, which only the program may run: ${input.command}` };
-    // shortcut: Bash is seen only as a command string, so a write outside the worktree through Bash (`cd .. && sed -i`, `tee /abs/path`) is not caught; catch it only with a sandbox around the agent.
+  // Bash, PowerShell, Monitor and any later tool that runs a command.
+  if (typeof input.command === "string") {
+    const hit = GIT.exec(input.command);
+    if (hit) return { allow: false, reason: `${call.tool} runs git ${hit[1].startsWith("reset") ? "reset --hard" : hit[1]}, which only the program may run: ${input.command}` };
+    // shortcut: a command is seen only as a string, so a write outside the worktree through one (`cd .. && sed -i`, `tee /abs/path`) is not caught; catch it only with a sandbox around the agent.
     return { allow: true };
   }
   const key = WRITES[call.tool];

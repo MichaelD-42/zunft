@@ -106,3 +106,10 @@ test("every queue file in this repo's git history parses", () => {
   // CI's depth-1 clone holds only today's queue, which may be empty.
   if (git("rev-parse", "--is-shallow-repository").trim() === "false") assert.ok(seen > 0);
 });
+
+test("a file name git could not use in the item's branch is a parse error", () => {
+  const text = "# T\nkind: feature\ndone when: x\nspec: none\n";
+  for (const name of ["010 my item", "010-gr\u00f6\u00dfe", "..", ".hidden", "_main", "-x", "a..b", "a.", "a.lock", "a/b", ""])
+    assert.deepEqual(parseItem(name, text), { name, error: `the file name must start with a letter or digit and hold only those, "-", "_" and single dots, with no ".lock" at the end` }, name);
+  for (const name of ["010-my_item", "011-v1.2-x", "a", "a.locked"]) assert.ok("title" in parseItem(name, text), name);
+});

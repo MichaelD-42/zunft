@@ -102,9 +102,9 @@ test("a rate_limit_event updates the usage record", async (t) => {
   await makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round });
   assert.deepEqual(JSON.parse(readFileSync(join(s.dir, "usage.json"), "utf8")), {
     rateLimitType: "five_hour",
-    utilization: 0.5,
+    utilization: 0.51,
     resetsAt: 1797000000,
-    status: "allowed_warning",
+    status: "allowed",
   });
 });
 
@@ -376,3 +376,10 @@ test("a reviewer's own reviewer failed passes through, and a rate-limited review
   await assert.rejects(agent.review(job), (e) => e instanceof Paused);
 });
 
+
+test("a message after the result does not undo it", async (t) => {
+  const s = setUp(t);
+  const lost = { type: "system", subtype: "session_writes_lost", error_code: "ENOSPC", lost: ["transcript"], uuid: "l", session_id: BUILDER } as unknown as SDKMessage;
+  const { query } = fakeQuery([[...load("round"), lost]]);
+  assert.deepEqual(await makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round }), { status: "pass", cause: "none" });
+});

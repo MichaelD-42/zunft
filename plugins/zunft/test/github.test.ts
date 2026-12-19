@@ -152,7 +152,8 @@ test("github: a source URL with a fragment still names its issue; stuck swaps th
 test("github: a stuck note for an item whose name another extends is still written", async (t) => {
   const dir = repo(t);
   const longer = "stuck: why; branch factory/011-ab";
-  const f = fakeGh([{ ...open(4), comments: [longer] }, { ...open(5), title: "Build AB (stuck)", body: longer }]);
+  const dotted = "stuck: why; branch factory/011-a.b";
+  const f = fakeGh([{ ...open(4), comments: [longer, dotted] }, { ...open(5), title: "Build AB (stuck)", body: longer }]);
   const tracker = github(f.gh, DEFAULTS.labels);
   await tracker.markStuck(dir, sourced(4), "why");
   await tracker.markStuck(dir, parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item, "why");
@@ -179,4 +180,14 @@ test("gh gets its arguments and gives its stdout; one that never answers is stop
   assert.equal(await realGh(bin, ["issue", "list"]), `${bin} issue list\n`);
   await assert.rejects(realGh(bin, ["fail"]), /no such issue/);
   await assert.rejects(realGh(bin, ["hang"], 200), /^Error: gh did not answer within 0\.2 s: a locked desktop keyring is a likely cause/);
+});
+
+test("github: an item stuck again for another reason gets a new note, with and without a source issue; a replay gets none", async (t) => {
+  const dir = repo(t);
+  const f = fakeGh([open(4)]);
+  const tracker = github(f.gh, DEFAULTS.labels);
+  const unsourced = parseItem("012-b", "# Build B\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item;
+  for (const why of ["first reason", "second (reason)", "second (reason)"]) for (const i of [sourced(4), unsourced]) await tracker.markStuck(dir, i, why);
+  assert.deepEqual(f.issues[0].comments, ["stuck: first reason; branch factory/011-a", "stuck: second (reason); branch factory/011-a"]);
+  assert.deepEqual(f.issues.slice(1).map((i) => i.body), ["stuck: first reason; branch factory/012-b", "stuck: second (reason); branch factory/012-b"]);
 });

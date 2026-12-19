@@ -8,15 +8,26 @@ import { parseUsage, type Usage } from "./state.ts";
 /** A pause for usage: the run saved its state and stops with this message, and never counts it as a failed round. */
 export class Paused extends Error {}
 
-/** The fields of the SDK's `SDKRateLimitInfo` that the record keeps. */
-export type RateLimitInfo = { status: Usage["status"]; rateLimitType?: string; utilization?: number; resetsAt?: number };
+/**
+ * The fields of the SDK's `SDKRateLimitInfo` that the record keeps. `unifiedWindows` is not in the SDK's types, but every
+ * event in this repo's logs (Claude Code 2.1.347) has the number there and not in `utilization`.
+ */
+export type RateLimitInfo = {
+  status: Usage["status"];
+  rateLimitType?: string;
+  utilization?: number;
+  resetsAt?: number;
+  unifiedWindows?: Record<string, { utilization?: number }>;
+};
 
 const file = (dir: string) => join(dir, "usage.json");
 
 /** The pause message, or null to run on. `now` is in milliseconds, `resetsAt` in Unix seconds. */
 export function pausedBy(u: Usage | null, threshold: number, now: number): string | null {
-  if (u === null || (u.utilization ?? 0) < threshold || (u.resetsAt ?? 0) * 1000 <= now) return null;
-  return pauseMessage(u);
+  if (u === null || (u.resetsAt ?? 0) * 1000 <= now) return null;
+  // Without a number, a warning is Claude's own word that the window is nearly used.
+  const over = u.status === "rejected" || (u.utilization === null ? u.status === "allowed_warning" : u.utilization >= threshold);
+  return over ? pauseMessage(u) : null;
 }
 
 /** `paused: usage <window> at <n>%, resets <time>`, with `?` for what the record does not hold. */
@@ -38,7 +49,8 @@ export async function readUsage(dir: string): Promise<Usage | null> {
 }
 
 export async function recordUsage(dir: string, info: RateLimitInfo): Promise<Usage> {
-  const u: Usage = { rateLimitType: info.rateLimitType ?? null, utilization: info.utilization ?? null, resetsAt: info.resetsAt ?? null, status: info.status };
+  const utilization = info.utilization ?? info.unifiedWindows?.[String(info.rateLimitType)]?.utilization ?? null;
+  const u: Usage = { rateLimitType: info.rateLimitType ?? null, utilization, resetsAt: info.resetsAt ?? null, status: info.status };
   await mkdir(dir, { recursive: true });
   // Its own temp file: reviewers run at the same time, and a shared one is renamed away under the second.
   const temp = `${file(dir)}.${randomUUID()}.tmp`;

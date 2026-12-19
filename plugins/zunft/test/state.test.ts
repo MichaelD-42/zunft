@@ -98,6 +98,13 @@ test("a state from an older zunft says so, whatever else it holds", () => {
     });
 });
 
+test("a state of 0.5.0 at a step this version also has is from an older zunft too", () => {
+  for (const at of [{ step: "review", commit: "c0ffee" }, { step: "ship" }, { step: "stuck", why: "x" }])
+    assert.deepEqual(parseState(JSON.stringify({ name: "011-x", at, worktree: "/w", sessionId: null, records: [], skills: [], denials: 0, history: {}, requeue: null })), {
+      error: "state is from an older zunft: delete it to start the item over; its branch keeps the work",
+    });
+});
+
 test("a state file that cannot be read throws rather than reading as missing", async (t) => {
   const dir = tempDir(t);
   mkdirSync(join(dir, "011-x.json"), { recursive: true });

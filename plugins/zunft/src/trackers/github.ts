@@ -50,21 +50,19 @@ export function github(gh: Gh, labels: Config["labels"]): Tracker {
     },
     async markStuck(dir, item, why) {
       await unqueue(dir, item);
-      const branch = `branch factory/${item.name}`;
-      const note = `stuck: ${why}; ${branch}`;
-      // The branch as a whole name, wherever an edit left it: an item whose name extends this one's never counts.
-      // shortcut: the name goes into the pattern unescaped, as queue names are slugs; escape it if names ever are not.
-      const names = (body: string) => new RegExp(`${branch}(?![\\w-])`).test(body);
+      const note = `stuck: ${why}; branch factory/${item.name}`;
+      // Wherever an edit left it. Another reason is another note, and so is one whose item's name extends this one's.
+      const noted = (body: string) => body.split(note).slice(1).some((rest) => !/^\.?[\w-]/.test(rest));
       const n = issueOf(item);
       if (!n) {
-        // No source issue: the note becomes one, unless an open issue already names the branch.
+        // No source issue: the note becomes one, unless an open issue already is it.
         const title = "title" in item ? `${item.title} (stuck)` : `.brain/queue/${item.name}.md (stuck)`;
-        if (!(await list(dir)).some((i) => i.state === "OPEN" && names(i.body)))
+        if (!(await list(dir)).some((i) => i.state === "OPEN" && noted(i.body)))
           await gh(dir, ["issue", "create", "--title", title, "--body", note, "--label", labels.needsTriage]);
         return;
       }
       const issue = await view(dir, n);
-      if (!issue.comments.some((c) => names(c.body))) await gh(dir, ["issue", "comment", n, "--body", note]);
+      if (!issue.comments.some((c) => noted(c.body))) await gh(dir, ["issue", "comment", n, "--body", note]);
       if (issue.labels.some((l) => l.name === labels.readyForAgent))
         await gh(dir, ["issue", "edit", n, "--add-label", labels.needsTriage, "--remove-label", labels.readyForAgent]);
     },
