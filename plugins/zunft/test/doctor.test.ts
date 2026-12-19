@@ -9,7 +9,7 @@ const ENABLED = JSON.stringify({ enabledPlugins: { "mattpocock-skills@m": true, 
 
 const GH = process.platform === "win32" ? "gh.exe" : "gh";
 
-/** A home with both plugins enabled and installed at the pins, a repo with origin/main and a workflow, and gh on PATH. */
+/** A home with both plugins enabled and installed at the pins, a repo with origin/main and a ci command, and gh on PATH. */
 function setup(t: T) {
   const home = temp(t);
   const bin = temp(t);
@@ -21,7 +21,7 @@ function setup(t: T) {
   const origin = join(root, "origin.git");
   git(root, "init", "-q", "--bare", "-b", "main", origin);
   const r = repo(t);
-  write(r, ".github/workflows/test.yml", "on: push\n");
+  write(r, ".zunft/config.json", JSON.stringify({ ci: ["npm ci", "npm test"] }));
   git(r, "add", "-A");
   git(r, "commit", "-qm", "seed");
   git(r, "remote", "add", "origin", origin);
@@ -36,7 +36,7 @@ function installed(home: string, plugins: unknown) {
 
 const ALL_OK = [
   "ok origin/main",
-  "ok CI config: .github/workflows/test.yml",
+  "ok ci commands in .zunft/config.json: npm ci, npm test",
   "ok gh on PATH",
   "ok mattpocock-skills, ponytail enabled in the Claude Code settings",
   "ok mattpocock-skills 1.3.1, ponytail 5.4.0 as tested",
@@ -67,13 +67,16 @@ test("origin in a directory that is not a git repo is missing, not an error", as
   assert.equal(lines.length, 6);
 });
 
-test("ci: every workflow is named, sorted; none is missing", async (t) => {
+test("ci: missing without a command, a config or a config that parses, whatever workflows the repo has", async (t) => {
   const s = setup(t);
-  write(s.repo, ".github/workflows/a.yml", "");
-  write(s.repo, ".github/workflows/b.yaml", "");
-  assert.equal((await doctor(s.home, s.repo, s.env))[1], "ok CI config: .github/workflows/a.yml, .github/workflows/test.yml");
+  const missing = "missing ci commands in .zunft/config.json: add the one that runs the tests under `ci`; without it only the reviews check a build";
+  for (const config of ['{ "ci": [] }', "{}", "{", '{ "ci": ["npm test"], "colour": 1 }']) {
+    write(s.repo, ".zunft/config.json", config);
+    assert.equal((await doctor(s.home, s.repo, s.env))[1], missing, config);
+  }
   const bare = temp(t);
-  assert.equal((await doctor(s.home, bare, s.env))[1], "missing CI config: add a .github/workflows/*.yml that runs the test suite");
+  write(bare, ".github/workflows/test.yml", "on: push\n");
+  assert.equal((await doctor(s.home, bare, s.env))[1], missing);
 });
 
 test("gh: missing when no PATH directory holds it", async (t) => {

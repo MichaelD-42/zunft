@@ -303,7 +303,7 @@ test("work --auto logs doctor's lines that are not ok once, after the page's URL
   const auto = deps(repo, { home: temp(t), env: { PATH: "" } });
   assert.equal(await run(["work", "--auto"], auto.d), 0);
   const notOk = [
-    "missing CI config: add a .github/workflows/*.yml that runs the test suite",
+    "missing ci commands in .zunft/config.json: add the one that runs the tests under `ci`; without it only the reviews check a build",
     "missing gh on PATH: install the GitHub CLI (https://cli.github.com), then gh auth login",
     "missing mattpocock-skills, ponytail enabled in the Claude Code settings: install and enable with /plugin",
   ];

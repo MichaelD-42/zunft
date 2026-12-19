@@ -1,7 +1,8 @@
 // `zunft doctor`: one `ok <what>`, `missing <what>: <fix>` or `changed <what>: <fix>` line per prerequisite of the
 // factory. It only reads: it writes no file, never blocks and never throws.
-import { accessSync, constants, readdirSync, readFileSync, statSync } from "node:fs";
+import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
+import { parseConfig } from "./config.ts";
 import { gitOps } from "./git.ts";
 
 /** The versions the factory last ran a loop on: their skills' text is part of its protocol. */
@@ -32,14 +33,12 @@ async function origin(repo: string): Promise<string> {
   return line(main, "origin/main", "git fetch origin (push main first if the remote is empty)");
 }
 
-/** Not judged whether a workflow runs the tests: the factory runs every command in it. */
+/** The checkout's config: the factory itself reads origin/main's, and names what is wrong with it. */
 function ci(repo: string): string {
-  let files: string[] = [];
-  try {
-    files = readdirSync(join(repo, ".github", "workflows")).filter((f) => f.endsWith(".yml")).sort();
-  } catch {}
-  const what = files.length ? `CI config: ${files.map((f) => `.github/workflows/${f}`).join(", ")}` : "CI config";
-  return line(files.length > 0, what, "add a .github/workflows/*.yml that runs the test suite");
+  const config = parseConfig(JSON.stringify(json(join(repo, ".zunft", "config.json"))));
+  const commands = "error" in config ? [] : config.ci;
+  const what = "ci commands in .zunft/config.json";
+  return commands.length ? `ok ${what}: ${commands.join(", ")}` : line(false, what, "add the one that runs the tests under `ci`; without it only the reviews check a build");
 }
 
 function runnable(path: string): boolean {
