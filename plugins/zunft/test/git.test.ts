@@ -83,7 +83,7 @@ test("a rebase that conflicts is aborted, leaving no rebase in progress", async 
   write(dir, "a", "ours\n");
   git(dir, "commit", "-qam", "ours");
   git(dir, "fetch", "-q", "origin");
-  assert.equal(await gitOps.rebase(dir), false);
+  assert.equal(await gitOps.rebase(dir, "origin/main"), false);
   assert.equal(existsSync(join(dir, ".git/rebase-merge")) || existsSync(join(dir, ".git/rebase-apply")), false);
   assert.equal(git(dir, "status", "--short"), "");
 });

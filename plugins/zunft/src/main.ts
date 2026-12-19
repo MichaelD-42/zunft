@@ -7,11 +7,11 @@ import { join } from "node:path";
 import type { Agent, Job, ShipReport, Watch } from "./agent.ts";
 import { addJournal } from "./brain.ts";
 import { DEFAULTS, parseConfig, type Config } from "./config.ts";
-import { sh, type Git } from "./git.ts";
+import { GitError, sh, type Git } from "./git.ts";
 import { BUILDER_SKILLS } from "./prompts.ts";
 import { parseItem, type Item, type ParseError } from "./queue.ts";
 import { fresh, next, type At, type Decision, type History, type Outcomes, type Reviews, type Step } from "./route.ts";
-import { findSecret } from "./secrets.ts";
+import { findSecret, mask } from "./secrets.ts";
 import { Paused, pausedBy, readUsage } from "./usage.ts";
 import { acquireLock, parseState, releaseLock, writeState } from "./state.ts";
 import type { Tracker } from "./tracker.ts";
@@ -57,6 +57,10 @@ export async function main(deps: Deps, target: Target): Promise<string> {
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+/** Agents' and tools' text as the trackers, the journal and the closing line may hold it: one line, no credential. */
+const clean = (s: string) => mask(oneLine(s));
+/** The end of a command's output, where the error is. Masked before the cut, which could leave half a credential. */
+const tail = (s: string) => clean(s).slice(-300);
 
 /** One item's run: the config read at the start, the item (null once main no longer has it) and its history. */
 type Run = Deps & { dir: string; config: Config; item: Item | ParseError | null; h: History; watch: Watch };
@@ -80,7 +84,7 @@ async function runCi(r: Run): Promise<string | null> {
   for (const command of r.config.ci) {
     const result = await sh(worktree(r), command);
     if (result.ok) continue;
-    failed = `CI failed: ${command}: ${oneLine(result.output).slice(-300)}`;
+    failed = `CI failed: ${command}: ${tail(result.output)}`;
     break;
   }
   await r.git.discard(worktree(r));
@@ -155,8 +159,9 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   r.item = item;
   r.h = fresh(item.name);
   if ("error" in item) {
-    await onMain(r, `Stuck: ${item.name}`, (d) => r.tracker.markStuck(d, item, `malformed: ${item.error}`));
-    return { closing: `${item.name} stuck: malformed: ${item.error}` };
+    const why = clean(`malformed: ${item.error}`);
+    await onMain(r, `Stuck: ${item.name}`, (d) => r.tracker.markStuck(d, item, why));
+    return { closing: `${item.name} stuck: ${why}` };
   }
   await openWorktree(r);
   const wt = worktree(r);
@@ -240,8 +245,10 @@ async function ship(r: Run, at: At & { step: "ship" }): Promise<Decision> {
 async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
   const wt = worktree(r);
   await r.git.fetch(r.repo);
-  // Already pushed before a crash: main holds the commit and no longer the queue file.
-  if ((await r.git.show(r.repo, queuePath(r.h.name))) === null && (await r.git.isAncestor(wt, "HEAD", "origin/main"))) {
+  // Already pushed before a crash: main holds the commit and no longer the queue file. A ship cut off earlier also has
+  // main checked out, but with the squash staged or its rebase unfinished.
+  const onOrigin = (await r.git.show(r.repo, queuePath(r.h.name))) === null && (await r.git.isAncestor(wt, "HEAD", "origin/main"));
+  if (onOrigin && !(await r.git.uncommitted(wt)) && !(await r.git.rebasing(wt))) {
     // The crash may have cut off the tracker's update: give it again, from the queue file as the item's branch found it
     // at pick, which holds it whatever main or the builder did with it since.
     const sha = await r.git.head(wt);
@@ -294,15 +301,23 @@ async function checkout(r: Run, ...ref: string[]): Promise<void> {
 async function squash(r: Run, it: Item, report: ShipReport, reviewed: string): Promise<string | null> {
   const wt = worktree(r);
   await r.git.fetch(r.repo);
+  // Read once: a fetch in the user's checkout moves origin/main, and a squash onto another commit than the rebase's would revert what lies between.
+  const onto = await r.git.head(wt, "origin/main");
   await checkout(r, reviewed);
-  if (!(await r.git.rebase(wt))) return "rebase onto origin/main conflicts";
-  await r.git.resetSoft(wt);
+  if (!(await r.git.rebase(wt, onto))) return "rebase onto origin/main conflicts";
+  await r.git.resetSoft(wt, onto);
   await rm(join(wt, queuePath(it.name)), { force: true });
   await addJournal(wt, r.today(), it.title, report.learned, factoryLine(r.h, "shipped"));
-  for (const f of r.h.followUps) await r.tracker.fileFollowUp(wt, it, f);
+  for (const f of r.h.followUps) await r.tracker.fileFollowUp(wt, it, { ...f, summary: clean(f.summary) });
   await r.git.addAll(wt);
   if (findSecret(await r.git.stagedDiff(wt))) return "the staged diff holds a credential; commit refused";
-  await r.git.commit(wt, report.commitSubject, report.commitBody);
+  try {
+    await r.git.commit(wt, report.commitSubject, report.commitBody);
+  } catch (e) {
+    // An empty subject, or a hook of the repo's: the same on every run.
+    if (e instanceof GitError) return `commit refused: ${tail(e.message)}`;
+    throw e;
+  }
   return runCi(r);
 }
 
@@ -330,13 +345,14 @@ async function removeWorktree(r: Run): Promise<boolean> {
 async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
   const strays = await removeWorktree(r); // the branch stays
   const { item } = r;
-  const why = strays ? { ...at.why, text: `${at.why.text}; commits off the branch are in .zunft/state/worktrees/${r.h.name}` } : at.why;
+  const kept = strays ? `; commits off the branch are in .zunft/state/worktrees/${r.h.name}` : "";
+  const why = { ...at.why, text: clean(at.why.text) + kept };
   // Gone from main: the note's own push removed the queue file before a crash, or someone did. No second note.
   if (item !== null) {
     await onMain(r, `Stuck: ${r.h.name}`, async (d) => {
-      await r.tracker.markStuck(d, item, oneLine(why.text));
-      const title = loaded(r)?.title ?? r.h.name;
-      await addJournal(d, r.today(), title, `${r.h.name} stuck at ${why.step}: ${oneLine(why.text)}`, factoryLine(r.h, `stuck at ${why.step}`));
+      const title = clean(loaded(r)?.title ?? r.h.name);
+      await r.tracker.markStuck(d, "title" in item ? { ...item, title } : item, why.text);
+      await addJournal(d, r.today(), title, `${r.h.name} stuck at ${why.step}: ${why.text}`, factoryLine(r.h, `stuck at ${why.step}`));
     });
   }
   return route(r, { ...at, why }, {});

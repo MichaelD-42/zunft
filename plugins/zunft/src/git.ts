@@ -1,5 +1,6 @@
 // The real git and shell operations the loop runs. Only the program runs them; agents never push.
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -93,13 +94,18 @@ export const gitOps = {
     await git(dir, "clean", "-ffdq");
   },
 
-  /** Rebases onto origin/main; a conflict aborts, so the worktree is left as it was. */
-  async rebase(dir: string): Promise<boolean> {
-    if (await ok(git(dir, "rebase", "-q", "origin/main"))) return true;
+  /** Rebases onto `onto`; a conflict aborts, so the worktree is left as it was. */
+  async rebase(dir: string, onto: string): Promise<boolean> {
+    if (await ok(git(dir, "rebase", "-q", onto))) return true;
     await git(dir, "rebase", "--abort").catch(() => undefined);
     return false;
   },
-  resetSoft: (dir: string) => git(dir, "reset", "-q", "--soft", "origin/main"),
+  /** Whether a rebase was cut off halfway, by either of git's two backends. */
+  async rebasing(dir: string): Promise<boolean> {
+    const paths = await git(dir, "rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply");
+    return paths.split("\n").some((p) => existsSync(resolve(dir, p)));
+  },
+  resetSoft: (dir: string, to: string) => git(dir, "reset", "-q", "--soft", to),
   addAll: (dir: string) => git(dir, "add", "-A"),
   stagedDiff: (dir: string) => git(dir, "diff", "--cached", "--no-color", "--no-ext-diff"),
   commit: (dir: string, subject: string, body: string) =>

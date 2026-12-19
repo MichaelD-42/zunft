@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findSecret } from "../src/secrets.ts";
+import { findSecret, mask } from "../src/secrets.ts";
 
 // Built from parts, so this file's own diff carries no token for the scan to refuse.
 const patterns = ["sk-" + "ant-", "CLAUDE_CODE_OAUTH" + "_TOKEN=", "ANTHROPIC_API" + "_KEY="];
@@ -24,4 +24,14 @@ test("a file header that names a pattern is not an added line", () => {
 
 test("a token only on a removed line passes: the commit takes it out", () => {
   assert.equal(findSecret(`--- a/.env\n+++ b/.env\n@@ -1 +0,0 @@\n-${patterns[0]}abc\n`), null);
+});
+
+test("a masked text passes the scan and keeps all but the credentials", () => {
+  for (const p of patterns) {
+    const masked = mask(`a ${p}abc-1.2 b ${p}x c`);
+    assert.equal(masked, `a ${p.slice(0, -1)} *** b ${p.slice(0, -1)} *** c`);
+    assert.equal(findSecret(diff(masked)), null);
+  }
+  assert.equal(mask(`${patterns[2]} is not set`), "ANTHROPIC_API" + "_KEY *** is not set");
+  assert.equal(mask("nothing here"), "nothing here");
 });
