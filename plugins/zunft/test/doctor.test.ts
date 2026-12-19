@@ -98,6 +98,21 @@ test("gh: found in any PATH directory, but only as a file that can be run", asyn
   assert.equal(await gh(plain), "missing gh on PATH", "a file without the execute bit");
 });
 
+test("gh: on Windows it is gh.exe, elsewhere gh", async (t) => {
+  const s = setup(t);
+  const real = Object.getOwnPropertyDescriptor(process, "platform")!;
+  t.after(() => Object.defineProperty(process, "platform", real));
+  for (const [platform, exe, other] of [["win32", "gh.exe", "gh"], ["linux", "gh", "gh.exe"]]) {
+    Object.defineProperty(process, "platform", { ...real, value: platform });
+    for (const [file, want] of [[exe, "ok gh on PATH"], [other, "missing gh on PATH"]]) {
+      const bin = temp(t);
+      write(bin, file, "");
+      chmodSync(join(bin, file), 0o755);
+      assert.equal((await doctor(s.home, s.repo, { PATH: bin }))[2].split(":")[0], want, `${file} on ${platform}`);
+    }
+  }
+});
+
 test("plugins: the user, repo and local settings merge, the local file winning", async (t) => {
   const s = setup(t);
   write(s.repo, ".claude/settings.json", JSON.stringify({ enabledPlugins: { "ponytail@p": false } }));
@@ -146,8 +161,10 @@ test("versions: no file, or a malformed one, has no versions to compare", async 
     installed(s.home, plugins);
     assert.equal((await doctor(s.home, s.repo, s.env))[4], want, JSON.stringify(plugins));
   }
-  write(s.home, ".claude/plugins/installed_plugins.json", "not json");
-  assert.equal((await doctor(s.home, s.repo, s.env))[4], want);
+  for (const text of ["not json", "{}"]) {
+    write(s.home, ".claude/plugins/installed_plugins.json", text);
+    assert.equal((await doctor(s.home, s.repo, s.env))[4], want, text);
+  }
 });
 
 test("auth: ANTHROPIC_API_KEY, then CLAUDE_CODE_OAUTH_TOKEN, else the Claude Code login; always ok", async (t) => {
