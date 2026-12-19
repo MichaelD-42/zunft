@@ -205,6 +205,19 @@ test("a config naming the github tracker files its notes through gh", async (t) 
   assert.deepEqual(asked, ["issue list", "issue create"]);
 });
 
+test("the tracker is the one origin/main's config names, not the checkout's", async (t) => {
+  const repo = emptyQueue(t, { ".zunft/config.json": JSON.stringify({ ci: [], tracker: "github", labels: { readyForAgent: "ready", needsTriage: "triage" } }), ".brain/queue/010-bad.md": "no title\n" });
+  git(repo, "config", "user.email", "t@example.invalid");
+  git(repo, "config", "user.name", "t");
+  write(repo, ".zunft/config.json", JSON.stringify({ ci: [], tracker: "backlog" }));
+  const created: string[][] = [];
+  const gh: Gh = async (_cwd, args) => (args[1] === "create" && created.push(args), "[]");
+  const { d, out } = deps(repo, { gh });
+  assert.equal(await run(["work", "010-bad"], d), 0);
+  assert.equal(out.filter((l) => l.startsWith("010-bad stuck: ")).length, 1, "its closing line is printed once");
+  assert.deepEqual(created.map((args) => args.at(-1)), ["triage"]);
+});
+
 test("the backlog tracker never asks gh about issues, and the github one without gh falls back to the backlog", async (t) => {
   for (const [tracker, withGh] of [["backlog", true], ["github", false]] as const) {
     const repo = emptyQueue(t, { ".zunft/config.json": JSON.stringify({ ci: [], tracker }), ".brain/queue/010-bad.md": "no title\n" });

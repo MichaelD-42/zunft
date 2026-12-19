@@ -6,7 +6,7 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Agent, Job, ShipReport, Watch } from "./agent.ts";
 import { addJournal } from "./brain.ts";
-import { DEFAULTS, parseConfig, type Config } from "./config.ts";
+import { parseConfig, type Config } from "./config.ts";
 import { GitError, sh, type Git } from "./git.ts";
 import { BUILDER_SKILLS } from "./prompts.ts";
 import { parseItem, type Item, type ParseError } from "./queue.ts";
@@ -17,13 +17,13 @@ import { acquireLock, parseState, releaseLock, writeState } from "./state.ts";
 import type { Tracker } from "./tracker.ts";
 
 /**
- * `today` gives the date for journal lines, `YYYY-MM-DD`; `now` the clock in milliseconds for the usage check; `say`
- * gets one line per step.
+ * `tracker` makes the tracker that origin/main's config names; `today` gives the date for journal lines, `YYYY-MM-DD`;
+ * `now` the clock in milliseconds for the usage check; `say` gets one line per step and each closing line.
  */
 export type Deps = {
   agent: Agent;
   git: Git;
-  tracker: Tracker;
+  tracker: (config: Config) => Tracker;
   repo: string;
   today: () => string;
   now?: () => number;
@@ -49,6 +49,7 @@ export async function main(deps: Deps, target: Target): Promise<string> {
   try {
     for (let first = true; ; first = false) {
       const { closing, ran } = await runOnce(deps, dir, target, first);
+      deps.say?.(closing);
       if (ran === null || ("item" in target && ran === target.item)) return closing;
     }
   } finally {
@@ -63,7 +64,7 @@ const clean = (s: string) => mask(oneLine(s));
 const tail = (s: string) => clean(s).slice(-300);
 
 /** One item's run: the config read at the start, the item (null once main no longer has it) and its history. */
-type Run = Deps & { dir: string; config: Config; item: Item | ParseError | null; h: History; watch: Watch };
+type Run = Omit<Deps, "tracker"> & { tracker: Tracker; dir: string; config: Config; item: Item | ParseError | null; h: History; watch: Watch };
 
 const queuePath = (name: string) => `.brain/queue/${name}.md`;
 const worktree = (r: Run) => join(r.dir, "worktrees", r.h.name);
@@ -382,14 +383,13 @@ function step<S extends Step>(r: Run, at: At & { step: S }): Promise<Decision> {
 
 /** One item, or none when the queue is empty; the run's `first` also checks the skills. */
 async function runOnce(deps: Deps, dir: string, target: Target, first: boolean): Promise<{ closing: string; ran: string | null }> {
-  const watch: Watch = { sessionId: null, save: () => saveState(r, r.at) };
-  // Stryker disable next-line StringLiteral,ObjectLiteral: placeholders; resume or start sets h and the loop sets at before anything reads them
-  const r: Run & { at: At } = { ...deps, dir, config: DEFAULTS, item: null, h: fresh(""), watch, at: { step: "build", rejected: null } };
   await deps.git.fetch(deps.repo);
   const text = await deps.git.show(deps.repo, ".zunft/config.json");
   const config = text === null ? { error: "no .zunft/config.json on origin/main" } : parseConfig(text);
   if ("error" in config) throw new NotStarted(config.error);
-  r.config = config;
+  const watch: Watch = { sessionId: null, save: () => saveState(r, r.at) };
+  // Stryker disable next-line StringLiteral,ObjectLiteral: placeholders; resume or start sets h and the loop sets at before anything reads them
+  const r: Run & { at: At } = { ...deps, tracker: deps.tracker(config), dir, config, item: null, h: fresh(""), watch, at: { step: "build", rejected: null } };
   const missing = first ? await deps.agent.missingSkills([...config.reviewers, ...BUILDER_SKILLS]) : [];
   if (missing.length) throw new NotStarted(`skills missing: ${missing.join(", ")}; run /zunft:setup`);
 

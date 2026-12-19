@@ -94,7 +94,7 @@ function fakeAgent(over: Partial<Agent> = {}) {
 }
 
 const run = (repo: string, agent: Agent, target: Target = { item: "011-a" }, git: Git = gitOps, tracker: Tracker = backlog, extra: Partial<Deps> = {}) =>
-  main({ agent, git, tracker, repo, today: () => TODAY, ...extra }, target);
+  main({ agent, git, tracker: () => tracker, repo, today: () => TODAY, ...extra }, target);
 
 const PASS: RoundReport = { status: "pass", cause: "none" };
 const notStarted = (message: string) => (e: unknown) => e instanceof NotStarted && e.message === message;
@@ -302,13 +302,35 @@ test("a requeued item whose branch still exists carries on from its earlier work
   assert.ok(onOrigin("src/earlier.ts"), "the earlier work shipped with the item");
 });
 
-test("each step prints one line", async (t) => {
+test("each step prints one line, and the item's end its closing line", async (t) => {
   const { repo } = setUp(t);
   const lines: string[] = [];
   let reviews = 0;
   const { agent } = fakeAgent({ review: async (job) => ({ status: "done", findings: ++reviews <= 2 && job.reviewer === "code-review" ? [finding()] : [] }) });
-  await run(repo, agent, { item: "011-a" }, gitOps, backlog, { say: (l) => lines.push(l) });
-  assert.deepEqual(lines, ["011-a build -> review", "011-a review -> build", "011-a build -> review", "011-a review -> ship", "011-a ship -> end"]);
+  const closing = await run(repo, agent, { item: "011-a" }, gitOps, backlog, { say: (l) => lines.push(l) });
+  assert.deepEqual(lines, ["011-a build -> review", "011-a review -> build", "011-a build -> review", "011-a review -> ship", "011-a ship -> end", closing]);
+});
+
+test("--auto prints every item's closing line once, as it ends, a malformed one's too", async (t) => {
+  const { repo } = setUp(t, undefined, { ".brain/queue/010-bad.md": "no title\n" });
+  const base = fakeAgent();
+  const { agent } = fakeAgent({ round: async (job) => (job.item.name === "011-a" ? { status: "needs-approval", cause: "no" } : base.agent.round(job)) });
+  const lines: string[] = [];
+  await run(repo, agent, { auto: true }, gitOps, backlog, { say: (l) => lines.push(l) });
+  assert.deepEqual(
+    lines.map((l) => l.replace(/at [0-9a-f]{40}$/, "at <sha>")),
+    [
+      "010-bad stuck: malformed: line 1: the first line must be the title, `# <title>`",
+      "011-a build -> stuck",
+      "011-a stuck -> end",
+      "011-a stuck at build: no",
+      "012-b build -> review",
+      "012-b review -> ship",
+      "012-b ship -> end",
+      "012-b shipped at <sha>",
+      "queue empty",
+    ],
+  );
 });
 
 test("a crash mid-round resumes from state at the same step on the next run", async (t) => {
@@ -645,7 +667,7 @@ test("a push that reports success but leaves origin/main without the commit is s
   const shipped: string[] = [];
   const tracker = { ...backlog, markShipped: async (...args: Parameters<typeof backlog.markShipped>) => (shipped.push(args[1].name), backlog.markShipped(...args)) };
   const lying: Git = { ...gitOps, push: async (dir) => dir.endsWith("011-a") || gitOps.push(dir) };
-  const summary = await main({ agent: fakeAgent().agent, git: lying, tracker, repo, today: () => TODAY }, { item: "011-a" });
+  const summary = await main({ agent: fakeAgent().agent, git: lying, tracker: () => tracker, repo, today: () => TODAY }, { item: "011-a" });
   assert.match(summary, /^011-a stuck at ship: pushed [0-9a-f]+ is missing from origin\/main$/);
   assert.deepEqual(shipped, []);
   assertClean(repo, "011-a", true);

@@ -5,7 +5,6 @@
 // `node src/cli.ts doctor`: one line per prerequisite; always 0. A work run without `.zunft/config.json` exits 1.
 import { execFile, spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
@@ -13,13 +12,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { Agent } from "./agent.ts";
-import { parseConfig } from "./config.ts";
+import type { Config } from "./config.ts";
 import { doctor } from "./doctor.ts";
 import { gitOps } from "./git.ts";
 import { main, NotStarted, type Target } from "./main.ts";
 import { makeAgent } from "./sdk.ts";
 import { serve } from "./serve.ts";
-import type { Tracker } from "./tracker.ts";
 import { backlog } from "./trackers/backlog.ts";
 import { github, realGh, type Gh } from "./trackers/github.ts";
 import { Paused } from "./usage.ts";
@@ -46,15 +44,6 @@ function target(argv: string[]): Target | null {
   // Stryker disable next-line ObjectLiteral,BooleanLiteral: main tells the targets apart by `item` alone
   if (argv.length === 1 || argv[1] === "--auto") return { auto: true };
   return argv[1].startsWith("-") ? null : { item: argv[1] };
-}
-
-/** The tracker the checkout's config names; main checks origin/main's config itself at sync. */
-async function trackerFor(repo: string, gh: Gh | undefined): Promise<Tracker> {
-  // Stryker disable next-line all: a config missing, unreadable or off its schema gives the backlog however it fails
-  const text = await readFile(join(repo, ".zunft", "config.json"), "utf8").catch(() => "{}");
-  const config = parseConfig(text);
-  // Stryker disable next-line StringLiteral,ConditionalExpression: a config off its schema has no tracker either
-  return !("error" in config) && config.tracker === "github" && gh ? github(gh, config.labels) : backlog;
 }
 
 /** `serve [--port <n>]`'s port, 4141 by default; null for anything else. */
@@ -107,9 +96,9 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     if (!("item" in t)) await checkup(deps, repo, false);
     if (!deps.hasModules()) await deps.install();
     const agent = await deps.agent(repo);
-    const tracker = await trackerFor(repo, deps.gh);
-    const closing = await main({ agent, git: gitOps, tracker, repo, today: deps.today, now: deps.now, say: deps.out }, t);
-    deps.out(closing);
+    const { gh } = deps;
+    const tracker = (c: Config) => (c.tracker === "github" && gh ? github(gh, c.labels) : backlog);
+    await main({ agent, git: gitOps, tracker, repo, today: deps.today, now: deps.now, say: deps.out }, t);
     return 0;
   } catch (e) {
     if (e instanceof Paused) {
