@@ -40,7 +40,7 @@ zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `
 
 ## What it will never do
 
-The factory pushes nothing but one commit per shipped item and one note per stuck item, both to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. The program, not an agent, runs every git command and the push, and refuses an agent's `git push`.
+The factory pushes nothing but one commit per shipped item and one note per stuck item, both to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. The builder commits its work on the item's own branch; the program makes the ship commit and pushes, and refuses an agent's `git push`.
 
 ## Repo layout
 
@@ -55,6 +55,8 @@ The command CI runs:
 ```
 cd plugins/zunft && npm ci && npm run typecheck && npm test
 ```
+
+Before a release, which is a version bump that gets pushed, run `npm run mutate` in `plugins/zunft`. It must score 100. It takes about 45 minutes and has to run outside the Claude Code sandbox.
 
 ## License
 

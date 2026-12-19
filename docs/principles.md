@@ -52,6 +52,7 @@ SOFTWARE.
 - Where [dryer](https://github.com/unclebob/dryer) is installed, run it and remove what it ranks 0.8 or above.
 
 ## Mutator: cover the uncovered, kill the survivors, delete dead code
+- Before a release, run `cd plugins/zunft && npm run mutate`; it must score 100. It is not part of building an item.
 
 ## Guard the Context Window: keep the main thread small
 - Send the bulk elsewhere, and keep the summary.
