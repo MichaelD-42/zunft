@@ -8,28 +8,28 @@ Plugin 0.6.0, after 015-node-factory-cutover (0.5.0) ships: it builds on 015's `
 
 Four steps: `build`, `review`, `ship`, `stuck`. Everything else is plain code before or after them, not a step.
 
-- **Before the first step** (today's sync, ci, pick, recovery, baseline): fetch, read `.zunft/config.json` from origin/main, resume an item a state file names, else pick the lowest ready item, make its worktree on `factory/<name>` (an existing branch is kept, so a requeued item carries on from its earlier work), and run the config's `ci` commands in the fresh worktree. A red baseline on a feature item stops the run with `red baseline: <command>: <output tail>` and exit 1, leaving the queue file where it is; a defect item skips the baseline, since its red suite is the defect.
-- **build**: one builder session, given either the item or the open `fix` findings of the last review. Then the program runs the `ci` commands in the worktree. Green and a `pass` report go to review; otherwise back to build with the reason, until the cap.
-- **review**: every configured reviewer runs at the same time on `merge-base..HEAD`, the whole branch. A reviewer whose report is missing or off its schema runs once more inside the step; a second failure sends the item to stuck. Critical or Important `fix` findings go back to build; none go to ship. `follow-up` findings are kept for ship.
-- **ship**: as today, a ship session for the commit message, capability and learned line, then one squashed commit on origin/main with the queue file removed, the journal and capability lines and the follow-ups.
-- **stuck**: a stuck note through the tracker, naming the step, the reason and the branch. A person decides what happens next.
-- **After ship or stuck**: the worktree is removed, the state file deleted, and the branch deleted after a ship.
+- **Before the first step** (today's sync, ci, pick, recovery, baseline): fetch, read `.zunft/config.json` from origin/main, resume an item a state file names, else pick the lowest ready item, make its worktree on `factory/<name>` (an existing branch is kept, so a requeued item carries on from its earlier work), and run the config's `ci` commands in the worktree. A kept worktree without work of its own first moves up to origin/main; one that holds earlier work, committed or not, skips this baseline, since that work may be what is red. A red baseline on a feature item stops the run with `red baseline: <command>: <output tail>` and exit 1, leaving the queue file where it is; a defect item skips the baseline, since its red suite is the defect.
+- **build**: one builder session, given either the item or the open `fix` findings of the last review. After a `pass` the program first checks the worktree: uncommitted work rejects the build, naming the files. Then it runs the `ci` commands there and discards what they leave. Green and a `pass` report go to review; otherwise back to build with the reason, until the cap.
+- **review**: every configured reviewer runs at the same time on `merge-base..HEAD`, the whole branch; the step notes HEAD before they start, and discards files they leave. A reviewer whose report is missing or off its schema runs once more inside the step; a second failure sends the item to stuck. Critical or Important `fix` findings go back to build; none go to ship. `follow-up` findings add up over the item's reviews, without exact repeats, and are kept for ship.
+- **ship**: as today, a ship session for the commit message, capability and learned line, without write tools, then one squashed commit of what was reviewed, whatever was committed since, on origin/main with the queue file removed, the journal and capability lines and the follow-ups. A push that reports failure still counts when the commit is on origin/main. A failed ship puts the worktree back on its branch, clean.
+- **stuck**: a stuck note through the tracker, naming the step, the reason and the branch. A person decides what happens next. An item in flight whose queue file is gone from main or no longer parses goes here too; when the file is gone, no note is written.
+- **After ship or stuck**: the worktree is removed, the state file deleted, and the branch deleted after a ship or when it holds nothing. A stuck item's uncommitted work keeps its worktree and branch, and a requeue finds them.
 
 The transitions, kept as an `EDGES` table in `route.ts` that a test holds `next()` to:
 
 | from | to | when |
 |---|---|---|
-| build | build | CI red or the report is not `pass`, under the cap |
+| build | build | uncommitted work, CI red or the report is not `pass`, under the cap |
 | build | review | CI green and `pass` |
-| build | stuck | `needs-approval`, or the cap is reached |
+| build | stuck | `needs-approval`, the cap is reached, or the queue file is gone or malformed on a resume |
 | review | build | `fix` findings, under the cap |
 | review | ship | no `fix` findings |
-| review | stuck | a reviewer failed twice, or `fix` findings at the cap |
-| ship | stuck | the push failed |
+| review | stuck | a reviewer failed twice, `fix` findings at the cap, or the queue file is gone or malformed on a resume |
+| ship | stuck | the ship failed, or the queue file is gone or malformed on a resume |
 
 A ship that lands and a stuck note end the item.
 
-**The cap.** `maxRounds`, default 4, counts every build session of the item: the first build and each one after a red CI run or a review. Build number `maxRounds + 1` never starts; the item goes to stuck instead.
+**The cap.** `maxRounds`, default 4, counts every build session of the item that ends with a report: the first build and each one after a rejected build or a review. One cut off by a usage pause or an error does not count. Build number `maxRounds + 1` never starts; the item goes to stuck instead.
 
 ## What goes
 
@@ -47,7 +47,7 @@ A ship that lands and a stuck note end the item.
 
 - The deny list on every session: writes outside the worktree or on `protectedPaths`, and `git push`, `rebase` and `reset --hard` through Bash. A denied call is refused and not counted.
 - The builder resuming its own session; the session logs under `.zunft/state/log/`.
-- One state file per item, written after every step, so a crash resumes at that step. It holds the name, the step (with the open findings or the stuck reason), the builder's session id, the round count and the follow-ups.
+- One state file per item, written after every step, so a crash resumes at that step. It holds the name, the step (with the reviewed commit or the stuck reason), the open findings, the builder's session id, the round count and the follow-ups.
 - The usage pause before pick and before every build.
 - The tracker port, minus `fileDefect`.
 - Two reviewers by default, `mattpocock-skills:code-review` and `code-review`.
