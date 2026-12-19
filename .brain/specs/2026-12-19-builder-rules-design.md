@@ -16,18 +16,19 @@ Rules that are the same for every item go into the system prompt of the builder'
 
 1. The item's done-when, spec, plan and `Tests:` line decide what must be delivered. `ponytail:ponytail` decides how much gets built and tested. `mattpocock-skills:tdd` decides how a test is written.
 2. Load `ponytail:ponytail` and `mattpocock-skills:tdd` with the Skill tool before the first change, and for an item of kind `defect` also `mattpocock-skills:diagnosing-bugs`. Where a skill asks to confirm something with the user, the item is the confirmation: nobody answers during a run.
-3. The smallest change that meets the item: no extra feature, option or refactoring.
+3. The smallest change that meets the item: no extra feature, option or refactoring, apart from rule 8.
 4. New or changed logic and every bug fix get a test that fails without the change. A trivial change (a typo, a renamed label, a moved constant) needs none.
 5. Update the docs the change makes wrong, in the same item.
 6. Update existing e2e tests for a flow the item changes, or add one where the `Tests:` line asks. Never set up an e2e framework on its own.
-7. When the tests are green, read the whole diff once and cut what the item does not need, with what the change leaves unused: dead code, helpers nobody calls any more, options without a purpose. The tests stay green. Other code worth simplifying is left alone.
-8. Commit all work before reporting.
+7. When the tests are green, read the whole diff once and cut what the item does not need, with what the change leaves unused: dead code, helpers nobody calls any more, options without a purpose. The tests stay green. Other code worth simplifying is left alone, apart from rule 8.
+8. Boy scout rule, for existing code: leave each function the item has to change a little cleaner than it was, such as a clearer name, dead code removed, or a duplicate replaced by a helper the repo already has. Only where existing tests cover the function, its behaviour stays the same, and no public interface or structure changes. It gets a commit of its own, so that a reviewer can tell it from the item. Not in a build that answers findings.
+9. Commit all work before reporting.
 
 The program does not check that a skill was loaded.
 
 ## Reviewers
 
-Their prompt carries the same bar, so that they do not send back what the builder was allowed to leave out. Tagged `fix`: new or changed logic or a bug fix without a test that would fail without it; a feature, option or refactoring the item did not ask for; a document the change makes wrong, `.md` files included; code that could be simpler, only where the reviewer names the simpler version and it does the same job, such as a helper the repo already has. A vaguer remark on complexity stays `follow-up`. Wording and style of a document stay `follow-up`, and so does a missing test for a trivial change, if it is reported at all. The severity stays the skill's.
+Their prompt carries the same bar, so that they do not send back what the builder was allowed to leave out. Tagged `fix`: new or changed logic or a bug fix without a test that would fail without it; a feature, option or refactoring the item did not ask for; a document the change makes wrong, `.md` files included; code that could be simpler, only where the reviewer names the simpler version and it does the same job, such as a helper the repo already has. A vaguer remark on complexity stays `follow-up`. A clean-up within the builder's rule 8 is accepted, and one beyond it is an unrequested refactoring. A larger problem in the code the change touches is a `follow-up`, so that it reaches the tracker. Wording and style of a document stay `follow-up`, and so does a missing test for a trivial change, if it is reported at all. The severity stays the skill's.
 
 A finding tagged `fix` goes back whatever its severity; only a Minor `follow-up` is dropped. So that small nits do not use up the builds, a Minor finding is `fix` only when it breaks the item's done-when or spec, or is one of the four kinds above. Against a recorded decision, a rubric or a principle alone it is `follow-up`. A problem from before the change is always `follow-up`, a Critical one too, unless the item was meant to solve it.
 
