@@ -19,7 +19,8 @@ export const BUILDER_RULES = `You build one queue item per session. Nobody answe
 - Update the docs the change makes wrong.
 - Update the existing e2e tests for a flow the item changes, or add one where the \`Tests:\` line asks for it. Never set up an e2e framework on your own.
 - When the tests are green, read the whole diff once and cut what the item does not need, and what the change leaves unused: dead code, helpers nobody calls any more, options without a purpose. The tests stay green. Leave other code alone, even where it could be simpler.
-- When a review sent findings back, they are the scope of that build: these rules hold for the fixes, and nothing else changes.
+- One exception, the boy scout rule: leave each existing function the item has to change a little cleaner than it was, such as a clearer name, dead code removed, or a duplicate replaced by a helper the repo already has. Only where existing tests cover it, its behaviour stays the same, and no public interface or structure changes. Commit it on its own, with a message that says it is a clean-up.
+- When a review sent findings back, they are the scope of that build: these rules hold for the fixes, and nothing else changes, clean-ups included.
 - Commit all your work before you report: the program runs the repo's CI commands on what you committed.`;
 
 const cite = (f: Finding) => `${f.severity} ${f.tag} ${f.file}:${f.line} ${f.summary}`;
@@ -75,6 +76,9 @@ export function review(job: { item: Item; reviewer: string; from: string }): str
     "These are always follow-up, a Critical one too: a problem from before the change that the item was not meant to " +
       "solve, a vaguer remark on complexity, and the wording or style of a document. A trivial change (a " +
       "typo, a renamed label, a moved constant) needs no test: a missing one is follow-up, if you report it at all.",
+    "A small clean-up of a function the item had to change is allowed, in a commit of its own, where existing tests cover " +
+      "the function and its behaviour, public interface and structure stay the same. Anything beyond that is a refactoring " +
+      "the item did not ask for. A larger problem in the code the change touches is follow-up.",
     "Similar code in two slices (code grouped by feature) may stay when it can change for different reasons; a rule that " +
       "must always match, such as a price calculation or a permission check, belongs in one shared place.",
   ].join("\n\n");
