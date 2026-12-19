@@ -17,7 +17,7 @@ In Claude Code:
 /plugin install zunft@zunft
 ```
 
-zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `ponytail@ponytail`. `/zunft:setup` offers to install what is missing; by hand it is:
+zunft needs Node 22.18 or later, npm, and a repo whose `origin` remote has a `main` branch. It also needs two other plugins, `mattpocock-skills@claude-plugins-official` and `ponytail@ponytail`. `/zunft:setup` offers to install what is missing; by hand it is:
 
 ```
 /plugin install mattpocock-skills@claude-plugins-official
@@ -36,7 +36,7 @@ zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `
 
 1. Run `/zunft:setup` to name the tracker your work lives in, the `.brain/` backlog or GitHub Issues, and the commands that test your repo. It also installs the plugins zunft needs, if you say yes.
 2. Run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. Run `/zunft:work`. It starts the factory program, which loops by itself until the queue is empty or it pauses. For an overnight run, a plain terminal suits better: `node <plugin>/src/cli.ts work --auto` from the repo root.
+3. Run `/zunft:work`. It starts the factory program, which loops by itself until the queue is empty or it pauses. For an overnight run, a plain terminal suits better: `node <plugin>/src/cli.ts work --auto` from the repo root. `<plugin>` is the `installPath` that `claude plugin list --json` shows for `zunft@zunft`.
 
 ## What it will never do
 
@@ -96,7 +96,7 @@ grep -oh '"skill":"[^"]*"' .zunft/state/log/001-slugify/build-*.jsonl | sort -u
 
 It passes when all of these hold:
 
-- The run printed `001-slugify shipped at <sha>`, and that commit on `origin/main` holds `slugify.js` and a test for it.
+- The run printed `001-slugify shipped at <sha>` before its last line, `queue empty`, and that commit on `origin/main` holds `slugify.js` and a test for it.
 - Both reviewers, `code-review` and `mattpocock-skills_code-review`, have a log file that counts 1. A 0 beside a 1 is a retry.
 - The skills listed include `ponytail:ponytail` and `mattpocock-skills:tdd`.
 

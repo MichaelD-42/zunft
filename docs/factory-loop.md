@@ -42,7 +42,7 @@ After a ship or a stuck note, the worktree and the state file go. A shipped item
 
 1. Run `/zunft:setup` to name the source tracker and the `ci` commands, and to install the plugins zunft needs.
 2. In one session, run `/zunft:refine` and work through tickets with Claude until a few are queued.
-3. Run `/zunft:work`, or `node <plugin>/src/cli.ts work --auto` from the repo root in a plain terminal, which suits an overnight run better. The program loops by itself until the queue is empty or it pauses.
+3. Run `/zunft:work`, or `node <plugin>/src/cli.ts work --auto` from the repo root in a plain terminal, which suits an overnight run better; `<plugin>` is the `installPath` that `claude plugin list --json` shows for `zunft@zunft`. The program loops by itself until the queue is empty or it pauses.
 
 The [plugin README](../plugins/zunft/README.md) lists the commands, the config keys and the exit codes.
 

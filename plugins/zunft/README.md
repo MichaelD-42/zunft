@@ -4,7 +4,7 @@ See [the root README](../../README.md) for what zunft is and how to install it, 
 
 ## Commands
 
-`/zunft:work` starts the factory in a Claude Code session. To run it yourself, from the root of the repo to build, with Node 22.18 or later:
+`/zunft:work` starts the factory in a Claude Code session. To run it yourself, from the root of the repo to build, with Node 22.18 or later (`<plugin>` is the `installPath` that `claude plugin list --json` shows for `zunft@zunft`):
 
 ```sh
 node <plugin>/src/cli.ts work          # every ready item, lowest name first, until the queue is empty (or work --auto)

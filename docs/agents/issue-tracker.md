@@ -8,7 +8,7 @@ Work for this repo lives in `.brain/`, not in GitHub Issues or `.scratch/`.
 - An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes: `# title`, then `kind:`, `done when:`, `spec:`, `plan:` and `source:` lines, then goal, constraints and `Tests:`. The factory (`/zunft:work`) builds the lowest name first.
 - A spec goes to `.brain/specs/YYYY-MM-DD-<topic>-design.md`. A single queue file names it in its `spec:` line.
 - One ticket is one queue file. Never put several tickets in one file.
-- Use the `brain:brain` skill before writing a decision, a glossary term or a journal entry. It does not cover the backlog or the queue; this file does.
+- Use the `brain:brain` skill, where it is installed, before writing a decision, a glossary term or a journal entry; otherwise follow the file's own format: `## YYYY-MM-DD: choice` and one paragraph, or `## Term` and one to three sentences. The skill does not cover the backlog or the queue; this file does.
 
 ## When a skill says "publish to the issue tracker"
 
