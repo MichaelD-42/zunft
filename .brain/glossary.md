@@ -1,23 +1,17 @@
 # Glossary
 
 <!-- One `## Term` heading per entry, one to three sentences below it. Alphabetical. -->
-## Beschau
-The Schaumeister's inspection of one green round, before review: a model call reads the round's diff, the item and the Schaumeister's records, and answers in scope or not, with the reason. A first veto gives the builder one more round; a second sends the item to stuck.
-
 ## Builder
-The subagent the orchestrator starts for one queue item, in its own worktree on the branch `factory/<name>`. It runs the baseline, every round, the fixes for review findings and the ship, and answers each request with a fixed-line report.
+The Claude Code session that builds one queue item, in the item's own worktree on the branch `factory/<name>`. The same session is resumed for every build and for the ship commit's message, and answers each with a report the program checks against a schema.
 
 ## dotbrain
-The current tool (repo `~/workspace/dotbrain`): a project brain in `.brain/` plus a software factory. It builds vogt, urbar and zunft, then is decommissioned.
+The repo (`~/workspace/dotbrain`) of the `brain` plugin, whose `brain:brain` skill covers `.brain/`'s decisions, glossary and journal. Its factory has moved to zunft.
 
 ## Factory
-The autonomous build mode: the Node program, started with `/zunft:work` or `node <plugin>/src/cli.ts work --auto`. Inner loop: Queue > (Plan > Build > Validate) > Review > Ship. Outer loop for defects: Queue > (Reproduce > Fix > Retest) > Review > Ship. Each bracket is a loop that exits on its last step or returns to its first. The human is on the loop, not in it.
-
-## Fix check
-The review pass after a fix round. The reviewers that raised Critical or Important `fix` findings review only that round's commits. New findings only on the round's own lines earn one more fix round; a repeated finding, or a second fix check that still finds one, sends the item to stuck.
+The autonomous build mode: the Node program, started with `/zunft:work` or `node <plugin>/src/cli.ts work --auto`. It takes each queue item through build, review and ship, or to stuck. The human is on the loop, not in it.
 
 ## Follow-up
-A review finding outside the item's scope: it breaks none of the item's done-when, spec, decisions, rubrics or principles. It never goes to the fix round and is filed as a ticket after the ship.
+A Critical or Important review finding outside the item's scope: it breaks none of the item's done-when, spec, decisions, rubrics or principles. It never goes back to the builder; the ship files it on the source tracker.
 
 ## kanzlei
 Domain- or department-level second brain. It harvests and combines knowledge from many urbar instances. A second package in the urbar repo.
@@ -29,19 +23,16 @@ The Node program's loop (`main()` in `plugins/zunft/src/main.ts`): it picks item
 The `.brain/queue/` directory: refined items, one file each, that the factory builds without asking. Ideas start in `backlog.md`, and only the refine loop moves an item into the queue.
 
 ## Round
-One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when its `suite:` line passes more tests than the report before it.
-
-## Schaumeister
-The task master of the Node factory, named for the guild's inspector: it watches every agent run from outside, denies forbidden tool calls and records soft drift, holds the Beschau on each green round, and gives the one ruling on a stuck item. The program orchestrates; the Schaumeister is its only judgment about the work. Reviewers are not Schaumeister.
+One build of an item: a builder session, then the repo's `ci` commands if the builder reports `pass`. `maxRounds` caps them, and a build that answers review findings counts like any other.
 
 ## Source tracker
-Where a repo's work items live before refinement: urbar's backlog or GitHub Issues. zunft reaches it only through the tracker mapping in `docs/agents/issue-tracker.md`; the queue is never the source tracker.
+Where a repo's work items live before refinement: `.brain/backlog.md` or GitHub Issues. Refine reaches it through the tracker mapping in `docs/agents/issue-tracker.md`, the program through `tracker` in `.zunft/config.json`; the queue is never the source tracker.
 
 ## Stuck
-The factory's exit for an item it cannot finish: three rounds without progress, a fix check whose Critical or Important `fix` findings repeat or fall outside the fix round's lines, or a second fix check that finds one, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a stuck note on the source tracker names the why and the kept branch: a backlog line, or a comment on the source issue with its label set to `needs-triage`. On a review finding or no progress the orchestrator rules once instead: it requeues the item under the same name with a `ruled: orchestrator` line, and the next builder applies the ruling; a second stuck gets the note.
+The factory's exit for an item it cannot finish: no build left under `maxRounds`, a builder that reports `needs-approval`, a reviewer that fails twice, or a ship that fails. The queue file is deleted, and a note on the source tracker names the reason and the branch `factory/<name>`. A person decides what happens next.
 
 ## Tunable
-A line in a queue item naming a number the builder may set inside an agreed range, against a stated bar. A value outside the range, or any other change to what the item states, needs the user's approval.
+A line in a queue item naming a number the builder may set inside an agreed range, against a stated bar. A builder that needs a value outside the range cannot meet the item as written and reports `needs-approval`.
 
 ## urbar
 Project-level second brain: the documentation and knowledge of one project. Successor to dotbrain's brain.
