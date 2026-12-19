@@ -126,14 +126,14 @@ test("the deny list is wired: denied calls get the SDK's deny shape and reason, 
   assert.deepEqual(Object.keys(seen[0].options.hooks ?? {}), ["PreToolUse"], "no hook beyond the deny list");
 });
 
-test("every call runs in the worktree with its report's schema and the deny list; reviewers cannot write", async (t) => {
+test("every call runs in the worktree with its report's schema and the deny list; only a build can write", async (t) => {
   const s = setUp(t);
   const { query, seen } = fakeQuery(["round", "review", "ship"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
   await agent.round({ ...s.job, ...round });
   await agent.review({ ...s.job, reviewer: "mattpocock-skills:code-review", from: git(s.worktree, "rev-parse", "HEAD") });
   await agent.ship(s.job);
-  assert.deepEqual(seen.map((c) => c.options.disallowedTools), [undefined, ["Write", "Edit", "NotebookEdit"], undefined]);
+  assert.deepEqual(seen.map((c) => c.options.disallowedTools), [undefined, ["Write", "Edit", "NotebookEdit"], ["Write", "Edit", "NotebookEdit"]]);
   assert.deepEqual(seen.map((c) => c.options.cwd), [s.worktree, s.worktree, s.worktree]);
   (["round", "review", "ship"] as const).forEach((kind, i) => assert.deepEqual(seen[i].options.outputFormat, { type: "json_schema", schema: schema(kind) }, kind));
   assert.deepEqual(seen.map((c) => [c.options.settingSources, c.options.model]), Array(3).fill([undefined, undefined]), "user and project settings load, the default model runs");
@@ -170,6 +170,16 @@ test("parallel reviews each log to their own file", async (t) => {
   const logs = join(s.dir, "log", "012-x");
   assert.deepEqual(readdirSync(logs).sort(), ["review-code-review-1.jsonl", "review-code-review-2.jsonl", "review-mattpocock-skills_code-review-1.jsonl"]);
   for (const f of readdirSync(logs)) assert.equal(readFileSync(join(logs, f), "utf8").split("\n").filter(Boolean).length, load("review").length, f);
+});
+
+test("parallel reviews that each get a rate_limit_event both report", async (t) => {
+  const s = setUp(t);
+  const limit = load("round").find((m) => m.type === "rate_limit_event")!;
+  const [init, ...rest] = load("review").filter((m) => m.type !== "rate_limit_event");
+  const { query } = fakeQuery(Array.from({ length: 40 }, () => [init, limit, ...rest]));
+  const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
+  for (let i = 0; i < 20; i++)
+    for (const r of await Promise.all(["a", "b"].map((reviewer) => agent.review({ ...s.job, reviewer, from: "abc" })))) assert.equal(r.status, "done", JSON.stringify(r));
 });
 
 test("the first build is told the item, a later one the open findings and why the last one did not count", async (t) => {

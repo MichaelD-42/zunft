@@ -65,18 +65,26 @@ test("build: open findings stay open through a red rebuild", () => {
   assert.deepEqual(go(BUILD, built("fail"), h({ open })).history.open, open);
 });
 
-test("review -> ship: no fix finding; follow-ups are the last pass's, Minor ones dropped", () => {
+test("review -> ship: no fix finding, with the reviewed commit; Minor findings are dropped", () => {
   const follow = finding({ tag: "follow-up", summary: "rename it" });
-  const d = go({ step: "review" }, { reports: [done(follow, finding({ severity: "Minor" }), finding({ severity: "Minor", tag: "follow-up" }))] }, h({ open: [finding()], followUps: [finding({ tag: "follow-up", summary: "older" })] }));
-  assert.deepEqual(d.at, { step: "ship" });
+  const d = go({ step: "review" }, { reports: [done(follow, finding({ severity: "Minor" }), finding({ severity: "Minor", tag: "follow-up" }))], commit: "c0ffee" }, h({ open: [finding()] }));
+  assert.deepEqual(d.at, { step: "ship", commit: "c0ffee" });
   assert.deepEqual(d.history.open, []);
   assert.deepEqual(d.history.followUps, [follow]);
+});
+
+test("follow-ups add up over the item's reviews, without exact repeats", () => {
+  const older = finding({ tag: "follow-up", summary: "older" });
+  const near = [{ file: "src/b.ts" }, { line: 4 }, { summary: "newer" }].map((over) => ({ ...older, ...over }));
+  const repeat = { ...older, reviewer: "mattpocock-skills:code-review" };
+  const d = go({ step: "review" }, { reports: [done(repeat, ...near, near[0])], commit: "c0ffee" }, h({ followUps: [older] }));
+  assert.deepEqual(d.history.followUps, [older, ...near]);
 });
 
 test("review -> build: Critical or Important fix findings, from every reviewer, open", () => {
   const a = finding();
   const b = finding({ reviewer: "mattpocock-skills:code-review", severity: "Critical", line: 9 });
-  const d = go({ step: "review" }, { reports: [done(a), { reviewer: b.reviewer, report: { status: "done", findings: [b] } }] }, h({ rounds: 1 }));
+  const d = go({ step: "review" }, { reports: [done(a), { reviewer: b.reviewer, report: { status: "done", findings: [b] } }], commit: "c0ffee" }, h({ rounds: 1 }));
   assert.deepEqual(d.at, { step: "build", rejected: null });
   assert.deepEqual(d.history.open, [a, b]);
 });
@@ -84,13 +92,13 @@ test("review -> build: Critical or Important fix findings, from every reviewer, 
 test("review -> build: a pass with fixes and follow-ups opens the fixes and keeps only the follow-ups", () => {
   const fix = finding();
   const follow = finding({ tag: "follow-up", summary: "later" });
-  const d = go({ step: "review" }, { reports: [done(fix, follow)] }, h({ rounds: 1 }));
+  const d = go({ step: "review" }, { reports: [done(fix, follow)], commit: "c0ffee" }, h({ rounds: 1 }));
   assert.deepEqual(d.history.open, [fix]);
   assert.deepEqual(d.history.followUps, [follow]);
 });
 
 test("review -> stuck: fix findings when no build is left, each cited", () => {
-  const d = go({ step: "review" }, { reports: [done(finding(), finding({ line: 9, summary: "no test" }))] }, h({ rounds: DEFAULTS.maxRounds }));
+  const d = go({ step: "review" }, { reports: [done(finding(), finding({ line: 9, summary: "no test" }))], commit: "c0ffee" }, h({ rounds: DEFAULTS.maxRounds }));
   assert.deepEqual(why(d), {
     kind: "cap",
     step: "review",
@@ -99,23 +107,23 @@ test("review -> stuck: fix findings when no build is left, each cited", () => {
 });
 
 test("review -> stuck: a reviewer that failed its retry", () => {
-  const d = go({ step: "review" }, { reports: [done(finding()), failed("mattpocock-skills:code-review")] });
+  const d = go({ step: "review" }, { reports: [done(finding()), failed("mattpocock-skills:code-review")], commit: "c0ffee" });
   assert.deepEqual(why(d), { kind: "reviewer-failed", step: "review", text: "mattpocock-skills:code-review failed twice: no report twice" });
 });
 
 test("ship ends the item when the commit is on origin/main", () => {
-  const d = go({ step: "ship" }, { kind: "pushed", sha: "abc1234", onOrigin: true });
+  const d = go({ step: "ship", commit: "c0ffee" }, { kind: "pushed", sha: "abc1234", onOrigin: true });
   assert.equal(d.at, null);
   assert.equal(d.history.closing, "011-x shipped at abc1234");
 });
 
 test("ship -> stuck: a failed push, or a pushed commit missing from origin/main", () => {
-  assert.deepEqual(why(go({ step: "ship" }, { kind: "failed", reason: "rebase onto origin/main conflicts" })), {
+  assert.deepEqual(why(go({ step: "ship", commit: "c0ffee" }, { kind: "failed", reason: "rebase onto origin/main conflicts" })), {
     kind: "ship-failed",
     step: "ship",
     text: "rebase onto origin/main conflicts",
   });
-  assert.deepEqual(why(go({ step: "ship" }, { kind: "pushed", sha: "abc1234", onOrigin: false })), {
+  assert.deepEqual(why(go({ step: "ship", commit: "c0ffee" }, { kind: "pushed", sha: "abc1234", onOrigin: false })), {
     kind: "ship-failed",
     step: "ship",
     text: "pushed abc1234 is missing from origin/main",
@@ -133,11 +141,11 @@ function everyDecision(): [Step, Decision][] {
   const histories = [h(), h({ rounds: DEFAULTS.maxRounds - 1 }), h({ rounds: DEFAULTS.maxRounds })];
   const outcomes: { [S in Step]: [At & { step: S }, Outcomes[S]][] } = {
     build: (["pass", "fail", "needs-approval"] as const).flatMap((s) => [null, "CI failed"].map((ci) => [BUILD as At & { step: "build" }, built(s, ci)] as [At & { step: "build" }, Build])),
-    review: [[{ step: "review" }, { reports: [done()] }], [{ step: "review" }, { reports: [done(finding())] }], [{ step: "review" }, { reports: [failed()] }]],
+    review: [[{ step: "review" }, { reports: [done()], commit: "c0ffee" }], [{ step: "review" }, { reports: [done(finding())], commit: "c0ffee" }], [{ step: "review" }, { reports: [failed()], commit: "c0ffee" }]],
     ship: [
-      [{ step: "ship" }, { kind: "pushed", sha: "a", onOrigin: true }],
-      [{ step: "ship" }, { kind: "pushed", sha: "a", onOrigin: false }],
-      [{ step: "ship" }, { kind: "failed", reason: "x" }],
+      [{ step: "ship", commit: "c0ffee" }, { kind: "pushed", sha: "a", onOrigin: true }],
+      [{ step: "ship", commit: "c0ffee" }, { kind: "pushed", sha: "a", onOrigin: false }],
+      [{ step: "ship", commit: "c0ffee" }, { kind: "failed", reason: "x" }],
     ],
     stuck: [[{ step: "stuck", why: { kind: "cap", step: "build", text: "x" } }, {}]],
   };

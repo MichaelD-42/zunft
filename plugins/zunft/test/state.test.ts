@@ -26,8 +26,8 @@ test("a written state reads back the same", async (t) => {
   const dir = tempDir(t);
   await writeState(dir, state);
   assert.deepEqual(await readState(dir, "011-x"), state);
-  await writeState(dir, { ...state, at: { step: "ship" } });
-  assert.deepEqual(await readState(dir, "011-x"), { ...state, at: { step: "ship" } });
+  await writeState(dir, { ...state, at: { step: "ship", commit: "c0ffee" } });
+  assert.deepEqual(await readState(dir, "011-x"), { ...state, at: { step: "ship", commit: "c0ffee" } });
   assert.deepEqual(readdirSync(dir), ["011-x.json"]);
 });
 
@@ -50,8 +50,8 @@ test("every step and reason the schema allows parses", () => {
   const ats = [
     { step: "build", rejected: null },
     { step: "review" },
-    { step: "ship" },
-    ...(["needs-approval", "cap", "reviewer-failed", "ship-failed"] as const).map((kind) => ({ step: "stuck", why: { kind, step: "review", text: "" } })),
+    { step: "ship", commit: "c0ffee" },
+    ...(["needs-approval", "cap", "reviewer-failed", "ship-failed", "no-item"] as const).map((kind) => ({ step: "stuck", why: { kind, step: "review", text: "" } })),
   ] as State["at"][];
   for (const at of ats) assert.deepEqual(parseState(JSON.stringify({ ...state, at })), { ...state, at }, JSON.stringify(at));
   for (const severity of ["Critical", "Important", "Minor"] as const)
@@ -71,6 +71,9 @@ test("a state of the wrong shape is a typed error", () => {
     JSON.stringify({ ...good, at: { step: "build" } }),
     JSON.stringify({ ...good, at: { step: "build", rejected: 7 } }),
     JSON.stringify({ ...good, at: { step: "review", rejected: null } }),
+    JSON.stringify({ ...good, at: { step: "ship" } }),
+    JSON.stringify({ ...good, at: { step: "ship", commit: 7 } }),
+    JSON.stringify({ ...good, at: { step: "review", commit: "c0ffee" } }),
     JSON.stringify({ ...good, at: { step: "stuck" } }),
     JSON.stringify({ ...good, at: { step: "stuck", why: { kind: "bored", step: "build", text: "" } } }),
     JSON.stringify({ ...good, at: { step: "stuck", why: { kind: "cap", step: "round", text: "" } } }),

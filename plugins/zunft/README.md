@@ -19,8 +19,8 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 
 | Exit | Means |
 |------|-------|
-| 0 | the run ended by itself: shipped, queue empty or a stuck item noted, but also an invalid config or a missing reviewer, which the last line names |
-| 1 | an unexpected error, a red baseline, no `.zunft/config.json`, or another run holds the lock |
+| 0 | the run ended by itself: shipped, queue empty or a stuck item noted |
+| 1 | an unexpected error, a red baseline, or a run that could not start: no or an invalid `.zunft/config.json`, a missing reviewer, or another run holds the lock |
 | 2 | bad usage |
 | 3 | paused: usage is past the threshold until its window resets |
 
@@ -30,7 +30,7 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 
 | Key | Default | Means |
 |-----|---------|-------|
-| `ci` | `[]` | shell commands, run from the repo root after every passing build, before an item's first build and before its push; without any, nothing but the reviews checks a build |
+| `ci` | `[]` | shell commands, run from the repo root after every passing build, before a new item's first build and before its push; files they leave that git does not ignore are discarded; without any, nothing but the reviews checks a build |
 | `maxRounds` | `4` | builds per item, the first included; after the last one the item goes to stuck |
 | `reviewers` | `["mattpocock-skills:code-review", "code-review"]` | the review skills, all run on every review |
 | `usageThreshold` | `0.8` | the share of your Claude usage window past which the factory pauses |

@@ -15,24 +15,25 @@ export const EDGES: readonly (readonly [Step, Step])[] = [
   ["ship", "stuck"],
 ];
 
-/** Where the loop is. A build carries why the last one did not count; stuck carries why it is stuck. */
-export type At = { step: "build"; rejected: string | null } | { step: "review" } | { step: "ship" } | { step: "stuck"; why: Why };
+/** Where the loop is. A build carries why the last one did not count; ship the reviewed commit; stuck why it is stuck. */
+export type At = { step: "build"; rejected: string | null } | { step: "review" } | { step: "ship"; commit: string } | { step: "stuck"; why: Why };
 
-export type WhyKind = "needs-approval" | "cap" | "reviewer-failed" | "ship-failed";
+export type WhyKind = "needs-approval" | "cap" | "reviewer-failed" | "ship-failed" | "no-item";
 /** Why an item went to stuck, and from which step. */
 export type Why = { kind: WhyKind; step: Step; text: string };
 
 /** The item's history: builds so far, the fix findings the next build answers, the follow-ups ship files. */
 export type History = { name: string; rounds: number; open: Finding[]; followUps: Finding[]; closing: string | null };
 
-/** `ci`: the first failing CI command and its output's tail, or null when every command passed. */
+/** `ci`: what the program's own check found: uncommitted work, or the first failing CI command with its output's tail. Null when none. */
 export type Build = { report: RoundReport; ci: string | null };
 /** One report per reviewer; a reviewer still failed after its retry inside the step. */
 export type Reviews = { reviewer: string; report: ReviewReport }[];
 
 export type Outcomes = {
   build: Build;
-  review: { reports: Reviews };
+  /** `commit`: HEAD when the reviewers started. */
+  review: { reports: Reviews; commit: string };
   ship: { kind: "pushed"; sha: string; onOrigin: boolean } | { kind: "failed"; reason: string };
   stuck: Record<string, never>;
 };
@@ -47,6 +48,7 @@ const stuck = (h: History, kind: WhyKind, step: Step, text: string): Decision =>
 const end = (h: History, closing: string): Decision => to(null, { ...h, closing });
 
 const counts = (f: Finding) => f.severity !== "Minor";
+const same = (a: Finding, b: Finding) => a.file === b.file && a.line === b.line && a.summary === b.summary;
 const cite = (fs: Finding[]) => fs.map((f) => `${f.file}:${f.line} ${f.summary} (${f.reviewer})`).join("; ");
 
 type Route<S extends Step> = (at: At & { step: S }, o: Outcomes[S], h: History, c: Config) => Decision;
@@ -68,9 +70,11 @@ const routes: { [S in Step]: Route<S> } = {
       if (report.status !== "done") return stuck(h, "reviewer-failed", "review", `${reviewer} failed twice: ${report.reason}`);
       findings.push(...report.findings.filter(counts));
     }
-    const history = { ...h, followUps: findings.filter((f) => f.tag === "follow-up") };
+    // Every review's follow-ups: a later one need not repeat what an earlier one found.
+    const followUps = [...h.followUps, ...findings.filter((f) => f.tag === "follow-up")];
+    const history = { ...h, followUps: followUps.filter((f, i) => followUps.findIndex((g) => same(f, g)) === i) };
     const fixes = findings.filter((f) => f.tag === "fix");
-    if (!fixes.length) return to({ step: "ship" }, { ...history, open: [] });
+    if (!fixes.length) return to({ step: "ship", commit: o.commit }, { ...history, open: [] });
     if (h.rounds >= c.maxRounds) return stuck(history, "cap", "review", `${h.rounds} builds and review still finds: ${cite(fixes)}`);
     return to({ step: "build", rejected: null }, { ...history, open: fixes });
   },

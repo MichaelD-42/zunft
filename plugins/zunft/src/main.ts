@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { Agent, Job, Watch } from "./agent.ts";
+import type { Agent, Job, ShipReport, Watch } from "./agent.ts";
 import { addJournal } from "./brain.ts";
 import { DEFAULTS, parseConfig, type Config } from "./config.ts";
 import { sh, type Git } from "./git.ts";
@@ -32,15 +32,19 @@ export type Target = { item: string } | { auto: true };
 
 const PUSH_ATTEMPTS = 3;
 
+/** The run could not start: a held lock, a config missing or invalid, or no reviewer. Nothing is wrong with an item. */
+export class NotStarted extends Error {}
+
 /**
  * Runs one item, or with `auto` every ready item until the queue is empty. An item an earlier run left in state is
- * finished first, then the one asked for. Returns the last closing line; a red baseline throws.
+ * finished first, then the one asked for. Returns the last closing line; a red baseline throws,
+ * and so does a run that could not start.
  */
 export async function main(deps: Deps, target: Target): Promise<string> {
   const dir = join(deps.repo, ".zunft", "state");
   await deps.git.exclude(deps.repo, ".zunft/state/");
   const held = await acquireLock(dir);
-  if (held) return `locked: pid ${held.held} holds .zunft/state/lock`;
+  if (held) throw new NotStarted(`locked: pid ${held.held} holds .zunft/state/lock`);
   try {
     for (;;) {
       const { closing, ran } = await runOnce(deps, dir, target);
@@ -60,24 +64,26 @@ const queuePath = (name: string) => `.brain/queue/${name}.md`;
 const worktree = (r: Run) => join(r.dir, "worktrees", r.h.name);
 const branch = (r: Run) => `factory/${r.h.name}`;
 const loaded = (r: Run) => (r.item && "title" in r.item ? r.item : null);
-const job = (r: Run): Job => ({ item: need(r), worktree: worktree(r), config: r.config, watch: r.watch });
+// resume sends an item whose queue file is gone or malformed to stuck, so only whole items get here.
+const job = (r: Run): Job => ({ item: r.item as Item, worktree: worktree(r), config: r.config, watch: r.watch });
 const factoryLine = (h: History, tail: string) => `${h.rounds} builds, ${tail}`;
-
-function need(r: Run): Item {
-  const it = loaded(r);
-  if (it) return it;
-  throw new Error(`${r.h.name}: the item is gone from origin/main or malformed`);
-}
 
 const saveState = (r: Run, at: At) => writeState(r.dir, { name: r.h.name, at, worktree: worktree(r), sessionId: r.watch.sessionId, history: r.h });
 
-/** The first failing CI command and its output's tail, or null when every one passes. */
-async function runCi(config: Config, cwd: string): Promise<string | null> {
-  for (const command of config.ci) {
-    const result = await sh(cwd, command);
-    if (!result.ok) return `CI failed: ${command}: ${oneLine(result.output).slice(-300)}`;
+/**
+ * The first failing CI command and its output's tail, or null when every one passes. It runs on a clean worktree and
+ * leaves it clean: a file CI wrote is nobody's work.
+ */
+async function runCi(r: Run): Promise<string | null> {
+  let failed: string | null = null;
+  for (const command of r.config.ci) {
+    const result = await sh(worktree(r), command);
+    if (result.ok) continue;
+    failed = `CI failed: ${command}: ${oneLine(result.output).slice(-300)}`;
+    break;
   }
-  return null;
+  await r.git.discard(worktree(r));
+  return failed;
 }
 
 /** Commits what `fn` changes on origin/main and pushes it, starting over from a fresh main when main moved. */
@@ -102,6 +108,12 @@ async function checkUsage(r: Run): Promise<void> {
   if (paused) throw new Paused(paused);
 }
 
+/** Why an item in flight cannot go on: its queue file on main was removed or broken meanwhile. Null for a whole item. */
+function unusable(item: Run["item"]): string | null {
+  if (item === null) return "its queue file is gone from origin/main";
+  return "error" in item ? `its queue file on origin/main no longer parses: ${item.error}` : null;
+}
+
 /** The item a state file names, at its step; or null when no item is in flight. */
 async function resume(r: Run): Promise<At | null> {
   // One item is in flight at a time, so at most one state file; the lock made the folder.
@@ -113,6 +125,10 @@ async function resume(r: Run): Promise<At | null> {
   r.item = text === null ? null : parseItem(name, text);
   r.h = saved.history;
   r.watch.sessionId = saved.sessionId;
+  const { step } = saved.at;
+  const gone = unusable(r.item);
+  // Ship checks for itself, as its commit may be on main already, without the queue file.
+  if (gone !== null && (step === "build" || step === "review")) return { step: "stuck", why: { kind: "no-item", step, text: gone } };
   return saved.at;
 }
 
@@ -138,8 +154,13 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
     return { closing: `${item.name} stuck: malformed: ${item.error}` };
   }
   await openWorktree(r);
+  const wt = worktree(r);
+  // A requeued item carries on from its earlier work, committed or not, which may be what is red.
+  const untouched = !(await r.git.uncommitted(wt)) && (await r.git.isAncestor(wt, "HEAD", "origin/main"));
+  // A kept worktree may be behind: judge main as it is now.
+  if (untouched) await r.git.run(wt, "merge", "-q", "--ff-only", "origin/main");
   // A defect item is built on a red suite: the red suite is the defect.
-  const red = item.kind === "defect" ? null : await runCi(r.config, worktree(r));
+  const red = untouched && item.kind !== "defect" ? await runCi(r) : null;
   if (red) {
     await close(r, false);
     throw new Error(`red baseline: ${red}`);
@@ -165,29 +186,38 @@ async function build(r: Run, at: At & { step: "build" }): Promise<Decision> {
   await checkUsage(r);
   const report = await r.agent.round({ ...job(r), findings: r.h.open, rejected: at.rejected });
   // A build that does not pass is not checked: it goes back to the builder either way.
-  const ci = report.status === "pass" ? await runCi(r.config, worktree(r)) : null;
-  return route(r, at, { report, ci });
+  if (report.status !== "pass") return route(r, at, { report, ci: null });
+  // The reviewers read commits only, so work left out of them would be lost or ship unread.
+  const left = oneLine(await r.git.uncommitted(worktree(r)));
+  return route(r, at, { report, ci: left ? `uncommitted work, commit or remove it: ${left.slice(0, 300)}` : await runCi(r) });
 }
 
 /** Each reviewer once more when its report is missing or off its schema; a second failure stands. */
 async function review(r: Run, at: At & { step: "review" }): Promise<Decision> {
-  const from = await r.git.run(worktree(r), "merge-base", "origin/main", "HEAD");
+  const commit = await r.git.head(worktree(r));
+  const from = await r.git.run(worktree(r), "merge-base", "origin/main", commit);
   const once = (reviewer: string) => r.agent.review({ ...job(r), reviewer, from });
-  const reports: Reviews = await Promise.all(
+  // Settled, so that no reviewer still runs when one's usage pause ends the run and frees the lock.
+  const settled = await Promise.allSettled(
     r.config.reviewers.map(async (reviewer) => {
       const first = await once(reviewer);
       return { reviewer, report: first.status === "done" ? first : await once(reviewer) };
     }),
   );
-  return route(r, at, { reports });
+  const reports: Reviews = settled.map((s) => {
+    if (s.status === "rejected") throw s.reason;
+    return s.value;
+  });
+  await r.git.discard(worktree(r)); // what a reviewer left is not the builder's to commit
+  return route(r, at, { reports, commit });
 }
 
 async function ship(r: Run, at: At & { step: "ship" }): Promise<Decision> {
-  return route(r, at, await shipped(r));
+  return route(r, at, await shipped(r, at.commit));
 }
 
-/** Ships the item as one commit on origin/main, retrying when main moved; a failure leaves the builder's commits as they were. */
-async function shipped(r: Run): Promise<Outcomes["ship"]> {
+/** Ships `reviewed` as one commit on origin/main, retrying when main moved; a failure leaves the builder's commits as they were. */
+async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
   const wt = worktree(r);
   await r.git.fetch(r.repo);
   // Already pushed before a crash: main holds the commit and no longer the queue file.
@@ -202,36 +232,48 @@ async function shipped(r: Run): Promise<Outcomes["ship"]> {
     // A builder that merged a main without the queue file leaves none at the merge-base: nothing to tell.
     const text = await r.git.run(wt, "show", `${picked}:${queuePath(r.h.name)}`).catch(() => null);
     const it = text === null ? null : parseItem(r.h.name, text);
-    // Stryker disable next-line StringLiteral,ConditionalExpression: this queue file parsed at pick, from the same commit
+    // Stryker disable next-line StringLiteral: this queue file parsed at pick, from the same commit
     if (it && !("error" in it)) await r.tracker.markShipped(wt, it, sha);
-    await detach(r); // as after a ship: a worktree reopened on the branch would keep close from deleting it
+    await checkout(r, "--detach", branch(r)); // as after a ship: a worktree reopened on the branch would keep close from deleting it
     // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
     return { kind: "pushed", sha, onOrigin: true };
   }
-  const it = need(r);
+  const it = loaded(r);
+  if (!it) return failed(r, String(unusable(r.item)));
   const report = await r.agent.ship(job(r));
-  let reason = `push rejected ${PUSH_ATTEMPTS} times`;
   for (let attempt = 1; attempt <= PUSH_ATTEMPTS; attempt++) {
-    const failure = await squash(r, it, report);
-    if (failure === null && (await r.git.push(wt))) return landed(r, it);
-    if (failure !== null) {
-      reason = failure;
-      break;
-    }
+    const failure = await squash(r, it, report, reviewed);
+    if (failure !== null) return failed(r, failure);
+    const pushed = await r.git.push(wt);
+    // A push can land and still report an error, when the connection drops: origin/main decides.
+    const outcome = await landed(r, it);
+    if (pushed || outcome.onOrigin) return outcome;
   }
-  await detach(r); // a clean worktree on the builder's commits, so stuck can remove it
-  // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
+  return failed(r, `push rejected ${PUSH_ATTEMPTS} times`);
+}
+
+/** A failed ship, its worktree clean and back on its branch, so stuck can remove it and a requeue can open it. */
+async function failed(r: Run, reason: string): Promise<Outcomes["ship"]> {
+  await checkout(r, branch(r));
   return { kind: "failed", reason };
 }
 
-/** The ship works on a detached HEAD: the branch keeps the builder's commits through a crash or a failure. */
-const detach = (r: Run) => r.git.run(worktree(r), "checkout", "-q", "-f", "--detach", branch(r));
+/** Checks `ref` out clean, a commit on a detached HEAD, whatever a killed or failed ship left: a rebase in progress, staged or half-written files. */
+async function checkout(r: Run, ...ref: string[]): Promise<void> {
+  const wt = worktree(r);
+  await r.git.run(wt, "rebase", "--quit").catch(() => undefined); // an error when none is in progress
+  await r.git.discard(wt);
+  await r.git.run(wt, "checkout", "-q", "-f", ...ref);
+}
 
-/** One attempt: the builder's commits squashed onto a fresh origin/main with the journal line. Null when ready to push. */
-async function squash(r: Run, it: Item, report: { commitSubject: string; commitBody: string; learned: string }): Promise<string | null> {
+/**
+ * One attempt: the reviewed commits squashed onto a fresh origin/main with the journal line. Null when ready to push.
+ * It works on a detached HEAD: the branch keeps the builder's commits through a crash or a failure.
+ */
+async function squash(r: Run, it: Item, report: ShipReport, reviewed: string): Promise<string | null> {
   const wt = worktree(r);
   await r.git.fetch(r.repo);
-  await detach(r);
+  await checkout(r, reviewed);
   if (!(await r.git.rebase(wt))) return "rebase onto origin/main conflicts";
   await r.git.resetSoft(wt);
   await rm(join(wt, queuePath(it.name)), { force: true });
@@ -240,17 +282,17 @@ async function squash(r: Run, it: Item, report: { commitSubject: string; commitB
   await r.git.addAll(wt);
   if (findSecret(await r.git.stagedDiff(wt))) return "the staged diff holds a credential; commit refused";
   await r.git.commit(wt, report.commitSubject, report.commitBody);
-  return runCi(r.config, wt);
+  return runCi(r);
 }
 
-async function landed(r: Run, it: Item): Promise<Outcomes["ship"]> {
+async function landed(r: Run, it: Item) {
   const wt = worktree(r);
   const sha = await r.git.head(wt);
   await r.git.fetch(r.repo);
   const onOrigin = await r.git.isAncestor(wt, sha, "origin/main");
   if (onOrigin) await r.tracker.markShipped(wt, it, sha);
   // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
-  return { kind: "pushed", sha, onOrigin };
+  return { kind: "pushed" as const, sha, onOrigin };
 }
 
 async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
@@ -271,14 +313,15 @@ async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
 /**
  * Removes the worktree and the state file; the branch too when it shipped, or holds nothing beyond main. A shipped
  * worktree is detached on the ship commit, so its branch goes first: a crash before the worktree's removal replays the
- * ship, which finds the commit on main.
+ * ship, which finds the commit on main. A worktree with uncommitted work refuses removal: it stays with its branch, for
+ * a requeue to carry on from.
  */
 async function close(r: Run, shipped: boolean): Promise<void> {
   const b = branch(r);
   if (shipped && (await r.git.hasBranch(r.repo, b))) await r.git.deleteBranch(r.repo, b);
   await r.git.removeWorktree(r.repo, worktree(r));
   // False for a branch that is gone.
-  if (await r.git.isAncestor(r.repo, b, "origin/main")) await r.git.deleteBranch(r.repo, b);
+  if (!existsSync(worktree(r)) && (await r.git.isAncestor(r.repo, b, "origin/main"))) await r.git.deleteBranch(r.repo, b);
   await rm(join(r.dir, `${r.h.name}.json`), { force: true });
 }
 
@@ -297,9 +340,9 @@ async function runOnce(deps: Deps, dir: string, target: Target): Promise<{ closi
   await deps.git.fetch(deps.repo);
   const text = await deps.git.show(deps.repo, ".zunft/config.json");
   const config = text === null ? { error: "no .zunft/config.json on origin/main" } : parseConfig(text);
-  if ("error" in config) return { closing: config.error, ran: null };
+  if ("error" in config) throw new NotStarted(config.error);
   r.config = config;
-  if (!(await deps.agent.reviewersInstalled(config.reviewers))) return { closing: "no reviewer installed", ran: null };
+  if (!(await deps.agent.reviewersInstalled(config.reviewers))) throw new NotStarted("no reviewer installed");
 
   const resumed = await resume(r);
   const begun = resumed ?? (await start(r, target));

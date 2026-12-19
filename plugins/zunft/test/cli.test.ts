@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent } from "../src/agent.ts";
 import { run, USAGE, type CliDeps } from "../src/cli.ts";
@@ -71,6 +72,14 @@ test("node src/cli.ts with no arguments exits 2 printing the usage", () => {
   const r = spawnSync(process.execPath, ["src/cli.ts"], { cwd: PLUGIN, encoding: "utf8" });
   assert.equal(r.status, 2);
   assert.equal(r.stdout, "usage: node src/cli.ts work [<item> | --auto] | serve [--port <n>] | doctor\n");
+});
+
+test("started through a symlinked path, the program still runs", (t) => {
+  const link = join(temp(t), "plugin");
+  symlinkSync(PLUGIN, link, "junction"); // the kind Windows allows without extra rights; ignored elsewhere
+  const r = spawnSync(process.execPath, [join(link, "src", "cli.ts")], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, `${USAGE}\n`);
 });
 
 test("serve without .zunft/ exits 2 and loads nothing", async (t) => {
@@ -216,6 +225,15 @@ test("a held lock exits 1 with the locked line", async (t) => {
   const { d, out } = deps(repo);
   assert.equal(await run(["work", "--auto"], d), 1);
   assert.equal(out.at(-1), `locked: pid ${process.pid} holds .zunft/state/lock`);
+});
+
+test("a run that cannot start exits 1 with the reason alone: an invalid config, no reviewer", async (t) => {
+  const invalid = deps(emptyQueue(t, { ".zunft/config.json": JSON.stringify({ apiKey: "x" }) }));
+  assert.equal(await run(["work", "--auto"], invalid.d), 1);
+  assert.deepEqual(loopLines(invalid.out).slice(1), ['config.json: unknown key "apiKey"']);
+  const none = deps(emptyQueue(t), { agent: async () => ({ ...idle, reviewersInstalled: async () => false }) });
+  assert.equal(await run(["work", "--auto"], none.d), 1);
+  assert.deepEqual(loopLines(none.out).slice(1), ["no reviewer installed"]);
 });
 
 test("a failed install exits 1 and loads no SDK", async (t) => {

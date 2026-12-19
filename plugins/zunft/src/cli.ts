@@ -1,22 +1,21 @@
 // `node src/cli.ts work [<item> | --auto]`: one run of the loop with real agents, every ready item unless one is named,
 // with the status page on a free port while it runs. Exit codes: 0 done, queue empty or a
-// handled stuck; 1 an unexpected error (or the lock held); 2 bad usage; 3 paused for usage.
+// handled stuck; 1 an unexpected error, or a run that could not start; 2 bad usage; 3 paused for usage.
 // `node src/cli.ts serve [--port <n>]`: the read-only status page, until stopped; 2 without `.zunft/`.
 // `node src/cli.ts doctor`: one line per prerequisite; always 0. A work run without `.zunft/config.json` exits 1.
-import { execFile, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import type { Agent } from "./agent.ts";
 import { parseConfig } from "./config.ts";
 import { doctor } from "./doctor.ts";
 import { gitOps } from "./git.ts";
-import { main, type Target } from "./main.ts";
+import { main, NotStarted, type Target } from "./main.ts";
 import { makeAgent } from "./sdk.ts";
 import { serve } from "./serve.ts";
 import type { Tracker } from "./tracker.ts";
@@ -110,14 +109,17 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     const tracker = await trackerFor(repo, deps.gh);
     const closing = await main({ agent, git: gitOps, tracker, repo, today: deps.today, now: deps.now, say: deps.out }, t);
     deps.out(closing);
-    // The checkout has a config that origin/main, which the loop reads, does not.
-    const unset = closing.startsWith("no .zunft/config.json");
-    if (unset) deps.out(SETUP);
-    return unset || closing.startsWith("locked:") ? 1 : 0;
+    return 0;
   } catch (e) {
     if (e instanceof Paused) {
       deps.out(e.message);
       return 3;
+    }
+    if (e instanceof NotStarted) {
+      deps.out(e.message);
+      // The checkout has a config that origin/main, which the loop reads, does not.
+      if (e.message.startsWith("no .zunft/config.json")) deps.out(SETUP);
+      return 1;
     }
     deps.out(`error: ${(e as Error).message}`);
     return 1;
@@ -148,9 +150,11 @@ async function realAgent(repo: string): Promise<Agent> {
   return makeAgent({ query, dir: join(repo, ".zunft", "state"), repo });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+// Real paths: Node resolves a symlink in import.meta.url but not in argv.
+const entry = process.argv[1];
+if (entry && existsSync(entry) && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url)))
   process.exitCode = await run(process.argv.slice(2), {
-    repo: async () => (await promisify(execFile)("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" })).stdout.trim(),
+    repo: () => gitOps.run(process.cwd(), "rev-parse", "--show-toplevel"),
     hasModules: () => existsSync(join(PLUGIN, "node_modules")),
     install,
     agent: realAgent,

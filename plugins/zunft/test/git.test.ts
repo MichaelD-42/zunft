@@ -87,3 +87,34 @@ test("a rebase that conflicts is aborted, leaving no rebase in progress", async 
   assert.equal(existsSync(join(dir, ".git/rebase-merge")) || existsSync(join(dir, ".git/rebase-apply")), false);
   assert.equal(git(dir, "status", "--short"), "");
 });
+
+test("uncommitted lists changes and untracked files whatever the user's config hides; discard drops them and keeps ignored ones", async (t) => {
+  const dir = repo(t);
+  write(dir, ".gitignore", "node_modules/\n");
+  write(dir, "a", "a\n");
+  git(dir, "add", ".gitignore", "a");
+  git(dir, "commit", "-qm", "a");
+  git(dir, "config", "status.showUntrackedFiles", "no");
+  write(dir, "node_modules/x", "x\n");
+  assert.equal(await gitOps.uncommitted(dir), "");
+  write(dir, "a", "changed\n");
+  write(dir, "new/b", "b\n");
+  write(dir, "staged", "s\n");
+  git(dir, "add", "staged");
+  git(dir, "init", "-q", "nested");
+  write(dir, "nested/c", "c\n");
+  assert.equal(await gitOps.uncommitted(dir), "M a\nA  staged\n?? nested/\n?? new/");
+  await gitOps.discard(dir);
+  assert.equal(await gitOps.uncommitted(dir), "");
+  assert.equal(readFileSync(join(dir, "a"), "utf8"), "a\n");
+  for (const gone of ["new", "staged", "nested"]) assert.equal(existsSync(join(dir, gone)), false, gone);
+  assert.ok(existsSync(join(dir, "node_modules/x")));
+});
+
+test("git never asks on the terminal, and keeps the rest of the environment", async (t) => {
+  const dir = repo(t);
+  process.env.ZUNFT_TEST = "kept";
+  t.after(() => void delete process.env.ZUNFT_TEST);
+  git(dir, "config", "alias.env", "!node -p 'process.env.GIT_TERMINAL_PROMPT + process.env.ZUNFT_TEST'");
+  assert.equal(await gitOps.run(dir, "env"), "0kept");
+});

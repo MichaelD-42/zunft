@@ -1,7 +1,7 @@
 // The real git and shell operations the loop runs. Only the program runs them; agents never push.
 import { execFile, spawn } from "node:child_process";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 export class GitError extends Error {}
@@ -11,6 +11,8 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
     // Stryker disable next-line ObjectLiteral: without its cwd, git would run in the sandbox's own repo and could push to its origin
     const { stdout } = await promisify(execFile)("git", ["-c", "core.quotePath=false", ...args], {
       cwd,
+      // Without credentials git would ask for a username on the terminal, and an unattended run would wait forever.
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
       encoding: "utf8",
       maxBuffer: 1 << 28,
     });
@@ -63,7 +65,7 @@ export const gitOps = {
     const list = await git(repo, "worktree", "list", "--porcelain");
     for (const block of list.split("\n\n")) {
       const lines = block.split("\n");
-      if (lines.includes(`branch refs/heads/${branch}`)) return lines[0].slice("worktree ".length);
+      if (lines.includes(`branch refs/heads/${branch}`)) return resolve(lines[0].slice("worktree ".length)); // git prints `/` on Windows too
     }
     return null;
   },
@@ -76,6 +78,14 @@ export const gitOps = {
   },
   addDetached: (repo: string, path: string) => git(repo, "worktree", "add", "-q", "--detach", path, "origin/main"),
   forceRemoveWorktree: (repo: string, path: string) => git(repo, "worktree", "remove", "--force", path),
+
+  /** What git status lists, untracked files included whatever the user's config says; empty for a clean worktree. */
+  uncommitted: (dir: string) => git(dir, "status", "--porcelain", "--untracked-files=normal"),
+  /** Back to HEAD: tracked changes and untracked files go, nested repos included; ignored ones such as node_modules stay. */
+  async discard(dir: string): Promise<void> {
+    await git(dir, "reset", "-q", "--hard");
+    await git(dir, "clean", "-ffdq");
+  },
 
   /** Rebases onto origin/main; a conflict aborts, so the worktree is left as it was. */
   async rebase(dir: string): Promise<boolean> {

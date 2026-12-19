@@ -55,12 +55,13 @@ const finding = obj({
   line: nat,
   summary: str,
 });
-const why = obj({ kind: oneOf("needs-approval", "cap", "reviewer-failed", "ship-failed"), step: oneOf(...STEPS), text: str });
+const why = obj({ kind: oneOf("needs-approval", "cap", "reviewer-failed", "ship-failed", "no-item"), step: oneOf(...STEPS), text: str });
 const at: Check = (v) => {
   if (!isRecord(v)) return false;
   if (v.step === "build") return obj({ step: str, rejected: maybe(str) })(v);
   if (v.step === "stuck") return obj({ step: str, why })(v);
-  return obj({ step: oneOf("review", "ship") })(v);
+  if (v.step === "ship") return obj({ step: str, commit: str })(v);
+  return obj({ step: oneOf("review") })(v);
 };
 const history = obj({ name: str, rounds: nat, open: list(finding), followUps: list(finding), closing: maybe(str) });
 const state = obj({ name: str, at, worktree: str, sessionId: maybe(str), history });

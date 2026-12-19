@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent, Finding, ReviewReport, RoundReport } from "../src/agent.ts";
 import { gitOps, type Git } from "../src/git.ts";
-import { main, type Deps, type Target } from "../src/main.ts";
+import { main, NotStarted, type Deps, type Target } from "../src/main.ts";
 import { Paused } from "../src/usage.ts";
 import type { Tracker } from "../src/tracker.ts";
 import { backlog } from "../src/trackers/backlog.ts";
@@ -95,6 +95,22 @@ function fakeAgent(over: Partial<Agent> = {}) {
 
 const run = (repo: string, agent: Agent, target: Target = { item: "011-a" }, git: Git = gitOps, tracker: Tracker = backlog, extra: Partial<Deps> = {}) =>
   main({ agent, git, tracker, repo, today: () => TODAY, ...extra }, target);
+
+const PASS: RoundReport = { status: "pass", cause: "none" };
+const notStarted = (message: string) => (e: unknown) => e instanceof NotStarted && e.message === message;
+const commit = (dir: string, path: string, text = "x\n") => {
+  write(dir, path, text);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", `adds ${path}`);
+};
+/** A ci command that runs `js`, with `f` as node:fs. */
+const ci = (js: string) => `node -e "const f=require('fs');${js}"`;
+/** Runs `fn` instead of the real git operation once, as a kill or a failure at that point would. */
+const once = <K extends keyof Git>(op: K, fn: Git[K]): Git => {
+  let done = false;
+  const real = gitOps[op] as (...a: unknown[]) => unknown;
+  return { ...gitOps, [op]: (...a: unknown[]) => (done || !String(a[0]).endsWith("011-a") ? real(...a) : ((done = true), (fn as typeof real)(...a))) };
+};
 
 const finding = (over: Partial<Finding> = {}): Finding => ({
   reviewer: "code-review",
@@ -351,7 +367,7 @@ test("a staged token stops the ship, and nothing reaches origin/main but the stu
 
 test("a repo with no .zunft/config.json on origin/main closes without falling back to defaults", async (t) => {
   const { repo, log } = setUp(t, null);
-  assert.equal(await run(repo, fakeAgent().agent, { auto: true }), "no .zunft/config.json on origin/main");
+  await assert.rejects(run(repo, fakeAgent().agent, { auto: true }), notStarted("no .zunft/config.json on origin/main"));
   assert.deepEqual(log(), []);
 });
 
@@ -359,20 +375,20 @@ test("a repo with no .zunft/config.json on origin/main closes without falling ba
 test("a second run refuses while the lock is held", async (t) => {
   const { repo } = setUp(t);
   write(repo, ".zunft/state/lock", String(process.pid));
-  assert.equal(await run(repo, fakeAgent().agent), `locked: pid ${process.pid} holds .zunft/state/lock`);
+  await assert.rejects(run(repo, fakeAgent().agent), notStarted(`locked: pid ${process.pid} holds .zunft/state/lock`));
 });
 
 
 test("no reviewer installed closes before picking", async (t) => {
   const { repo, log } = setUp(t);
-  assert.equal(await run(repo, fakeAgent({ reviewersInstalled: async () => false }).agent), "no reviewer installed");
+  await assert.rejects(run(repo, fakeAgent({ reviewersInstalled: async () => false }).agent), notStarted("no reviewer installed"));
   assert.deepEqual(log(), []);
 });
 
 
 test("a malformed config on origin/main closes with its error", async (t) => {
   const { repo } = setUp(t, { apiKey: "x" });
-  assert.equal(await run(repo, fakeAgent().agent), 'config.json: unknown key "apiKey"');
+  await assert.rejects(run(repo, fakeAgent().agent), notStarted('config.json: unknown key "apiKey"'));
 });
 
 
@@ -721,8 +737,8 @@ test("a corrupt state file stops the run with its path", async (t) => {
 });
 
 
-test("a resumed item whose queue file turned malformed stops the run", async (t) => {
-  const { repo, pushElsewhere } = setUp(t);
+test("a resumed item whose queue file turned malformed is stuck with a note", async (t) => {
+  const { repo, pushElsewhere, onOrigin } = setUp(t);
   const { agent } = fakeAgent({
     round: async () => {
       throw new Error("the agent died");
@@ -730,7 +746,13 @@ test("a resumed item whose queue file turned malformed stops the run", async (t)
   });
   await assert.rejects(run(repo, agent), /the agent died/);
   pushElsewhere(".brain/queue/011-a.md", "not an item\n");
-  await assert.rejects(run(repo, agent), /^Error: 011-a: the item is gone from origin\/main or malformed$/);
+  // A run killed in the note finds the same stuck step again.
+  const killed: Tracker = { ...backlog, markStuck: async () => Promise.reject(new Error("killed in the note")) };
+  await assert.rejects(run(repo, agent, { item: "011-a" }, gitOps, killed), /killed in the note/);
+  assert.match(await run(repo, agent), /^011-a stuck at build: its queue file on origin\/main no longer parses: line 1/);
+  assert.match(onOrigin(".brain/backlog.md")!, /\.brain\/queue\/011-a\.md \(stuck: its queue file/);
+  assert.equal(onOrigin(".brain/queue/011-a.md"), null);
+  assertClean(repo, "011-a", false);
 });
 
 
@@ -743,7 +765,7 @@ test("a config that turned bad after a crash closes with its error", async (t) =
   });
   await assert.rejects(run(repo, agent), /the agent died/);
   pushElsewhere(".zunft/config.json", "[]");
-  assert.equal(await run(repo, agent), "config.json must be an object");
+  await assert.rejects(run(repo, agent), notStarted("config.json must be an object"));
 });
 
 
@@ -807,13 +829,15 @@ test("a state write a crash cut off leaves a .json.tmp the next run ignores", as
   assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
 });
 
-test("a worktree an earlier run left at the item's path is kept, with its uncommitted work", async (t) => {
-  const { repo, onOrigin } = setUp(t);
+test("a worktree an earlier run left at the item's path is kept with its uncommitted work, which the builder must commit", async (t) => {
+  const { repo, onOrigin } = setUp(t, { ci: ["git definitely-not-a-git-command"], maxRounds: 1 });
   const wt = join(repo, ".zunft/state/worktrees/011-a");
   git(repo, "worktree", "add", "-q", "-b", "factory/011-a", wt, "origin/main");
   write(wt, "src/left.ts", "export const l = 1;\n");
-  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
-  assert.ok(onOrigin("src/left.ts"));
+  // No baseline: the leftover work may be what is red.
+  assert.equal(await run(repo, fakeAgent({ round: async () => PASS }).agent), "011-a stuck at build: 1 builds and still not green: uncommitted work, commit or remove it: ?? src/");
+  assert.ok(existsSync(join(wt, "src/left.ts")), "kept in the stuck item's worktree");
+  assert.equal(onOrigin("src/left.ts"), null);
 });
 
 test("a stuck item whose queue file turned malformed before the note is noted under its name", async (t) => {
@@ -888,4 +912,205 @@ test("a crash after the close deleted a shipped item's branch finishes on the ne
   assert.match(await run(repo, fakeAgent().agent, { item: "011-a" }, crashing), /^011-a shipped/);
   assert.deepEqual(log(), ["Build A"]);
   assertClean(repo, "011-a", false);
+});
+
+test("a pass with uncommitted work goes back to the builder before ci runs, naming the files, and ships once committed", async (t) => {
+  const { repo, onOrigin } = setUp(t, { ci: [ci("process.exit(f.existsSync('new.ts')&&!f.existsSync('ok')?1:0)")] });
+  const told: (string | null)[] = [];
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      told.push(job.rejected);
+      if (told.length === 1) {
+        write(job.worktree, "README.md", "work\n");
+        write(job.worktree, "new.ts", "n\n");
+      } else commit(job.worktree, "ok");
+      return PASS;
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(told, [null, "uncommitted work, commit or remove it: M README.md ?? new.ts"]);
+  assert.equal(onOrigin("README.md"), "work");
+  assert.ok(onOrigin("new.ts"));
+  assert.match(onOrigin(`.brain/journal/${TODAY}.md`)!, /factory: 2 builds/);
+});
+
+test("a long list of uncommitted files is cut", async (t) => {
+  const { repo } = setUp(t, { maxRounds: 1 });
+  const { agent } = fakeAgent({ round: async (job) => (Array.from({ length: 40 }, (_, i) => write(job.worktree, `file-number-${i}`, "")), PASS) });
+  const closing = await run(repo, agent);
+  assert.equal(closing.slice(closing.indexOf("?? ")).length, 300);
+});
+
+test("what ci, a reviewer or the ship session leaves never ships and is never blamed on the builder", async (t) => {
+  // Each ci run leaves an untracked file and a changed tracked one.
+  const { repo, onOrigin } = setUp(t, { ci: [ci("f.writeFileSync('ci.txt','x');f.writeFileSync('README.md','ci')")] });
+  const base = fakeAgent();
+  let reviews = 0;
+  const { agent } = fakeAgent({
+    round: async (job) => (assert.equal(git(job.worktree, "status", "--short"), ""), base.agent.round(job)),
+    review: async (job) => {
+      if (job.reviewer !== "code-review") return { status: "done", findings: [] };
+      write(job.worktree, "review.txt", "x");
+      return { status: "done", findings: ++reviews === 1 ? [finding()] : [] };
+    },
+    ship: async (job) => (write(job.worktree, "ship.txt", "x"), base.agent.ship(job)),
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.equal(builds(base.calls).length, 2);
+  for (const path of ["ci.txt", "review.txt", "ship.txt"]) assert.equal(onOrigin(path), null, path);
+  assert.equal(onOrigin("README.md"), "seed");
+  assertClean(repo, "011-a", false);
+});
+
+test("a stuck item's uncommitted work stays in its worktree without blocking the next item, and a requeue carries on from it", async (t) => {
+  const { repo, onOrigin, pushElsewhere } = setUp(t);
+  const asks = fakeAgent({ round: async (job) => (write(job.worktree, "notes.md", "n\n"), { status: "needs-approval", cause: "no" }) });
+  assert.equal(await run(repo, asks.agent), "011-a stuck at build: no");
+  assert.equal(existsSync(join(repo, ".zunft/state/011-a.json")), false);
+  assert.ok(git(repo, "branch", "--list", "factory/011-a"));
+  assert.equal(await run(repo, fakeAgent().agent, { auto: true }), "queue empty");
+  pushElsewhere(".brain/queue/011-a.md", item("Build A"));
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  assert.equal(onOrigin("notes.md"), "n", "the next builder committed it");
+  assertClean(repo, "011-a", false);
+});
+
+test("an item stuck on red ci can be requeued: its own red branch is no red baseline", async (t) => {
+  const { repo, pushElsewhere } = setUp(t, { ci: [ci("process.exit(f.existsSync('src')&&!f.existsSync('ok')?1:0)")], maxRounds: 1 });
+  assert.match(await run(repo, fakeAgent().agent), /^011-a stuck at build: 1 builds and still not green/);
+  pushElsewhere(".brain/queue/011-a.md", item("Build A"));
+  assert.match(await run(repo, fakeAgent({ round: async (job) => (commit(job.worktree, "ok"), PASS) }).agent), /^011-a shipped/);
+});
+
+test("an item stuck at ship leaves its branch at the builder's commits and no worktree, and can be requeued", async (t) => {
+  // Red only on the ship commit, the first to hold a journal, until main holds `ok`.
+  const { repo, onOrigin, pushElsewhere } = setUp(t, { ci: [ci("if(f.existsSync('.brain/journal')&&!f.existsSync('ok')){f.writeFileSync('out.txt','1');process.exit(1)}")] });
+  assert.match(await run(repo, fakeAgent().agent), /^011-a stuck at ship: CI failed/);
+  assert.equal(git(repo, "log", "-1", "--format=%s", "factory/011-a"), "build 1");
+  assertClean(repo, "011-a", true);
+  pushElsewhere("ok", "1");
+  pushElsewhere(".brain/queue/011-a.md", item("Build A"));
+  assert.match(await run(repo, fakeAgent({ round: async () => PASS }).agent), /^011-a shipped/);
+  assert.ok(onOrigin("src/011-a-1.ts"));
+});
+
+test("a failed ship puts the worktree back on its branch, clean", async (t) => {
+  const { repo } = setUp(t, { ci: [ci("process.exit(f.existsSync('.brain/journal')?1:0)")] });
+  const wt = join(repo, ".zunft/state/worktrees/011-a");
+  // Killed right after the failed ship, before stuck removes the worktree.
+  const killed: Git = { ...gitOps, removeWorktree: async () => Promise.reject(new Error("killed")) };
+  await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, killed), /^Error: killed$/);
+  assert.equal(git(wt, "branch", "--show-current"), "factory/011-a");
+  assert.equal(git(wt, "status", "--short"), "");
+});
+
+test("a red baseline that leaves a file still ends with its message, and main's repair is seen on the next start", async (t) => {
+  const { repo, pushElsewhere } = setUp(t, { ci: [ci("if(!f.existsSync('ok')){f.writeFileSync('out.txt','1');process.exit(1)}")] });
+  await assert.rejects(run(repo, fakeAgent().agent), /^Error: red baseline: CI failed/);
+  assertClean(repo, "011-a", false);
+  pushElsewhere("ok", "1");
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+});
+
+test("a kept clean worktree without work of its own moves up to main before the baseline", async (t) => {
+  const { repo, pushElsewhere } = setUp(t, { ci: [ci("process.exit(f.existsSync('ok')?0:1)")] });
+  git(repo, "worktree", "add", "-q", "-b", "factory/011-a", join(repo, ".zunft/state/worktrees/011-a"), "origin/main");
+  pushElsewhere("ok", "1");
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+});
+
+test("follow-ups of every review are filed at the ship", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  let reviews = 0;
+  const { agent } = fakeAgent({
+    review: async (job) => ({ status: "done", findings: job.reviewer === "code-review" && ++reviews === 1 ? [finding(), finding({ tag: "follow-up", summary: "the retry has no cap" })] : [] }),
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.match(onOrigin(".brain/backlog.md")!, /the retry has no cap/);
+});
+
+test("only the commit the reviewers started on ships, whatever a reviewer or the ship session commits", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const { agent } = fakeAgent({
+    review: async (job) => (job.reviewer === "code-review" && commit(job.worktree, "by-reviewer.ts"), { status: "done", findings: [] }),
+    ship: async (job) => (commit(job.worktree, "by-ship.ts"), fakeAgent().agent.ship(job)),
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.ok(onOrigin("src/011-a-1.ts"));
+  assert.equal(onOrigin("by-reviewer.ts"), null);
+  assert.equal(onOrigin("by-ship.ts"), null);
+});
+
+test("a push that lands but reports an error is a ship, told to the tracker once", async (t) => {
+  const { repo, log } = setUp(t);
+  // Two commits on one file: replayed onto their own squash, they conflict.
+  const { agent } = fakeAgent({ round: async (job) => (commit(job.worktree, "README.md", "one\n"), commit(job.worktree, "README.md", "two\n"), PASS) });
+  const told: string[] = [];
+  const tracker: Tracker = { ...backlog, markShipped: async (_d, i) => void told.push(i.name) };
+  const dropped = once("push", async (dir) => (await gitOps.push(dir), false));
+  assert.match(await run(repo, agent, { item: "011-a" }, dropped, tracker), /^011-a shipped/);
+  assert.deepEqual(log(), ["Build A"]);
+  assert.deepEqual(told, ["011-a"]);
+});
+
+test("a reviewer's usage pause waits for the other reviewer to end", async (t) => {
+  const { repo } = setUp(t);
+  let ended = false;
+  const { agent } = fakeAgent({
+    review: async (job) => {
+      if (job.reviewer === "code-review") throw new Paused("paused: usage");
+      await new Promise((r) => setTimeout(r, 50));
+      ended = true;
+      return { status: "done", findings: [] };
+    },
+  });
+  await assert.rejects(run(repo, agent), (e) => e instanceof Paused && e.message === "paused: usage");
+  assert.ok(ended);
+  assert.deepEqual(JSON.parse(readFileSync(join(repo, ".zunft/state/011-a.json"), "utf8")).at, { step: "review" });
+});
+
+test("a ship killed in its rebase ships one commit on the next run", async (t) => {
+  const { repo, log, onOrigin, pushElsewhere } = setUp(t);
+  const { agent } = fakeAgent({ review: async (job) => (job.reviewer === "code-review" && pushElsewhere("other.md", "x\n"), { status: "done", findings: [] }) });
+  const killed = once("rebase", async (dir) => {
+    // What a kill leaves: a rebase stopped halfway.
+    assert.throws(() => git(dir, "rebase", "-q", "--exec", "git definitely-not-a-git-command", "origin/main"));
+    throw new Error("killed in the rebase");
+  });
+  await assert.rejects(run(repo, agent, { item: "011-a" }, killed), /killed in the rebase/);
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(log().filter((s) => !s.startsWith("elsewhere")), ["Build A"]);
+  assert.ok(onOrigin("src/011-a-1.ts"));
+});
+
+test("a ship killed after its journal write ships one journal entry on the next run", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const killed = once("addAll", async () => {
+    throw new Error("killed before the add");
+  });
+  await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, killed), /killed before the add/);
+  const again = fakeAgent({ ship: async () => ({ commitSubject: "Build A", commitBody: "", learned: "Put otherwise." }) });
+  assert.match(await run(repo, again.agent), /^011-a shipped/);
+  assert.equal(onOrigin(`.brain/journal/${TODAY}.md`), `# ${TODAY}\n\n## Build A\nPut otherwise.\nfactory: 1 builds, shipped`);
+});
+
+test("an item withdrawn from main while in flight is stuck without a note, keeping its branch, at every step", async (t) => {
+  const dies = async () => {
+    throw new Error("the agent died");
+  };
+  const dying: [string, Partial<Agent>][] = [
+    ["build", { round: async (job) => (await fakeAgent().agent.round(job), dies()) }],
+    ["review", { review: dies }],
+    ["ship", { ship: dies }],
+  ];
+  for (const [step, over] of dying) {
+    const { repo, log, removeElsewhere } = setUp(t);
+    await assert.rejects(run(repo, fakeAgent(over).agent), /the agent died/);
+    removeElsewhere(".brain/queue/011-a.md");
+    const { agent, calls } = fakeAgent();
+    assert.equal(await run(repo, agent), `011-a stuck at ${step}: its queue file is gone from origin/main`);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(log(), ["elsewhere: removed .brain/queue/011-a.md"]);
+    assertClean(repo, "011-a", true);
+  }
 });

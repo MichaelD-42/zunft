@@ -25,7 +25,7 @@ type Call<K extends Kind> = {
   name: string;
   cwd: string;
   prompt: string;
-  /** The builder resumes its session and may write; everyone else gets no write tools. */
+  /** Runs in the builder's session, which the next such call resumes. */
   builder: boolean;
   watch: Watch;
   ctx: Ctx;
@@ -64,7 +64,8 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
       cwd: c.cwd,
       outputFormat: { type: "json_schema", schema: schema(c.kind) },
       hooks: hooks(c.ctx),
-      ...(c.builder ? {} : { disallowedTools: READ_ONLY }),
+      // Only a build may write: what a reviewer or the ship session changes was never reviewed.
+      ...(c.kind === "round" ? {} : { disallowedTools: READ_ONLY }),
       ...(resume ? { resume } : {}),
     };
     let started = false;
