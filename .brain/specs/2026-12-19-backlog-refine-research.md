@@ -1,6 +1,6 @@
 # Research for 0.7.0: backlog and refine
 
-Input for refining 0.7.0, not a design. Gathered on 2026-12-19. Decided so far, by the user on the same day: 0.7.0 is about the backlog and refine, and dependencies between queue items are part of it (candidate 4). Building several items at once is not.
+Input for refining 0.7.0, not a design. Gathered on 2026-12-19. Decided so far, by the user on the same day: 0.7.0 is about the backlog and refine, and dependencies between queue items are part of it (candidate 4). Building several items at once is not. Pocock's main flow stays the frame for zunft as a whole: grill-with-docs, to-spec, to-tickets, implement, code-review, pr where a repo uses pull requests, retro. Refine covers the first three and the factory the next two; nothing covers retro yet.
 
 ## What our own history shows
 
