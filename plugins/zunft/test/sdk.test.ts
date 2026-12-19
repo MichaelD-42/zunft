@@ -145,7 +145,7 @@ test("every call runs in the worktree with its report's schema and the deny list
   assert.ok(seen[2].prompt.startsWith("012-x "), "the ship call names the item");
 });
 
-test("the builder's session gets the builder rules after Claude Code's own system prompt, on every call; a reviewer's does not", async (t) => {
+test("every session gets Claude Code's own system prompt, the builder's with the builder rules after it, on every call", async (t) => {
   const s = setUp(t);
   const { query, seen } = fakeQuery(["round", "round", "review", "resume-gone", "fresh-round"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
@@ -153,8 +153,9 @@ test("the builder's session gets the builder rules after Claude Code's own syste
   await agent.round({ ...s.job, findings: [finding], rejected: null });
   await agent.review({ ...s.job, reviewer: "code-review", from: "abc" });
   await agent.round({ ...s.job, ...round });
-  const rules = { type: "preset", preset: "claude_code", append: BUILDER_RULES };
-  assert.deepEqual(seen.map((c) => c.options.systemPrompt), [rules, rules, undefined, rules, rules]);
+  const preset = { type: "preset", preset: "claude_code" };
+  const rules = { ...preset, append: BUILDER_RULES };
+  assert.deepEqual(seen.map((c) => c.options.systemPrompt), [rules, rules, preset, rules, rules]);
 });
 
 test("a reviewer runs its skill on the range through the Skill tool; its findings carry its name; a failed call is reviewer failed", async (t) => {

@@ -65,9 +65,9 @@ test("build: open findings stay open through a red rebuild", () => {
   assert.deepEqual(go(BUILD, built("fail"), h({ open })).history.open, open);
 });
 
-test("review -> ship: no fix finding, with the reviewed commit; Minor findings are dropped", () => {
+test("review -> ship: no fix finding, with the reviewed commit; Minor follow-ups are dropped", () => {
   const follow = finding({ tag: "follow-up", summary: "rename it" });
-  const d = go({ step: "review" }, { reports: [done(follow, finding({ severity: "Minor" }), finding({ severity: "Minor", tag: "follow-up" }))], commit: "c0ffee" }, h({ open: [finding()] }));
+  const d = go({ step: "review" }, { reports: [done(follow, finding({ severity: "Minor", tag: "follow-up" }))], commit: "c0ffee" }, h({ open: [finding()] }));
   assert.deepEqual(d.at, { step: "ship", commit: "c0ffee" });
   assert.deepEqual(d.history.open, []);
   assert.deepEqual(d.history.followUps, [follow]);
@@ -81,12 +81,13 @@ test("follow-ups add up over the item's reviews, without exact repeats", () => {
   assert.deepEqual(d.history.followUps, [older, ...near]);
 });
 
-test("review -> build: Critical or Important fix findings, from every reviewer, open", () => {
+test("review -> build: fix findings of any severity, from every reviewer, open", () => {
   const a = finding();
   const b = finding({ reviewer: "mattpocock-skills:code-review", severity: "Critical", line: 9 });
-  const d = go({ step: "review" }, { reports: [done(a), { reviewer: b.reviewer, report: { status: "done", findings: [b] } }], commit: "c0ffee" }, h({ rounds: 1 }));
+  const c = finding({ severity: "Minor", summary: "no test" });
+  const d = go({ step: "review" }, { reports: [done(a, c), { reviewer: b.reviewer, report: { status: "done", findings: [b] } }], commit: "c0ffee" }, h({ rounds: 1 }));
   assert.deepEqual(d.at, { step: "build", rejected: null });
-  assert.deepEqual(d.history.open, [a, b]);
+  assert.deepEqual(d.history.open, [a, c, b]);
 });
 
 test("review -> build: a pass with fixes and follow-ups opens the fixes and keeps only the follow-ups", () => {

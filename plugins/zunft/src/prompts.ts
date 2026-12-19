@@ -64,14 +64,16 @@ export function review(job: { item: Item; reviewer: string; from: string }): str
       "Critical, Important or Minor that means the same, never raised or lowered; a grade with no such equivalent, " +
       "such as pre-existing, is Minor.",
     "Tag a finding fix when it is one of these, and follow-up otherwise:\n" +
-      "- it breaks the item's done-when, its spec, a recorded decision, a rubric or, outside a Markdown (.md) file, a principle;\n" +
+      "- it breaks the item's done-when or its spec;\n" +
       "- new or changed logic, or a bug fix, has no test that would fail without it;\n" +
       "- a feature, option or refactoring the item did not ask for;\n" +
       "- a document the change makes wrong, .md files included;\n" +
       "- code that could be simpler, only where you name the simpler version and it does the same job, such as a helper " +
       "the repo already has;\n" +
-      "- any Critical finding.",
-    "So these are follow-up: a vaguer remark on complexity, and the wording or style of a document. A trivial change (a " +
+      "- it is Critical or Important and breaks a recorded decision, a rubric or, outside a Markdown (.md) file, a principle;\n" +
+      "- any other Critical finding.",
+    "These are always follow-up, a Critical one too: a problem from before the change that the item was not meant to " +
+      "solve, a vaguer remark on complexity, and the wording or style of a document. A trivial change (a " +
       "typo, a renamed label, a moved constant) needs no test: a missing one is follow-up, if you report it at all.",
     "Similar code in two slices (code grouped by feature) may stay when it can change for different reasons; a rule that " +
       "must always match, such as a price calculation or a permission check, belongs in one shared place.",

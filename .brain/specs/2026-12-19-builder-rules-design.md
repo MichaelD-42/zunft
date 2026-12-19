@@ -1,6 +1,6 @@
 # Builder and reviewer rules, plugin set-up and the release run
 
-Settled with the user on 2026-12-19, in four rounds of questions, for plugin 0.6.0. The loop's steps, edges, cap, report formats and config keys stay as `2026-12-18-simple-loop-design.md` has them.
+Settled with the user on 2026-12-19, in four rounds of questions, for plugin 0.6.0. The loop's steps, cap, report formats and config keys stay as `2026-12-18-simple-loop-design.md` has them.
 
 ## Why
 
@@ -28,6 +28,10 @@ The program does not check that a skill was loaded.
 ## Reviewers
 
 Their prompt carries the same bar, so that they do not send back what the builder was allowed to leave out. Tagged `fix`: new or changed logic or a bug fix without a test that would fail without it; a feature, option or refactoring the item did not ask for; a document the change makes wrong, `.md` files included; code that could be simpler, only where the reviewer names the simpler version and it does the same job, such as a helper the repo already has. A vaguer remark on complexity stays `follow-up`. Wording and style of a document stay `follow-up`, and so does a missing test for a trivial change, if it is reported at all. The severity stays the skill's.
+
+A finding tagged `fix` goes back whatever its severity; only a Minor `follow-up` is dropped. So that small nits do not use up the builds, a Minor finding is `fix` only when it breaks the item's done-when or spec, or is one of the four kinds above. Against a recorded decision, a rubric or a principle alone it is `follow-up`. A problem from before the change is always `follow-up`, a Critical one too, unless the item was meant to solve it.
+
+Their sessions get the `claude_code` preset as well, without the append: the skills they run are written for a normal Claude Code session, and the SDK sends an empty system prompt where `systemPrompt` is left out.
 
 ## Start check
 

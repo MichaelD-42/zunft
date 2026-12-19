@@ -7,7 +7,7 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 ## The four steps
 
 - **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass` and left nothing uncommitted, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, and a last look over the diff for what can go.
-- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. They tag a finding `fix` when the change breaks what the item asked for or adds what it did not, lacks a test it needs, leaves a document wrong, or has a simpler version the reviewer names. The rest is `follow-up`.
+- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. They tag a finding `fix` when the change breaks what the item asked for or adds what it did not, lacks a test it needs, leaves a document wrong, or has a simpler version the reviewer names. A decision, rubric or principle alone makes a `fix` only from Important up. The rest is `follow-up`; a Minor one is dropped.
 - **ship:** the commits the reviewers read, and nothing added since, become one commit on top of `origin/main`, with the journal entry and the follow-ups of all its reviews. The `ci` commands run again on it before the push.
 - **stuck:** the source tracker gets a note with the reason and the branch, and the item leaves the queue. A person decides what happens next.
 
@@ -16,7 +16,7 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 | build | build | the builder did not report `pass` or left work uncommitted, or CI is red |
 | build | review | `pass` and CI is green |
 | build | stuck | the builder reports `needs-approval`, or the last allowed build failed |
-| review | build | a Critical or Important finding is tagged `fix` |
+| review | build | a finding is tagged `fix`, whatever its severity |
 | review | ship | no such finding |
 | review | stuck | a reviewer failed twice, or there are `fix` findings and no build is left |
 | ship | stuck | the rebase conflicts, CI is red, the diff holds a credential, or the push fails |

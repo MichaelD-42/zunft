@@ -47,7 +47,8 @@ const to = (at: At | null, history: History): Decision => ({ at, history });
 const stuck = (h: History, kind: WhyKind, step: Step, text: string): Decision => to({ step: "stuck", why: { kind, step, text } }, h);
 const end = (h: History, closing: string): Decision => to(null, { ...h, closing });
 
-const counts = (f: Finding) => f.severity !== "Minor";
+/** Only a Minor follow-up is dropped. */
+const counts = (f: Finding) => f.tag === "fix" || f.severity !== "Minor";
 const same = (a: Finding, b: Finding) => a.file === b.file && a.line === b.line && a.summary === b.summary;
 const cite = (fs: Finding[]) => fs.map((f) => `${f.file}:${f.line} ${f.summary} (${f.reviewer})`).join("; ");
 

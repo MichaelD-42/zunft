@@ -188,10 +188,10 @@ test("review findings go back to the builder, and the next review reads the whol
   assert.match(onOrigin(`.brain/journal/${TODAY}.md`)!, /factory: 2 builds, shipped$/);
 });
 
-test("Minor findings and follow-ups send nothing back", async (t) => {
+test("follow-ups send nothing back", async (t) => {
   const { repo } = setUp(t);
   const { agent, calls } = fakeAgent({
-    review: async () => ({ status: "done", findings: [finding({ severity: "Minor" }), finding({ tag: "follow-up" })] }),
+    review: async () => ({ status: "done", findings: [finding({ severity: "Minor", tag: "follow-up" }), finding({ tag: "follow-up" })] }),
   });
   assert.match(await run(repo, agent), /shipped/);
   assert.equal(builds(calls).length, 1);
