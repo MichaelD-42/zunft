@@ -503,13 +503,12 @@ test("a crash after pushing an item whose queue file someone else removed still 
 test("a ship replayed after the builder merged a main without the queue file finishes, telling no tracker", async (t) => {
   const { repo, removeElsewhere } = setUp(t);
   const { agent } = fakeAgent({
-    review: async (job) => {
-      if (job.reviewer === "code-review") {
-        removeElsewhere(".brain/queue/011-a.md");
-        git(job.worktree, "fetch", "-q", "origin");
-        git(job.worktree, "merge", "-q", "--no-edit", "origin/main");
-      }
-      return { status: "done", findings: [] };
+    round: async (job) => {
+      commit(job.worktree, "src/w.ts");
+      removeElsewhere(".brain/queue/011-a.md");
+      git(job.worktree, "fetch", "-q", "origin");
+      git(job.worktree, "merge", "-q", "--no-edit", "origin/main");
+      return PASS;
     },
   });
   let crash = true;
@@ -649,6 +648,7 @@ test("a push that reports success but leaves origin/main without the commit is s
   const summary = await main({ agent: fakeAgent().agent, git: lying, tracker, repo, today: () => TODAY }, { item: "011-a" });
   assert.match(summary, /^011-a stuck at ship: pushed [0-9a-f]+ is missing from origin\/main$/);
   assert.deepEqual(shipped, []);
+  assertClean(repo, "011-a", true);
 });
 
 
@@ -1176,4 +1176,106 @@ test("a checkout of main that a killed run left, in whatever state, stops no lat
     assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
     assertClean(repo, "011-a", false);
   }
+});
+
+test("a build that passes off its branch is rejected, and its commits ship once they are on the branch", async (t) => {
+  for (const off of [["--detach"], ["-b", "feat/mine"]]) {
+    const { repo, onOrigin } = setUp(t);
+    const told: (string | null)[] = [];
+    const { agent } = fakeAgent({
+      round: async (job) => {
+        told.push(job.rejected);
+        if (told.length > 1) git(job.worktree, "checkout", "-q", "-B", "factory/011-a");
+        else (git(job.worktree, "checkout", "-q", ...off), commit(job.worktree, "src/off.ts"));
+        return PASS;
+      },
+    });
+    assert.match(await run(repo, agent), /^011-a shipped/);
+    assert.deepEqual(told, [null, "the worktree is not on factory/011-a: put your commits on that branch and check it out"]);
+    assert.ok(onOrigin("src/off.ts"));
+  }
+});
+
+test("a stuck item's commits made off its branch stay in its worktree, which the note names, and a requeue carries on there", async (t) => {
+  const { repo, onOrigin, pushElsewhere } = setUp(t);
+  const wt = join(repo, ".zunft/state/worktrees/011-a");
+  const { agent } = fakeAgent({ round: async (job) => (git(job.worktree, "checkout", "-q", "--detach"), commit(job.worktree, "src/off.ts"), { status: "needs-approval", cause: "no" }) });
+  const why = "no; commits off the branch are in .zunft/state/worktrees/011-a";
+  assert.equal(await run(repo, agent), `011-a stuck at build: ${why}`);
+  assert.ok(onOrigin(".brain/backlog.md")!.includes(`(stuck: ${why}; branch factory/011-a)`));
+  assert.ok(onOrigin(`.brain/journal/${TODAY}.md`)!.includes(`011-a stuck at build: ${why}\n`));
+  assert.ok(existsSync(join(wt, "src/off.ts")));
+  pushElsewhere(".brain/queue/011-a.md", item("Build A"));
+  assert.match(await run(repo, fakeAgent({ round: async (job) => (git(job.worktree, "checkout", "-q", "-B", "factory/011-a"), PASS) }).agent), /^011-a shipped/);
+  assert.ok(onOrigin("src/off.ts"));
+  assertClean(repo, "011-a", false);
+});
+
+test("a stuck item whose worktree stands elsewhere, with nothing only there, leaves no worktree", async (t) => {
+  for (const where of ["origin/main", "factory/011-a"]) {
+    const { repo, onOrigin, pushElsewhere } = setUp(t);
+    const { agent } = fakeAgent({
+      round: async (job) => {
+        commit(job.worktree, "src/w.ts");
+        pushElsewhere("other.md", "x\n");
+        git(job.worktree, "fetch", "-q", "origin");
+        git(job.worktree, "checkout", "-q", "--detach", where);
+        return { status: "needs-approval", cause: "no" };
+      },
+    });
+    assert.equal(await run(repo, agent), "011-a stuck at build: no");
+    assert.match(onOrigin(".brain/backlog.md")!, /\(stuck: no; branch factory\/011-a\)/);
+    assertClean(repo, "011-a", true);
+  }
+});
+
+test("a reviewer that moves the worktree or the branch changes nothing for the next build", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const base = fakeAgent();
+  const seen: boolean[] = [];
+  let reviews = 0;
+  const { agent } = fakeAgent({
+    round: async (job) => {
+      seen.push(existsSync(join(job.worktree, "src/011-a-1.ts")));
+      assert.equal(git(job.worktree, "branch", "--show-current"), "factory/011-a");
+      assert.equal(existsSync(join(job.worktree, "by-reviewer.ts")), false);
+      return base.agent.round(job);
+    },
+    review: async (job) => {
+      if (job.reviewer !== "code-review") return { status: "done", findings: [] };
+      commit(job.worktree, "by-reviewer.ts");
+      git(job.worktree, "checkout", "-q", job.from);
+      return { status: "done", findings: ++reviews === 1 ? [finding()] : [] };
+    },
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(seen, [false, true]);
+  for (const path of ["src/011-a-1.ts", "src/011-a-2.ts"]) assert.ok(onOrigin(path), path);
+});
+
+test("a review cut off with the worktree moved reviews and ships the branch on the next run", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  await assert.rejects(run(repo, fakeAgent({ review: async () => Promise.reject(new Paused("paused: usage")) }).agent), Paused);
+  git(join(repo, ".zunft/state/worktrees/011-a"), "checkout", "-q", "--detach", "origin/main"); // what a reviewer killed at the base leaves
+  const { agent } = fakeAgent({ review: async (job) => (assert.ok(existsSync(join(job.worktree, "src/011-a-1.ts"))), { status: "done", findings: [] }) });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.ok(onOrigin("src/011-a-1.ts"));
+});
+
+test("a baseline killed halfway runs again on the next start, whatever it left in the worktree", async (t) => {
+  const { repo } = setUp(t, { ci: [ci("f.writeFileSync('report.txt','x');f.writeFileSync('README.md','ci');process.exit(1)")] });
+  const killed = once("discard", async () => Promise.reject(new Error("killed in the baseline")));
+  const { agent, calls } = fakeAgent();
+  await assert.rejects(run(repo, agent, { item: "011-a" }, killed), /killed in the baseline/);
+  await assert.rejects(run(repo, agent), /^Error: red baseline: CI failed/);
+  assert.deepEqual(calls, [], "no build ran on a red main");
+  assertClean(repo, "011-a", false);
+  assert.deepEqual(readdirSync(join(repo, ".zunft/state")), ["worktrees"]);
+});
+
+test("a stuck item whose worktree the builder broke is noted without a claim about commits", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const { agent } = fakeAgent({ round: async (job) => (rmSync(join(job.worktree, ".git")), { status: "needs-approval", cause: "no" }) });
+  assert.equal(await run(repo, agent), "011-a stuck at build: no");
+  assert.match(onOrigin(".brain/backlog.md")!, /\(stuck: no; branch factory\/011-a\)/);
 });

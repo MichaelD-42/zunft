@@ -2,7 +2,7 @@
 // routed by route.ts, with its state written before every step. Only this program runs git; agents build, review and
 // write the ship commit's message through the Agent port.
 import { existsSync } from "node:fs";
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Agent, Job, ShipReport, Watch } from "./agent.ts";
 import { addJournal } from "./brain.ts";
@@ -160,12 +160,19 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   }
   await openWorktree(r);
   const wt = worktree(r);
+  const baseline = join(r.dir, `${item.name}.baseline`);
+  if (existsSync(baseline)) await r.git.discard(wt); // what a killed baseline's CI left is no earlier work
   // A requeued item carries on from its earlier work, committed or not, which may be what is red.
   const untouched = !(await r.git.uncommitted(wt)) && (await r.git.isAncestor(wt, "HEAD", "origin/main"));
   // A kept worktree may be behind: judge main as it is now.
   if (untouched) await r.git.run(wt, "merge", "-q", "--ff-only", "origin/main");
   // A defect item is built on a red suite: the red suite is the defect.
-  const red = untouched && item.kind !== "defect" ? await runCi(r) : null;
+  let red: string | null = null;
+  if (untouched && item.kind !== "defect") {
+    await writeFile(baseline, "");
+    red = await runCi(r);
+  }
+  await rm(baseline, { force: true });
   if (red) {
     await close(r, false);
     throw new Error(`red baseline: ${red}`);
@@ -193,13 +200,20 @@ async function build(r: Run, at: At & { step: "build" }): Promise<Decision> {
   const report = await r.agent.round({ ...job(r), findings: r.h.open, rejected: at.rejected });
   // A build that does not pass is not checked: it goes back to the builder either way.
   if (report.status !== "pass") return route(r, at, { report, ci: null });
-  // The reviewers read commits only, so work left out of them would be lost or ship unread.
+  return route(r, at, { report, ci: (await unseen(r)) ?? (await runCi(r)) });
+}
+
+/** The reviewers read the branch's commits only, so work outside them would be lost or ship unread. Null when there is none. */
+async function unseen(r: Run): Promise<string | null> {
   const left = oneLine(await r.git.uncommitted(worktree(r)));
-  return route(r, at, { report, ci: left ? `uncommitted work, commit or remove it: ${left.slice(0, 300)}` : await runCi(r) });
+  if (left) return `uncommitted work, commit or remove it: ${left.slice(0, 300)}`;
+  if ((await r.git.run(worktree(r), "branch", "--show-current")) === branch(r)) return null;
+  return `the worktree is not on ${branch(r)}: put your commits on that branch and check it out`;
 }
 
 /** Each reviewer once more when its report is missing or off its schema; a second failure stands. */
 async function review(r: Run, at: At & { step: "review" }): Promise<Decision> {
+  await checkout(r, branch(r)); // a review killed halfway may have moved the worktree
   const commit = await r.git.head(worktree(r));
   const from = await r.git.run(worktree(r), "merge-base", "origin/main", commit);
   const once = (reviewer: string) => r.agent.review({ ...job(r), reviewer, from });
@@ -210,11 +224,11 @@ async function review(r: Run, at: At & { step: "review" }): Promise<Decision> {
       return { reviewer, report: first.status === "done" ? first : await once(reviewer) };
     }),
   );
+  await checkout(r, "-B", branch(r), commit); // whatever a reviewer left, committed or checked out, is not the builder's
   const reports: Reviews = settled.map((s) => {
     if (s.status === "rejected") throw s.reason;
     return s.value;
   });
-  await r.git.discard(worktree(r)); // what a reviewer left is not the builder's to commit
   return route(r, at, { reports, commit });
 }
 
@@ -240,7 +254,7 @@ async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
     const it = text === null ? null : parseItem(r.h.name, text);
     // Stryker disable next-line StringLiteral: this queue file parsed at pick, from the same commit
     if (it && !("error" in it)) await r.tracker.markShipped(wt, it, sha);
-    await checkout(r, "--detach", branch(r)); // as after a ship: a worktree reopened on the branch would keep close from deleting it
+    await checkout(r, "--detach"); // as after a ship: a worktree reopened on the branch would keep close from deleting it
     // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
     return { kind: "pushed", sha, onOrigin: true };
   }
@@ -253,6 +267,7 @@ async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
     const pushed = await r.git.push(wt);
     // A push can land and still report an error, when the connection drops: origin/main decides.
     const outcome = await landed(r, it);
+    if (pushed && !outcome.onOrigin) await checkout(r, branch(r)); // stuck, as after a failure
     if (pushed || outcome.onOrigin) return outcome;
   }
   return failed(r, `push rejected ${PUSH_ATTEMPTS} times`);
@@ -264,7 +279,7 @@ async function failed(r: Run, reason: string): Promise<Outcomes["ship"]> {
   return { kind: "failed", reason };
 }
 
-/** Checks `ref` out clean, a commit on a detached HEAD, whatever a killed or failed ship left: a rebase in progress, staged or half-written files. */
+/** Checks `ref` out clean, a commit on a detached HEAD, whatever a reviewer or a killed or failed ship left: a rebase in progress, staged or half-written files. */
 async function checkout(r: Run, ...ref: string[]): Promise<void> {
   const wt = worktree(r);
   await r.git.run(wt, "rebase", "--quit").catch(() => undefined); // an error when none is in progress
@@ -301,31 +316,41 @@ async function landed(r: Run, it: Item) {
   return { kind: "pushed" as const, sha, onOrigin };
 }
 
+/**
+ * Removes the item's worktree unless that loses work: git refuses one with uncommitted files, and one whose commits are
+ * on neither the item's branch nor main stays too. True when it stays for such commits.
+ */
+async function removeWorktree(r: Run): Promise<boolean> {
+  const on = (ref: string) => r.git.isAncestor(worktree(r), "HEAD", ref);
+  const strays = existsSync(join(worktree(r), ".git")) && !(await on(branch(r))) && !(await on("origin/main"));
+  if (!strays) await r.git.removeWorktree(r.repo, worktree(r));
+  return strays;
+}
+
 async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
-  await r.git.removeWorktree(r.repo, worktree(r)); // the branch stays; a missing worktree is no error
+  const strays = await removeWorktree(r); // the branch stays
   const { item } = r;
+  const why = strays ? { ...at.why, text: `${at.why.text}; commits off the branch are in .zunft/state/worktrees/${r.h.name}` } : at.why;
   // Gone from main: the note's own push removed the queue file before a crash, or someone did. No second note.
   if (item !== null) {
-    const { why } = at;
     await onMain(r, `Stuck: ${r.h.name}`, async (d) => {
       await r.tracker.markStuck(d, item, oneLine(why.text));
       const title = loaded(r)?.title ?? r.h.name;
       await addJournal(d, r.today(), title, `${r.h.name} stuck at ${why.step}: ${oneLine(why.text)}`, factoryLine(r.h, `stuck at ${why.step}`));
     });
   }
-  return route(r, at, {});
+  return route(r, { ...at, why }, {});
 }
 
 /**
  * Removes the worktree and the state file; the branch too when it shipped, or holds nothing beyond main. A shipped
  * worktree is detached on the ship commit, so its branch goes first: a crash before the worktree's removal replays the
- * ship, which finds the commit on main. A worktree with uncommitted work refuses removal: it stays with its branch, for
- * a requeue to carry on from.
+ * ship, which finds the commit on main. A worktree that holds work stays with its branch, for a requeue to carry on from.
  */
 async function close(r: Run, shipped: boolean): Promise<void> {
   const b = branch(r);
   if (shipped && (await r.git.hasBranch(r.repo, b))) await r.git.deleteBranch(r.repo, b);
-  await r.git.removeWorktree(r.repo, worktree(r));
+  await removeWorktree(r);
   // False for a branch that is gone.
   if (!existsSync(worktree(r)) && (await r.git.isAncestor(r.repo, b, "origin/main"))) await r.git.deleteBranch(r.repo, b);
   await rm(join(r.dir, `${r.h.name}.json`), { force: true });
