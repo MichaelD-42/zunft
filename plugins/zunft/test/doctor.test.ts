@@ -39,12 +39,12 @@ const ALL_OK = [
   "ok ci commands in .zunft/config.json: npm ci, npm test",
   "ok gh on PATH",
   "ok mattpocock-skills, ponytail enabled in the Claude Code settings",
-  "ok mattpocock-skills 1.3.1, ponytail 5.4.0 as tested",
+  "ok mattpocock-skills 1.3.1, ponytail 5.3.3 as tested",
   "ok auth from Claude Code login",
 ];
 
-test("the pins are mattpocock-skills 1.3.1 and ponytail 5.4.0", () => {
-  assert.deepEqual(TESTED, { "mattpocock-skills": "1.3.1", ponytail: "5.4.0" });
+test("the pins are mattpocock-skills 1.3.1 and ponytail 5.3.3", () => {
+  assert.deepEqual(TESTED, { "mattpocock-skills": "1.3.1", ponytail: "5.3.3" });
 });
 
 test("a ready repo and home give six ok lines in order", async (t) => {
@@ -136,31 +136,31 @@ test("plugins: no settings, or malformed ones, leave both missing without an err
 
 test("versions: another version is changed, naming each; one at its pin is ok", async (t) => {
   const s = setup(t);
-  installed(s.home, { "ponytail@p": [{ version: "5.3.3" }] });
+  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }] });
   assert.equal(
     (await doctor(s.home, s.repo, s.env))[4],
-    "changed ponytail 5.3.3 (tested 5.4.0): read each release's changes, run a loop on it, then raise TESTED in doctor.ts",
+    "changed ponytail 5.4.0 (tested 5.3.3): read each release's changes, run a loop on it, then raise TESTED in doctor.ts",
   );
-  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }, { version: "5.5.0", projectPath: s.repo }], "mattpocock-skills@m": [{ version: "2.0.0" }] });
+  installed(s.home, { "ponytail@p": [{ version: "5.3.3" }, { version: "5.5.0", projectPath: s.repo }], "mattpocock-skills@m": [{ version: "2.0.0" }] });
   assert.equal(
     (await doctor(s.home, s.repo, s.env))[4],
-    "changed mattpocock-skills 2.0.0 (tested 1.3.1); ponytail 5.4.0, 5.5.0 (tested 5.4.0): read each release's changes, run a loop on it, then raise TESTED in doctor.ts",
+    "changed mattpocock-skills 2.0.0 (tested 1.3.1); ponytail 5.3.3, 5.5.0 (tested 5.3.3): read each release's changes, run a loop on it, then raise TESTED in doctor.ts",
   );
-  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }, { version: "9.9.9", projectPath: "/elsewhere" }] });
-  assert.equal((await doctor(s.home, s.repo, s.env))[4], "ok ponytail 5.4.0 as tested");
+  installed(s.home, { "ponytail@p": [{ version: "5.3.3" }, { version: "9.9.9", projectPath: "/elsewhere" }] });
+  assert.equal((await doctor(s.home, s.repo, s.env))[4], "ok ponytail 5.3.3 as tested");
 });
 
 test("versions: an install's project path is compared as a path, and one that is no string is not this repo's", async (t) => {
   const s = setup(t);
-  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }, { version: "5.5.0", projectPath: `${s.repo}/.claude/..` }, { version: "9.9.9", projectPath: 7 }] });
-  assert.match((await doctor(s.home, s.repo, s.env))[4], /^changed ponytail 5\.4\.0, 5\.5\.0 \(tested/);
+  installed(s.home, { "ponytail@p": [{ version: "5.3.3" }, { version: "5.5.0", projectPath: `${s.repo}/.claude/..` }, { version: "9.9.9", projectPath: 7 }] });
+  assert.match((await doctor(s.home, s.repo, s.env))[4], /^changed ponytail 5\.3\.3, 5\.5\.0 \(tested/);
 });
 
 test("versions: no file, or a malformed one, has no versions to compare", async (t) => {
   const s = setup(t);
   const want = "ok no plugin versions to compare";
   assert.equal((await doctor(temp(t), s.repo, s.env))[4], want);
-  for (const plugins of [null, [], { "ponytail@p": [{}] }, { "ponytail@p": [{ version: "5.4.0" }, {}] }, { "ponytail@p": null }, { "other@x": [{ version: "1.0.0" }] }]) {
+  for (const plugins of [null, [], { "ponytail@p": [{}] }, { "ponytail@p": [{ version: "5.3.3" }, {}] }, { "ponytail@p": null }, { "other@x": [{ version: "1.0.0" }] }]) {
     installed(s.home, plugins);
     assert.equal((await doctor(s.home, s.repo, s.env))[4], want, JSON.stringify(plugins));
   }

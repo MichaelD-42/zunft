@@ -6,7 +6,7 @@ import { parseConfig } from "./config.ts";
 import { gitOps } from "./git.ts";
 
 /** The versions the factory last ran a loop on: their skills' text is part of its protocol. */
-export const TESTED: Record<string, string> = { "mattpocock-skills": "1.3.1", ponytail: "5.4.0" };
+export const TESTED: Record<string, string> = { "mattpocock-skills": "1.3.1", ponytail: "5.3.3" };
 
 const line = (passed: boolean, what: string, fix: string) => (passed ? `ok ${what}` : `missing ${what}: ${fix}`);
 const succeeds = (repo: string, ...args: string[]) =>
