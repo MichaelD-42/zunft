@@ -20,7 +20,7 @@ const state: State = {
 
 const ITEM = "# Item A\nkind: feature\ndone when: x\nspec: s.md\n\nbody\n";
 
-const usage = (utilization: number) => JSON.stringify({ rateLimitType: "five_hour", utilization, resetsAt: 1797325200, status: "allowed_warning" });
+const usage = (utilization: number) => JSON.stringify({ five_hour: { utilization, resetsAt: 1797325200, status: "allowed_warning" } });
 
 /** A repo with states, a usage record past the config's threshold, the lock, a queue, a backlog and today's journal. */
 function fixture(t: T): string {

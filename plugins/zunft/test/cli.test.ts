@@ -165,7 +165,7 @@ test("work <item> not in the queue exits 0 with queue empty", async (t) => {
 test("paused for usage exits 3 with the pause message", async (t) => {
   const repo = emptyQueue(t);
   const resetsAt = Date.parse("2026-12-15T09:00:00Z") / 1000;
-  write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "five_hour", utilization: 0.85, resetsAt, status: "allowed_warning" }));
+  write(repo, ".zunft/state/usage.json", JSON.stringify({ five_hour: { utilization: 0.85, resetsAt, status: "allowed_warning" } }));
   const { d, out } = deps(repo);
   assert.equal(await run(["work", "--auto"], d), 3);
   assert.equal(out.at(-1), "paused: usage five_hour at 85%, resets 2026-12-15T09:00:00.000Z");

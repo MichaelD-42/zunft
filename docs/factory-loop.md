@@ -43,7 +43,7 @@ After a ship or a stuck note, the worktree and the state file go. A shipped item
 
 The [plugin README](../plugins/zunft/README.md) lists the commands, the config keys and the exit codes.
 
-The program pauses, with exit code 3, when your Claude usage has reached `usageThreshold`, or Claude refuses a session or warns without giving a number. It checks before it picks an item and before every build, and it also stops at once when a session is refused. Start it again after the reset time it prints; it carries on at the step it had reached.
+The program pauses, with exit code 3, when one of your Claude usage windows, the five-hour or the weekly one, has reached `usageThreshold`, or when Claude refuses a session or warns without giving a number. At the weekly limit that can mean standing still for days. It checks before it picks an item and before every build, and it also stops at once when a session is refused. The line names the window and its reset; start it again after that time, and it carries on at the step it had reached.
 
 ## Watching and steering
 
@@ -54,7 +54,7 @@ The program pauses, with exit code 3, when your Claude usage has reached `usageT
 
 ## State and logs
 
-Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest usage numbers in `usage.json`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git` gets a new worktree from its branch. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
+Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest numbers of every usage window in `usage.json`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git` gets a new worktree from its branch. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
 
 ## Scope
 

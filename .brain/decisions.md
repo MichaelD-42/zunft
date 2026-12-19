@@ -105,3 +105,6 @@ A boy scout rule without a limit grows small items into clean-ups that are harde
 
 ## 2026-12-19: Refine prefers vertical slices for new code, and plans tasks as thin working pieces
 Changes stay isolated, and an MVP and its feedback come sooner. One small benchmark (Milan Jovanović, 2026-12-12: Claude Code, two versions of a small app, 50 runs) had agents read 44% fewer files at 10% less cost; every run passed in both. Another clear structure or a recorded decision in the repo wins. The user approves the structure with the spec and plan, so the builder gets no architecture rule. See `.brain/specs/2026-12-19-vertical-slices-design.md` and <https://milanjovanovic.tech/blog/vertical-slices-vs-layered-architecture-ai-agents>. Lost: one shared place for similar code that may change for different reasons.
+
+## 2026-12-19: The weekly usage window pauses the factory too, at the same `usageThreshold`
+The user chose this over judging only the window a usage event names, which let a nearly used week go unseen. One threshold judges every window Claude reports, and the pause lasts until the latest reset of those past it. Lost: the factory can stand still for days at 80% of the week.

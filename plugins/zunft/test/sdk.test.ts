@@ -101,10 +101,8 @@ test("a rate_limit_event updates the usage record", async (t) => {
   const { query } = fakeQuery(["round"]);
   await makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round });
   assert.deepEqual(JSON.parse(readFileSync(join(s.dir, "usage.json"), "utf8")), {
-    rateLimitType: "five_hour",
-    utilization: 0.51,
-    resetsAt: 1797000000,
-    status: "allowed",
+    five_hour: { utilization: 0.51, resetsAt: 1797000000, status: "allowed" },
+    seven_day: { utilization: 0.22, resetsAt: 1797789600, status: "allowed" },
   });
 });
 

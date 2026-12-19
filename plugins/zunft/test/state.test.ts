@@ -167,11 +167,11 @@ test("a lock whose pid is dead is taken over", async (t) => {
 });
 
 test("the usage record parses, and one of the wrong shape is a typed error", () => {
-  const usage = { rateLimitType: "five_hour", utilization: 0.85, resetsAt: 1797000000, status: "allowed_warning" };
+  const window = { utilization: 0.85, resetsAt: 1797000000, status: "allowed_warning" };
+  const usage = { five_hour: window, seven_day: { utilization: null, resetsAt: null, status: "rejected" } };
   assert.deepEqual(parseUsage(JSON.stringify(usage)), usage);
-  const partial = { rateLimitType: null, utilization: null, resetsAt: null, status: "rejected" };
-  assert.deepEqual(parseUsage(JSON.stringify(partial)), partial);
-  const bad = [JSON.stringify({ ...usage, utilization: "0.8" }), JSON.stringify({ ...usage, resetsAt: "soon" }), JSON.stringify({ ...usage, status: "fine" }), "{}", JSON.stringify({ ...usage, token: "x" })];
+  const changed = [{ utilization: "0.8" }, { resetsAt: "soon" }, { status: "fine" }, { token: "x" }].map((change) => JSON.stringify({ ...usage, five_hour: { ...window, ...change } }));
+  const bad = [...changed, "[]", "null", JSON.stringify({ five_hour: 1 })];
   for (const json of bad) assert.deepEqual(parseUsage(json), { error: "usage does not match its schema" }, json);
   assert.match((parseUsage("{") as { error: string }).error, /^usage is not JSON: /);
 });

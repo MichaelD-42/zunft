@@ -818,7 +818,7 @@ test("a config that turned bad after a crash closes with its error", async (t) =
 test("usage at the threshold pauses before the next item, leaving everything as it was", async (t) => {
   const { repo, log } = setUp(t);
   const resetsAt = Date.parse("2026-12-14T12:00:00Z") / 1000;
-  write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "five_hour", utilization: 0.9, resetsAt, status: "allowed_warning" }));
+  write(repo, ".zunft/state/usage.json", JSON.stringify({ five_hour: { utilization: 0.9, resetsAt, status: "allowed_warning" } }));
   const now = () => Date.parse("2026-12-14T10:00:00Z");
   const builds: string[] = [];
   const watched = fakeAgent({ round: async (job) => (builds.push(job.item.name), { status: "pass", cause: "none" }) }).agent;
@@ -838,7 +838,7 @@ test("usage that crosses the threshold mid-item pauses before the next round, wh
   const { agent, calls } = fakeAgent({
     round: async (job) => {
       calls.push({ step: "round" });
-      write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "seven_day", utilization: 0.8, resetsAt: now() / 1000 + 60, status: "allowed" }));
+      write(repo, ".zunft/state/usage.json", JSON.stringify({ seven_day: { utilization: 0.8, resetsAt: now() / 1000 + 60, status: "allowed" } }));
       return { status: "fail", cause: "x" };
     },
   });
@@ -852,7 +852,7 @@ test("usage that crosses the threshold in the last round lets the item ship; in 
   const { repo } = setUp(t);
   const now = () => Date.parse("2026-12-14T10:00:00Z");
   const later = () => now() + 120_000;
-  const over = (at: number) => write(repo, ".zunft/state/usage.json", JSON.stringify({ rateLimitType: "seven_day", utilization: 0.9, resetsAt: at / 1000 + 60, status: "allowed" }));
+  const over = (at: number) => write(repo, ".zunft/state/usage.json", JSON.stringify({ seven_day: { utilization: 0.9, resetsAt: at / 1000 + 60, status: "allowed" } }));
   const base = fakeAgent();
   const shipping = fakeAgent({ round: async (job) => (over(now()), base.agent.round(job)) });
   assert.match(await run(repo, shipping.agent, { item: "011-a" }, gitOps, backlog, { now }), /^011-a shipped/);

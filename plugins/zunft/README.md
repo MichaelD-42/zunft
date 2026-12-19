@@ -22,7 +22,7 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 | 0 | the run ended by itself: shipped, queue empty or a stuck item noted |
 | 1 | an unexpected error, a red baseline, or a run that could not start: no or an invalid `.zunft/config.json`, a reviewer or builder skill that is not installed and enabled, or another run holds the lock |
 | 2 | bad usage |
-| 3 | paused for usage until its window resets |
+| 3 | paused for usage until the window it names resets |
 
 ## Config
 
@@ -33,7 +33,7 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 | `ci` | `[]` | shell commands, run from the repo root after every passing build, before a new item's first build and before its push; files they leave that git does not ignore are discarded; without any, nothing but the reviews checks a build |
 | `maxRounds` | `4` | builds per item, the first included; after the last one the item goes to stuck |
 | `reviewers` | `["mattpocock-skills:code-review", "code-review"]` | the review skills, all run on every review |
-| `usageThreshold` | `0.8` | the share of the Claude usage window, as Claude Code last reported it, from which the factory pauses; it also pauses when Claude refuses a session, or warns without giving a number |
+| `usageThreshold` | `0.8` | the used share of any Claude usage window, the five-hour or the weekly one, from which the factory pauses until that window resets; it also pauses when Claude refuses a session, or warns without giving a number |
 | `tracker` | `"backlog"` | where stuck notes and follow-ups go: `"backlog"` or `"github"` |
 | `protectedPaths` | `[".github/**"]` | paths, as globs, that an agent's file tools may not write |
 | `labels` | `{"readyForAgent": "ready-for-agent", "needsTriage": "needs-triage"}` | the GitHub tracker's labels |

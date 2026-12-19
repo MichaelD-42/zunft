@@ -12,13 +12,10 @@ export type State = {
   history: History;
 };
 
-/** `.zunft/state/usage.json`: the latest `rate_limit_event`'s numbers. `resetsAt` is in Unix seconds. */
-export type Usage = {
-  rateLimitType: string | null;
-  utilization: number | null;
-  resetsAt: number | null;
-  status: "allowed" | "allowed_warning" | "rejected";
-};
+/** One usage window, such as `five_hour` or `seven_day`, as last reported. `resetsAt` is in Unix seconds. */
+export type Window = { utilization: number | null; resetsAt: number | null; status: "allowed" | "allowed_warning" | "rejected" };
+/** `.zunft/state/usage.json`: every window by its name. */
+export type Usage = Record<string, Window>;
 
 export type StateError = { error: string };
 
@@ -66,12 +63,12 @@ const at: Check = (v) => {
 const history = obj({ name: str, rounds: nat, open: list(finding), followUps: list(finding), closing: maybe(str) });
 const state = obj({ name: str, at, worktree: str, sessionId: maybe(str), history });
 
-const usage = obj({
-  rateLimitType: maybe(str),
+const window = obj({
   utilization: maybe((v) => typeof v === "number"),
   resetsAt: maybe((v) => typeof v === "number"),
   status: oneOf("allowed", "allowed_warning", "rejected"),
 });
+const usage: Check = (v) => isRecord(v) && Object.values(v).every(window);
 
 function parse<T>(what: string, check: Check, json: string): T | StateError {
   let raw: unknown;

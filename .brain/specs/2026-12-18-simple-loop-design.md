@@ -48,7 +48,7 @@ A ship that lands and a stuck note end the item.
 - The deny list on every session: writes outside the worktree or on `protectedPaths`, and `git push`, `rebase` and `reset --hard` through any tool that takes a command, such as Bash, PowerShell or Monitor. A denied call is refused and not counted.
 - The builder resuming its own session; the session logs under `.zunft/state/log/`.
 - One state file per item, written after every step, so a crash resumes at that step. It holds the name, the step (with the reviewed commit or the stuck reason), the open findings, the builder's session id, the round count and the follow-ups.
-- The usage pause before pick and before every build. Since 2026-12-19 it reads the number where real events hold it, under `unifiedWindows`, and also pauses on a refusal and on a warning without a number.
+- The usage pause before pick and before every build. Since 2026-12-19 it reads the numbers where real events hold them, under the undocumented `unifiedWindows`, and judges every window there by `usageThreshold`, the weekly one too. `usage.json` keeps each window's latest numbers, so an event for one cannot hide another. With several past the threshold, the pause lasts until the latest reset. It also pauses on a refusal and on a warning without a number.
 - The tracker port, minus `fileDefect`.
 - Two reviewers by default, `mattpocock-skills:code-review` and `code-review`.
 

@@ -7,7 +7,7 @@ import type { Agent, Job, Watch } from "./agent.ts";
 import * as prompts from "./prompts.ts";
 import { onPreToolUse, type Ctx } from "./guard.ts";
 import { parseReport, schema, type Kind, type Reports } from "./schemas.ts";
-import { Paused, pauseMessage, readUsage, recordUsage } from "./usage.ts";
+import { Paused, pauseMessage, recordUsage } from "./usage.ts";
 
 export type QueryFn = (params: { prompt: string; options?: Options }) => AsyncIterable<SDKMessage>;
 
@@ -71,6 +71,7 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
       ...(resume ? { resume } : {}),
     };
     let started = false;
+    let limit: Parameters<typeof pauseMessage> = ["?", null]; // the window the last event was about
     let result: SDKResultMessage | null = null;
     try {
       for await (const m of query({ prompt: c.prompt, options })) {
@@ -83,9 +84,9 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
             await c.watch.save(); // before the report is acted on: a crash after this keeps the session
           }
         } else if (m.type === "rate_limit_event") {
-          const u = await recordUsage(dir, m.rate_limit_info);
-          if (u.status === "rejected") throw new Paused(pauseMessage(u));
-        } else if ((m as { error?: unknown }).error === "rate_limit") throw new Paused(pauseMessage(await readUsage(dir)));
+          limit = recordUsage(dir, m.rate_limit_info);
+          if (m.rate_limit_info.status === "rejected") throw new Paused(pauseMessage(...limit));
+        } else if ((m as { error?: unknown }).error === "rate_limit") throw new Paused(pauseMessage(...limit));
       }
     } catch (e) {
       if (resume && !started && !(e instanceof Paused)) return "gone";
