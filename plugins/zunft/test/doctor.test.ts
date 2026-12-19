@@ -1,17 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { doctor, TESTED } from "../src/doctor.ts";
 import { git, repo, temp, write, type T } from "./helpers.ts";
 
 const ENABLED = JSON.stringify({ enabledPlugins: { "mattpocock-skills@m": true, "ponytail@p": true } });
 
+const GH = process.platform === "win32" ? "gh.exe" : "gh";
+
 /** A home with both plugins enabled and installed at the pins, a repo with origin/main and a workflow, and gh on PATH. */
 function setup(t: T) {
   const home = temp(t);
   const bin = temp(t);
-  write(bin, process.platform === "win32" ? "gh.exe" : "gh", "");
+  write(bin, GH, "");
+  chmodSync(join(bin, GH), 0o755);
   write(home, ".claude/settings.json", ENABLED);
   installed(home, { "mattpocock-skills@m": [{ version: TESTED["mattpocock-skills"] }], "ponytail@p": [{ version: TESTED.ponytail }] });
   const root = temp(t);
@@ -80,6 +83,21 @@ test("gh: missing when no PATH directory holds it", async (t) => {
   }
 });
 
+test("gh: found in any PATH directory, but only as a file that can be run", async (t) => {
+  const s = setup(t);
+  const gh = async (PATH: string) => (await doctor(s.home, s.repo, { PATH }))[2].split(":")[0];
+  const bin = String(s.env.PATH);
+  assert.equal(await gh([temp(t), bin].join(delimiter)), "ok gh on PATH");
+  assert.equal(await gh([bin, temp(t)].join(delimiter)), "ok gh on PATH");
+  const folder = temp(t);
+  mkdirSync(join(folder, GH));
+  assert.equal(await gh(folder), "missing gh on PATH", "a directory");
+  if (process.platform === "win32") return; // Windows has no execute bit
+  const plain = temp(t);
+  write(plain, GH, "");
+  assert.equal(await gh(plain), "missing gh on PATH", "a file without the execute bit");
+});
+
 test("plugins: the user, repo and local settings merge, the local file winning", async (t) => {
   const s = setup(t);
   write(s.repo, ".claude/settings.json", JSON.stringify({ enabledPlugins: { "ponytail@p": false } }));
@@ -114,11 +132,17 @@ test("versions: another version is changed, naming each; one at its pin is ok", 
   assert.equal((await doctor(s.home, s.repo, s.env))[4], "ok ponytail 5.4.0 as tested");
 });
 
+test("versions: an install's project path is compared as a path, and one that is no string is not this repo's", async (t) => {
+  const s = setup(t);
+  installed(s.home, { "ponytail@p": [{ version: "5.4.0" }, { version: "5.5.0", projectPath: `${s.repo}/.claude/..` }, { version: "9.9.9", projectPath: 7 }] });
+  assert.match((await doctor(s.home, s.repo, s.env))[4], /^changed ponytail 5\.4\.0, 5\.5\.0 \(tested/);
+});
+
 test("versions: no file, or a malformed one, has no versions to compare", async (t) => {
   const s = setup(t);
   const want = "ok no plugin versions to compare";
   assert.equal((await doctor(temp(t), s.repo, s.env))[4], want);
-  for (const plugins of [null, [], { "ponytail@p": [{}] }, { "ponytail@p": null }, { "other@x": [{ version: "1.0.0" }] }]) {
+  for (const plugins of [null, [], { "ponytail@p": [{}] }, { "ponytail@p": [{ version: "5.4.0" }, {}] }, { "ponytail@p": null }, { "other@x": [{ version: "1.0.0" }] }]) {
     installed(s.home, plugins);
     assert.equal((await doctor(s.home, s.repo, s.env))[4], want, JSON.stringify(plugins));
   }

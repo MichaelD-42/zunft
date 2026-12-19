@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import type { Finding } from "../src/agent.ts";
 import { DEFAULTS } from "../src/config.ts";
 import { parseItem, type Item } from "../src/queue.ts";
-import { github, type Gh } from "../src/trackers/github.ts";
-import { repo, write, type T } from "./helpers.ts";
+import { github, realGh, type Gh } from "../src/trackers/github.ts";
+import { repo, temp, write, type T } from "./helpers.ts";
 import { trackerSuite } from "./trackerSuite.ts";
 
 type Issue = { number: number; title: string; body: string; state: "OPEN" | "CLOSED"; labels: string[]; comments: string[] };
@@ -167,4 +167,16 @@ test("github: a stuck note someone edited after its branch still counts, so a re
   await tracker.markStuck(dir, sourced(4), "why");
   await tracker.markStuck(dir, parseItem("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n") as Item, "why");
   assert.deepEqual(f.writes, []);
+});
+
+test("gh gets its arguments and gives its stdout; one that never answers is stopped, naming the keyring", { skip: process.platform === "win32" }, async (t) => {
+  const bin = temp(t);
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  t.after(() => void (process.env.PATH = path));
+  write(bin, "gh", '#!/bin/sh\ncase "$1" in hang) exec sleep 60;; fail) echo "no such issue" >&2; exit 1;; esac\necho "$PWD $*"\n');
+  chmodSync(join(bin, "gh"), 0o755);
+  assert.equal(await realGh(bin, ["issue", "list"]), `${bin} issue list\n`);
+  await assert.rejects(realGh(bin, ["fail"]), /no such issue/);
+  await assert.rejects(realGh(bin, ["hang"], 200), /^Error: gh did not answer within 0\.2 s: a locked desktop keyring is a likely cause/);
 });

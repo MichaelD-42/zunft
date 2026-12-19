@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pauseMessage, pausedBy, readUsage, recordUsage } from "../src/usage.ts";
 import { temp } from "./helpers.ts";
@@ -45,4 +45,10 @@ test("a rate_limit_event's info is stored as usage.json and read back; none read
   assert.deepEqual(await readUsage(dir), { rateLimitType: null, utilization: null, resetsAt: null, status: "allowed" });
   writeFileSync(join(dir, "usage.json"), "{");
   assert.equal(await readUsage(dir), null, "a record that does not parse is no record");
+});
+
+test("records written at the same time do not fail each other, and leave no temp file", async (t) => {
+  const dir = temp(t);
+  await Promise.all(Array.from({ length: 50 }, () => recordUsage(dir, { status: "allowed" })));
+  assert.deepEqual(readdirSync(dir), ["usage.json"]);
 });

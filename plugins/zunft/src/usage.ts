@@ -1,5 +1,6 @@
 // The usage check: the latest `rate_limit_event` is kept in `.zunft/state/usage.json`, and the run pauses before a
 // new item or round while the window is used past the threshold and has not reset.
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseUsage, type Usage } from "./state.ts";
@@ -39,7 +40,9 @@ export async function readUsage(dir: string): Promise<Usage | null> {
 export async function recordUsage(dir: string, info: RateLimitInfo): Promise<Usage> {
   const u: Usage = { rateLimitType: info.rateLimitType ?? null, utilization: info.utilization ?? null, resetsAt: info.resetsAt ?? null, status: info.status };
   await mkdir(dir, { recursive: true });
-  await writeFile(`${file(dir)}.tmp`, JSON.stringify(u));
-  await rename(`${file(dir)}.tmp`, file(dir));
+  // Its own temp file: reviewers run at the same time, and a shared one is renamed away under the second.
+  const temp = `${file(dir)}.${randomUUID()}.tmp`;
+  await writeFile(temp, JSON.stringify(u));
+  await rename(temp, file(dir));
   return u;
 }

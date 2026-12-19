@@ -1,15 +1,19 @@
 // `zunft doctor`: one `ok <what>`, `missing <what>: <fix>` or `changed <what>: <fix>` line per prerequisite of the
 // factory. It only reads: it writes no file, never blocks and never throws.
-import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
-import { promisify } from "node:util";
+import { accessSync, constants, readdirSync, readFileSync, statSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
+import { gitOps } from "./git.ts";
 
 /** The versions the factory last ran a loop on: their skills' text is part of its protocol. */
 export const TESTED: Record<string, string> = { "mattpocock-skills": "1.3.1", ponytail: "5.4.0" };
 
 const line = (passed: boolean, what: string, fix: string) => (passed ? `ok ${what}` : `missing ${what}: ${fix}`);
-const succeeds = (repo: string, ...args: string[]) => promisify(execFile)("git", args, { cwd: repo }).then(() => true, () => false);
+const succeeds = (repo: string, ...args: string[]) =>
+  gitOps.run(repo, ...args).then(
+    () => true,
+    // Stryker disable next-line ArrowFunction: undefined is as false as false
+    () => false,
+  );
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const name = (key: string) => key.split("@")[0];
 
@@ -38,9 +42,19 @@ function ci(repo: string): string {
   return line(files.length > 0, what, "add a .github/workflows/*.yml that runs the test suite");
 }
 
+function runnable(path: string): boolean {
+  let file = false;
+  try {
+    accessSync(path, constants.X_OK);
+    file = statSync(path).isFile();
+  } catch {}
+  return file;
+}
+
 function gh(env: NodeJS.ProcessEnv): string {
   const exe = process.platform === "win32" ? "gh.exe" : "gh";
-  const found = (env.PATH ?? "").split(delimiter).some((dir) => dir && existsSync(join(dir, exe)));
+  // Stryker disable next-line StringLiteral: without a PATH any text that names no directory finds nothing
+  const found = (env.PATH ?? "").split(delimiter).some((dir) => dir && runnable(join(dir, exe)));
   return line(found, "gh on PATH", "install the GitHub CLI (https://cli.github.com), then gh auth login");
 }
 
@@ -64,7 +78,9 @@ function installed(home: string, repo: string): Map<string, Set<string>> {
   for (const [key, entries] of Object.entries(file.plugins)) {
     if (!Array.isArray(entries)) return new Map();
     // A user-scope install has no projectPath; one scoped to another project says nothing about this repo.
-    const mine = entries.filter((e) => isObject(e) && (e.projectPath == null || e.projectPath === repo));
+    // resolve(): git prints the repo with `/` on Windows, where Claude Code writes `\`.
+    const here = (p: unknown) => p == null || (typeof p === "string" && resolve(p) === resolve(repo));
+    const mine = entries.filter((e) => isObject(e) && here(e.projectPath));
     if (!mine.every((e) => typeof e.version === "string")) return new Map();
     const versions = found.get(name(key)) ?? new Set<string>();
     for (const e of mine) versions.add(e.version);

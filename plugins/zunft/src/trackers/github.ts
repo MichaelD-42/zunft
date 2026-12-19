@@ -13,8 +13,15 @@ import { backlog } from "./backlog.ts";
 /** Runs `gh <args>` in `cwd` and gives its stdout; a failure throws. */
 export type Gh = (cwd: string, args: string[]) => Promise<string>;
 
-// Stryker disable next-line all: runs the real gh, which the tests replace with a fake; item 3's live run checks it
-export const realGh: Gh = async (cwd, args) => (await promisify(execFile)("gh", args, { cwd, encoding: "utf8" })).stdout;
+/** The real gh. It waits without a word while the desktop keyring is locked, so it gets a time limit. */
+export async function realGh(cwd: string, args: string[], timeout = 30_000): Promise<string> {
+  try {
+    return (await promisify(execFile)("gh", args, { cwd, encoding: "utf8", timeout })).stdout;
+  } catch (e) {
+    if (!(e as { killed?: boolean }).killed) throw e;
+    throw new Error(`gh did not answer within ${timeout / 1000} s: a locked desktop keyring is a likely cause; unlock it and start again`);
+  }
+}
 
 type Listed = { number: number; title: string; body: string; state: string };
 type Viewed = { state: string; labels: { name: string }[]; comments: { body: string }[] };

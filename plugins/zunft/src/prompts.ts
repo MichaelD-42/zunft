@@ -1,5 +1,5 @@
 // The agents' prompts, judgment only: what the hooks, checks and schemas enforce is not repeated here.
-// Stryker disable StringLiteral: prose is checked by behavioural evals, never by substring tests
+// Stryker disable StringLiteral: sdk.test.ts checks the parts an agent cannot work without; the rest is wording no test judges
 import type { Finding } from "./agent.ts";
 import type { Item } from "./queue.ts";
 
