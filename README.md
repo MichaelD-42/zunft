@@ -17,30 +17,35 @@ In Claude Code:
 /plugin install zunft@zunft
 ```
 
-zunft needs three other plugins: `brain@dotbrain`, `mattpocock-skills@claude-plugins-official` and `ponytail@ponytail`.
+zunft needs two other plugins, `mattpocock-skills@claude-plugins-official` and `ponytail@ponytail`:
 
 ```
-/plugin marketplace add MichaelD-42/dotbrain
-/plugin install brain@dotbrain
 /plugin install mattpocock-skills@claude-plugins-official
 /plugin marketplace add DietrichGebert/ponytail
 /plugin install ponytail@ponytail
 ```
 
+`brain@dotbrain` is optional. Its `brain:brain` skill holds the format of the decisions, glossary and journal in `.brain/`:
+
+```
+/plugin marketplace add MichaelD-42/dotbrain
+/plugin install brain@dotbrain
+```
+
 ## Quickstart
 
-1. Run `/zunft:setup` to name the tracker your work lives in: the brain's backlog or GitHub Issues.
+1. Run `/zunft:setup` to name the tracker your work lives in, the `.brain/` backlog or GitHub Issues, and the commands that test your repo.
 2. Run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. Run `/zunft:work`. It starts the factory program, which loops by itself until the queue is empty or it pauses; no `/loop`. For an overnight run, a plain terminal suits better: `node <plugin>/src/cli.ts work --auto` from the repo root.
+3. Run `/zunft:work`. It starts the factory program, which loops by itself until the queue is empty or it pauses. For an overnight run, a plain terminal suits better: `node <plugin>/src/cli.ts work --auto` from the repo root.
 
 ## What it will never do
 
-The factory pushes nothing but one commit per item to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. The program, not an agent, runs every git command and the push, and its tests hold these rules.
+The factory pushes nothing but one commit per shipped item and one note per stuck item, both to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. The program, not an agent, runs every git command and the push, and refuses an agent's `git push`.
 
 ## Repo layout
 
 - [`plugins/zunft/`](plugins/zunft/): the plugin, with its skills, the factory program in `src/` and its tests.
-- [`docs/`](docs/): the factory loop guide and the tracker mapping agents read.
+- [`docs/`](docs/): the factory loop guide, the engineering principles and the tracker mapping agents read.
 - [`.brain/`](.brain/): this repo's own backlog, queue, decisions and journal.
 
 ## Development

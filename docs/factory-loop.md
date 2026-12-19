@@ -1,37 +1,58 @@
 # The factory loop
 
-The factory lets Claude work through agreed tasks on its own while you stay on the loop, not in it. You decide what gets built and in what order. Claude builds, checks, reviews and ships to trunk, and asks you nothing. The brain (`.brain/`) feeds every step, so nothing already decided or built gets decided or built twice.
+The factory lets Claude work through agreed tasks on its own while you stay on the loop, not in it. In a refine session you decide what gets built and in what order. The factory builds, checks, reviews and ships each item to `main`, and asks you nothing.
 
-## The loops
+It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program picks the items, runs git and the CI commands, pushes, and decides the next step from each report ([`route.ts`](../plugins/zunft/src/route.ts)). Claude Code sessions do the rest: a builder, the reviewers, and the builder again for the ship commit's message.
 
-```
-            refine session                 factory session
-Backlog ──► [Refine ⟲] ──► Queue ──► [Plan → Build → Validate ⟲] ──► Review ──► Ship
-   ▲                          │ ▲     defects: [Reproduce → Fix → Retest ⟲]
-   │                          │ └── stuck once: one Schaumeister ruling, requeued
-   └──────────────────────────┘ stuck again: back to backlog with notes
-```
+## The four steps
 
-A bracket is a loop, not a sequence. Its last step is the exit check. A failed check goes back to the loop's first step, and only a passing one leaves the loop.
+- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass`, the program runs the repo's `ci` commands in the item's worktree. They are the only gate.
+- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more.
+- **ship:** the item's commits become one commit on top of `origin/main`, with the journal entry and any follow-ups. The `ci` commands run again on it before the push.
+- **stuck:** the source tracker gets a note with the reason and the branch, and the item leaves the queue. A person decides what happens next.
 
-The factory is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). Its steps are `sync → ci → pick → baseline → round → beschau → review → fix → fixCheck → ship → close`, with `recovery` for an item an earlier run left half done and `stuck` for one it cannot finish. The program runs git, CI and the push itself and routes on each agent's report ([`route.ts`](../plugins/zunft/src/route.ts)); every builder, reviewer and ruling is a Claude Code session it starts. It writes each item's progress to `.zunft/state/`, so a stopped run resumes where it was.
+| From | To | When |
+|---|---|---|
+| build | build | the builder did not report `pass`, or CI is red |
+| build | review | `pass` and CI is green |
+| build | stuck | the builder reports `needs-approval`, or the last allowed build failed |
+| review | build | a Critical or Important finding is tagged `fix` |
+| review | ship | no such finding |
+| review | stuck | a reviewer failed twice, or there are `fix` findings and no build is left |
+| ship | stuck | the rebase conflicts, CI is red, the diff holds a credential, or the push fails |
+
+One cap bounds the loop: `maxRounds`, 4 by default, counts every build of the item, whether it follows a red CI run or a review.
+
+## Before and after
+
+Before the first step, the program reads `.zunft/config.json` from `origin/main` and finishes an item that an earlier run left unfinished. Otherwise it takes the queue file with the lowest name and opens a worktree on the branch `factory/<name>`. A branch that already exists is kept, so a requeued item carries on from its earlier work.
+
+It then runs the `ci` commands on that fresh worktree. If they fail, the run stops with `red baseline: ...` and exit code 1, and the item stays in the queue. Repair the suite first, or queue a `kind: defect` item for it: a defect skips this check, because the red suite may be the defect.
+
+After a ship or a stuck note, the worktree and the state file go. A shipped item's branch is deleted; a stuck item's branch stays if it holds work.
 
 ## Running it
 
-1. Run `/zunft:setup` to name the source tracker that refine and the factory read work from.
-2. In one session, run `/zunft:refine` and work through backlog items with Claude until a few are queued.
-3. Run `/zunft:work`, or `node <plugin>/src/cli.ts work --auto` from the repo root in a plain terminal, which suits an overnight run better. The program loops by itself until the queue is empty or usage pauses it; no `/loop`. `node <plugin>/src/cli.ts doctor` checks the prerequisites first.
+1. Run `/zunft:setup` to name the source tracker and the `ci` commands.
+2. In one session, run `/zunft:refine` and work through tickets with Claude until a few are queued.
+3. Run `/zunft:work`, or `node <plugin>/src/cli.ts work --auto` from the repo root in a plain terminal, which suits an overnight run better. The program loops by itself until the queue is empty or it pauses.
 
-## Staying on the loop
+The [plugin README](../plugins/zunft/README.md) lists the commands, the config keys and the exit codes.
 
-You never get asked, but you can always see and steer:
+The program pauses, with exit code 3, when your Claude usage is past `usageThreshold`. It checks before it picks an item and before every build, and it also stops when a session is refused for usage. Start it again after the reset time it prints; it carries on at the step it had reached.
 
-- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog. Each item's journal entry ends with a `factory:` line counting its rounds and fix rounds. `node <plugin>/src/cli.ts serve` shows the queue, the item in progress and the journal on a local page.
-- **Steer:** reorder, edit or delete queue files in a refine session. The factory reads the queue fresh from `origin` each iteration.
-- **Stop:** Ctrl-C. A second run while one holds `.zunft/state/lock` exits at once.
+## Watching and steering
+
+- **Watch:** `work` prints one line per step and the address of a local status page, which shows the item in progress, the queue, the backlog and today's journal. Afterwards, read `git log` on `main` and the journal, where each entry ends with a `factory:` line counting the builds.
+- **Steer:** add, rename, edit or delete queue files and push. The program reads the queue from `origin/main` before each pick.
+- **Settle a stuck item:** put your ruling into the item's text and queue it again under the same name.
+- **Stop:** Ctrl-C. The next run carries on from the step it had reached.
+
+## State and logs
+
+Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest usage numbers in `usage.json`, and the worktrees in `worktrees/`. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
 
 ## Scope
 
-- One factory session at a time. The file-per-item queue and the worktree per item are the shapes parallel sessions will need, but claiming items between sessions isn't built yet.
-- An open session has to stay running. There is no cron runner.
-- Paid checks, such as evals that start model sessions, are not part of the suite run.
+- One item at a time, and one run per checkout.
+- The program has to keep running. There is no cron runner.

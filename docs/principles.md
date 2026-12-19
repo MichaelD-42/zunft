@@ -1,6 +1,6 @@
 # Principles
 
-<!-- This repo's engineering standard. Edit it to fit the repo, but keep the ub-mode notice below; keep each heading to its name and a one-line rule, because the SessionStart digest lists the headings.
+<!-- This repo's engineering standard. Edit it to fit the repo, but keep the ub-mode notice below; keep each heading to its name and a one-line rule.
 
 Adapted from ub-mode (https://github.com/unclebob/ub-mode):
 
@@ -52,7 +52,6 @@ SOFTWARE.
 - Where [dryer](https://github.com/unclebob/dryer) is installed, run it and remove what it ranks 0.8 or above.
 
 ## Mutator: cover the uncovered, kill the survivors, delete dead code
-- Run [cosmic-ray](https://github.com/sixty-north/cosmic-ray) on what you changed: `.brain/scripts/mutate.sh` (`all` for every line). It works in a throwaway copy, because cosmic-ray rewrites the files it mutates.
 
 ## Guard the Context Window: keep the main thread small
 - Send the bulk elsewhere, and keep the summary.

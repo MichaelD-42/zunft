@@ -1,4 +1,3 @@
-<!-- brain:setup 993382edb1b1 -->
 # Domain Docs
 
 This is a single-context repo. Its domain docs live in `.brain/`. There is no root `GLOSSARY.md` and no `docs/adr/`, and you must not create them.
@@ -13,7 +12,7 @@ Search before asking: `rg --hidden <pattern> .brain`. Plain `rg` skips hidden di
 
 ## Writing
 
-The `/domain-modeling` skill writes terms to `.brain/glossary.md` and decisions to `.brain/decisions.md`, in those files' formats. Use the brain skill before writing to `.brain/`. A decision that replaces another deletes the old entry and says `Replaces: <old heading>`.
+The `/domain-modeling` skill writes terms to `.brain/glossary.md` and decisions to `.brain/decisions.md`, in those files' formats. Use the `brain:brain` skill before writing to them. A decision that replaces another deletes the old entry and says `Replaces: <old heading>`.
 
 ## Use the glossary's vocabulary
 

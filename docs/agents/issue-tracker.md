@@ -1,4 +1,3 @@
-<!-- brain:setup e2adfe4c77fb -->
 # Issue tracker: .brain backlog and queue
 
 Work for this repo lives in `.brain/`, not in GitHub Issues or `.scratch/`.
@@ -6,10 +5,10 @@ Work for this repo lives in `.brain/`, not in GitHub Issues or `.scratch/`.
 ## Conventions
 
 - An untriaged or unrefined item is one `- [ ] <title>` line at the top of `.brain/backlog.md`, newest first. Its triage state is a trailing tag, for example `- [ ] <title> (needs-info: <what is missing>)` (see `triage-labels.md`).
-- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes: `# title`, then `kind:`, `done when:`, `spec:` and `plan:` lines, then goal, constraints and `Tests:`. The factory (`/loop /zunft:work`) builds the lowest name first.
+- An item ready for an agent is one file `.brain/queue/<NNN>-<slug>.md` in the format `/zunft:refine` writes: `# title`, then `kind:`, `done when:`, `spec:`, `plan:` and `source:` lines, then goal, constraints and `Tests:`. The factory (`/zunft:work`) builds the lowest name first.
 - A spec goes to `.brain/specs/YYYY-MM-DD-<topic>-design.md`. A single queue file names it in its `spec:` line.
 - One ticket is one queue file. Never put several tickets in one file.
-- Use the brain skill before writing to `.brain/`.
+- Use the `brain:brain` skill before writing a decision, a glossary term or a journal entry. It does not cover the backlog or the queue; this file does.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -21,7 +20,7 @@ Read the queue file at the path the user gives, or the backlog line they name.
 
 ## When a ticket is closed
 
-Delete the backlog line or the queue file. Git history keeps it. Shipped work gets a line in `.brain/capabilities.md`.
+Delete the backlog line or the queue file. Git history keeps it.
 
 ## Wayfinding operations
 
