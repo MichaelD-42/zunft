@@ -15,6 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20  # a hung test would otherwise run for GitHub's limit of six hours
     steps:
       # actions/checkout cannot fetch SHA-256 repos (actions/checkout#1843), so fetch the commit by hand.
       # shortcut: no token, so this works only while the repo is public; pass GITHUB_TOKEN if it goes private.

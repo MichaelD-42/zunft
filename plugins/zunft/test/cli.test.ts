@@ -95,14 +95,20 @@ test("serve without .zunft/ exits 2 and loads nothing", async (t) => {
 test("serve --port 0 prints its 127.0.0.1 URL and serves the queue until stopped", async (t) => {
   const repo = emptyQueue(t, { ".zunft/config.json": "{}", ".brain/queue/011-a.md": "# Item A\nkind: feature\ndone when: x\nspec: s.md\n" });
   const child = spawn(process.execPath, [join(PLUGIN, "src", "cli.ts"), "serve", "--port", "0"], { cwd: join(repo, ".brain") });
-  t.after(() => child.kill());
-  const line = await new Promise<string>((done, fail) => {
-    child.stdout.setEncoding("utf8").once("data", (s: string) => done(s.trim()));
-    child.once("exit", (code) => fail(new Error(`exited ${code}`)));
-  });
-  assert.match(line, /^serving http:\/\/127\.0\.0\.1:\d+\/$/);
-  const html = await (await fetch(line.slice("serving ".length))).text();
-  assert.ok(html.includes("Item A"), html);
+  const exited = new Promise((done) => child.once("exit", done));
+  try {
+    const line = await new Promise<string>((done, fail) => {
+      child.stdout.setEncoding("utf8").once("data", (s: string) => done(s.trim()));
+      child.once("exit", (code) => fail(new Error(`exited ${code}`)));
+    });
+    assert.match(line, /^serving http:\/\/127\.0\.0\.1:\d+\/$/);
+    const html = await (await fetch(line.slice("serving ".length))).text();
+    assert.ok(html.includes("Item A"), html);
+  } finally {
+    // Gone before the temp dir is deleted: Windows cannot delete a running process's directory.
+    child.kill();
+    await exited;
+  }
 });
 
 test("work --auto on an empty queue exits 0 with queue empty after the serving line, and only doctor's lines between", async (t) => {
