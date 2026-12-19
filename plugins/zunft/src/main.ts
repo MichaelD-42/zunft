@@ -275,10 +275,10 @@ async function stuck(r: Run, at: At & { step: "stuck" }): Promise<Decision> {
  */
 async function close(r: Run, shipped: boolean): Promise<void> {
   const b = branch(r);
-  const has = await r.git.hasBranch(r.repo, b);
-  if (shipped && has) await r.git.deleteBranch(r.repo, b);
+  if (shipped && (await r.git.hasBranch(r.repo, b))) await r.git.deleteBranch(r.repo, b);
   await r.git.removeWorktree(r.repo, worktree(r));
-  if (!shipped && has && (await r.git.isAncestor(r.repo, b, "origin/main"))) await r.git.deleteBranch(r.repo, b);
+  // False for a branch that is gone.
+  if (await r.git.isAncestor(r.repo, b, "origin/main")) await r.git.deleteBranch(r.repo, b);
   await rm(join(r.dir, `${r.h.name}.json`), { force: true });
 }
 
