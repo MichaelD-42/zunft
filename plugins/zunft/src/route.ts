@@ -34,7 +34,7 @@ export type Outcomes = {
   build: Build;
   /** `commit`: HEAD when the reviewers started. */
   review: { reports: Reviews; commit: string };
-  ship: { kind: "pushed"; sha: string; onOrigin: boolean } | { kind: "failed"; reason: string };
+  ship: { kind: "pushed"; sha: string; onOrigin: boolean } | { kind: "closed" } | { kind: "failed"; reason: string };
   stuck: Record<string, never>;
 };
 
@@ -79,6 +79,7 @@ const routes: { [S in Step]: Route<S> } = {
   },
   ship: (_, o, h) => {
     if (o.kind === "failed") return stuck(h, "ship-failed", "ship", o.reason);
+    if (o.kind === "closed") return end(h, `${h.name} closed: its queue file and branch are gone, and no commit on origin/main shows its ship`);
     return o.onOrigin ? end(h, `${h.name} shipped at ${o.sha}`) : stuck(h, "ship-failed", "ship", `pushed ${o.sha} is missing from origin/main`);
   },
   stuck: (at, _, h) => end(h, `${h.name} stuck at ${at.why.step}: ${at.why.text}`),

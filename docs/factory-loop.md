@@ -57,7 +57,7 @@ The program pauses, with exit code 3, when one of your Claude usage windows, the
 
 ## State and logs
 
-Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest numbers of every usage window in `usage.json`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git` gets a new worktree from its branch. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
+Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest numbers of every usage window in `usage`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git`, or was never finished, gets a new worktree from its branch. After you change the Claude login or API key, delete `.zunft/state/usage`: its numbers belong to the old one and can pause every run until their window resets. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
 
 ## Scope
 

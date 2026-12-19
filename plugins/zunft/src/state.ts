@@ -14,7 +14,7 @@ export type State = {
 
 /** One usage window, such as `five_hour` or `seven_day`, as last reported. `resetsAt` is in Unix seconds. */
 export type Window = { utilization: number | null; resetsAt: number | null; status: "allowed" | "allowed_warning" | "rejected" };
-/** `.zunft/state/usage.json`: every window by its name. */
+/** `.zunft/state/usage`: every window by its name. */
 export type Usage = Record<string, Window>;
 
 export type StateError = { error: string };

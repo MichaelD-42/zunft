@@ -30,7 +30,7 @@ function fixture(t: T): string {
   write(repo, ".zunft/state/012-b.json.tmp", "{half");
   write(repo, ".zunft/state/011-z.json", JSON.stringify({ ...state, name: "011-z", at: { step: "build", rejected: null }, history: fresh("011-z") }));
   write(repo, ".zunft/state/013-broken.json", "{}");
-  write(repo, ".zunft/state/usage.json", usage(0.7));
+  write(repo, ".zunft/state/usage", usage(0.7));
   write(repo, ".zunft/state/lock", "4242");
   write(repo, ".brain/queue/011-a.md", ITEM);
   write(repo, ".brain/queue/010-bad.md", "no title\n");

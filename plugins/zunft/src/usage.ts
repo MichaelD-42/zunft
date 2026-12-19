@@ -1,4 +1,4 @@
-// The usage check: each usage window's latest numbers are kept in `.zunft/state/usage.json`, and the run pauses before a
+// The usage check: each usage window's latest numbers are kept in `.zunft/state/usage`, and the run pauses before a
 // new item or round while one is used past the threshold and has not reset.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -14,7 +14,8 @@ export class Paused extends Error {}
  */
 export type RateLimitInfo = { status: Window["status"]; rateLimitType?: string; utilization?: number; resetsAt?: number; unifiedWindows?: unknown };
 
-const file = (dir: string) => join(dir, "usage.json");
+// No `.json`: that would be the state of an item named "usage".
+const file = (dir: string) => join(dir, "usage");
 
 /** A refusal is past any threshold, and so is a warning without a number: Claude's own word that the window is nearly used. */
 const past = (w: Window, threshold: number) =>

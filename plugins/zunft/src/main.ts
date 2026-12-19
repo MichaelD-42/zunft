@@ -13,7 +13,7 @@ import { parseItem, type Item, type ParseError } from "./queue.ts";
 import { fresh, next, type At, type Decision, type History, type Outcomes, type Reviews, type Step } from "./route.ts";
 import { findSecret, mask } from "./secrets.ts";
 import { Paused, pausedBy, readUsage } from "./usage.ts";
-import { acquireLock, parseState, releaseLock, writeState } from "./state.ts";
+import { acquireLock, parseState, readState, releaseLock, writeState } from "./state.ts";
 import type { Tracker } from "./tracker.ts";
 
 /**
@@ -47,6 +47,9 @@ export async function main(deps: Deps, target: Target): Promise<string> {
   const held = await acquireLock(dir);
   if (held) throw new NotStarted(`locked: pid ${held.held} holds .zunft/state/lock`);
   try {
+    // An older zunft kept the usage record in `usage.json`, now the state of an item named "usage".
+    const old = await readState(dir, "usage");
+    if (old && "error" in old) await rm(join(dir, "usage.json"));
     for (let first = true; ; first = false) {
       const { closing, ran } = await runOnce(deps, dir, target, first);
       deps.say?.(closing);
@@ -124,7 +127,7 @@ function unusable(item: Run["item"]): string | null {
 /** The item a state file names, at its step; or null when no item is in flight. */
 async function resume(r: Run): Promise<At | null> {
   // One item is in flight at a time, so at most one state file; the lock made the folder.
-  const name = (await readdir(r.dir)).find((f) => f.endsWith(".json") && f !== "usage.json")?.slice(0, -5);
+  const name = (await readdir(r.dir)).find((f) => f.endsWith(".json"))?.slice(0, -5);
   if (!name) return null;
   const saved = parseState(String(await readFile(join(r.dir, `${name}.json`))));
   if ("error" in saved) throw new Error(`.zunft/state/${name}.json: ${saved.error}`);
@@ -140,11 +143,12 @@ async function resume(r: Run): Promise<At | null> {
 }
 
 /**
- * The item's worktree: the one an earlier run left, as it left it, or a new one on `factory/<name>`. A folder that lost
- * its `.git` is what a killed removal leaves, so it goes first. A stale worktree elsewhere is removed.
+ * The item's worktree: the one an earlier run left, as it left it, or a new one on `factory/<name>`. A folder without its
+ * `.git` is what a killed removal leaves, and one without an index what a killed `git worktree add` does: they go first.
+ * A stale worktree elsewhere is removed.
  */
 async function openWorktree(r: Run): Promise<void> {
-  if (existsSync(join(worktree(r), ".git"))) return;
+  if (existsSync(join(worktree(r), ".git")) && (await r.git.hasIndex(worktree(r)))) return;
   await r.git.dropWorktree(r.repo, worktree(r));
   const holder = await r.git.worktreeHolding(r.repo, branch(r));
   if (holder && !(await r.git.removeWorktree(r.repo, holder))) throw new Error(`${r.h.name}: stale worktree ${holder} refuses removal`);
@@ -247,14 +251,23 @@ async function ship(r: Run, at: At & { step: "ship" }): Promise<Decision> {
 async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
   const wt = worktree(r);
   await r.git.fetch(r.repo);
+  const dequeued = (await r.git.show(r.repo, queuePath(r.h.name))) === null;
+  // No branch: the close had begun, which it does only after the tracker heard of the ship. The worktree may be half gone.
+  if (dequeued && !(await r.git.hasBranch(r.repo, branch(r)))) {
+    const sha = await shipCommit(r);
+    if (sha || !existsSync(join(wt, ".git"))) {
+      await r.git.dropWorktree(r.repo, wt);
+      return sha ? { kind: "pushed", sha, onOrigin: true } : { kind: "closed" };
+    }
+  }
+  await openWorktree(r);
   // Already pushed before a crash: main holds the commit and no longer the queue file. A ship cut off earlier also has
   // main checked out, but with the squash staged or its rebase unfinished.
-  const onOrigin = (await r.git.show(r.repo, queuePath(r.h.name))) === null && (await r.git.isAncestor(wt, "HEAD", "origin/main"));
+  const onOrigin = dequeued && (await r.git.isAncestor(wt, "HEAD", "origin/main"));
   if (onOrigin && !(await r.git.uncommitted(wt)) && !(await r.git.rebasing(wt))) {
     // The crash may have cut off the tracker's update: give it again, from the queue file as the item's branch found it
     // at pick, which holds it whatever main or the builder did with it since.
     const sha = await r.git.head(wt);
-    // No branch: the close had begun, which it does only after the tracker heard of the ship.
     // Stryker disable next-line StringLiteral: routing tells a failed ship apart by elimination
     if (!(await r.git.hasBranch(r.repo, branch(r)))) return { kind: "pushed", sha, onOrigin: true };
     const picked = await r.git.run(wt, "merge-base", "origin/main", branch(r));
@@ -282,6 +295,13 @@ async function shipped(r: Run, reviewed: string): Promise<Outcomes["ship"]> {
   return failed(r, `push rejected ${PUSH_ATTEMPTS} times`);
 }
 
+/** The commit on origin/main that shipped the item: the one that deleted its queue file, the last to touch it, if it also wrote the item's journal line, unlike a person's. */
+async function shipCommit(r: Run): Promise<string | null> {
+  const sha = await r.git.run(r.repo, "log", "-1", "--format=%H", "origin/main", "--", queuePath(r.h.name));
+  const journal = sha && (await r.git.run(r.repo, "show", "--no-color", "--no-ext-diff", "--format=", sha, "--", ".brain/journal"));
+  return journal.split("\n").includes(`+factory: ${factoryLine(r.h, "shipped")}`) ? sha : null;
+}
+
 /** A failed ship, its worktree clean and back on its branch, so stuck can remove it and a requeue can open it. */
 async function failed(r: Run, reason: string): Promise<Outcomes["ship"]> {
   await checkout(r, branch(r));
@@ -291,15 +311,16 @@ async function failed(r: Run, reason: string): Promise<Outcomes["ship"]> {
 /** Checks `ref` out clean, a commit on a detached HEAD, whatever a reviewer or a killed or failed ship left: a rebase in progress, staged or half-written files. */
 async function checkout(r: Run, ...ref: string[]): Promise<void> {
   const wt = worktree(r);
+  // First, as it can fail, when the user has the branch checked out: what a cut-off ship left must still show then.
+  await r.git.run(wt, "checkout", "-q", "-f", ...ref);
   await r.git.run(wt, "rebase", "--quit").catch(() => undefined); // an error when none is in progress
   await r.git.discard(wt);
-  await r.git.run(wt, "checkout", "-q", "-f", ...ref);
 }
 
 /** What the ship files: each old bug as a defect of its own, without its line number, which goes stale, and all cosmetic remarks as one ticket. */
 function tickets({ name, toFile }: History): string[] {
   const bugs = toFile.filter((f) => f.tag === "old-bug").map((f) => `Defect: ${f.summary} (${f.file}, found by ${f.reviewer} in ${name})`);
-  const remarks = toFile.filter((f) => f.tag === "cosmetic").map((f) => `${f.summary} (${f.file})`);
+  const remarks = [...new Set(toFile.filter((f) => f.tag === "cosmetic").map((f) => `${f.summary} (${f.file})`))]; // one remark on two lines is one
   return remarks.length ? [...bugs, `Cosmetics from ${name}: ${remarks.join("; ")}`] : bugs;
 }
 
@@ -405,7 +426,7 @@ async function runOnce(deps: Deps, dir: string, target: Target, first: boolean):
   const begun = resumed ?? (await start(r, target));
   if (begun === null) return { closing: "queue empty", ran: null };
   if ("closing" in begun) return { closing: begun.closing, ran: r.h.name };
-  if (resumed) await openWorktree(r);
+  if (resumed && resumed.step !== "ship") await openWorktree(r); // ship may find it already closed
 
   let at: At | null = begun;
   let last: Step = at.step;

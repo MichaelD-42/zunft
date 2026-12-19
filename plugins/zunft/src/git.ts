@@ -75,6 +75,8 @@ export const gitOps = {
     }
     return null;
   },
+  /** Whether the worktree's checkout was finished: git writes the index last. */
+  hasIndex: async (dir: string) => existsSync(resolve(dir, await git(dir, "rev-parse", "--git-path", "index"))),
   /** Never forced: a worktree with uncommitted work refuses, and stays. */
   removeWorktree: (repo: string, path: string) => ok(git(repo, "worktree", "remove", path)),
   /** Checks `branch` out at `path`, creating it from origin/main when it does not exist. */

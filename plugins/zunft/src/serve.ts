@@ -139,7 +139,7 @@ export async function statusData(repo: string, clock: () => Date): Promise<Statu
   const today = now.toISOString().slice(0, 10);
   // `<name>.json.tmp` is a write in flight: the rename makes it whole, so only `.json` files are read.
   // Stryker disable next-line MethodExpression: the test's file systems list in name order already; others need the sort
-  const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(".json") && f !== "usage.json").sort();
+  const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(".json")).sort();
   const run = await Promise.all(
     files.map(async (f) => {
       // Stryker disable next-line StringLiteral: a file removed since the listing reads as any text that is not JSON

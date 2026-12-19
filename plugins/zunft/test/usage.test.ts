@@ -96,10 +96,10 @@ test("malformed windows are dropped, and malformed numbers read as missing", asy
 test("a record that does not parse is no record, and the next event replaces it", async (t) => {
   const dir = temp(t);
   for (const bad of ["{", JSON.stringify({ rateLimitType: "five_hour", utilization: 0.9, resetsAt: 1, status: "allowed" })]) {
-    writeFileSync(join(dir, "usage.json"), bad);
+    writeFileSync(join(dir, "usage"), bad);
     assert.equal(await readUsage(dir), null);
     recordUsage(dir, { status: "allowed", rateLimitType: "five_hour", utilization: 0.1, resetsAt: 2 });
     assert.deepEqual(await readUsage(dir), five(0.1, 2));
   }
-  assert.deepEqual(readdirSync(dir), ["usage.json"], "no temp file left");
+  assert.deepEqual(readdirSync(dir), ["usage"], "no temp file left");
 });

@@ -634,7 +634,7 @@ test("the ship commit files each old bug as a defect of its own and all cosmetic
       status: "done",
       findings:
         job.reviewer === "code-review"
-          ? [finding({ tag: "cosmetic", summary: "x says little" }), finding({ tag: "old-bug", summary: "retry never ends" }), finding({ tag: "old-bug", summary: "load drops a row" })]
+          ? [finding({ tag: "cosmetic", summary: "x says little" }), finding({ tag: "cosmetic", summary: "x says little", line: 9 }), finding({ tag: "old-bug", summary: "retry never ends" }), finding({ tag: "old-bug", summary: "load drops a row" })]
           : [finding({ tag: "cosmetic", summary: "two names for one thing", file: "b.ts" })],
     }),
   });
@@ -854,17 +854,17 @@ test("a config that turned bad after a crash closes with its error", async (t) =
 test("usage at the threshold pauses before the next item, leaving everything as it was", async (t) => {
   const { repo, log } = setUp(t);
   const resetsAt = Date.parse("2026-12-14T12:00:00Z") / 1000;
-  write(repo, ".zunft/state/usage.json", JSON.stringify({ five_hour: { utilization: 0.9, resetsAt, status: "allowed_warning" } }));
+  write(repo, ".zunft/state/usage", JSON.stringify({ five_hour: { utilization: 0.9, resetsAt, status: "allowed_warning" } }));
   const now = () => Date.parse("2026-12-14T10:00:00Z");
   const builds: string[] = [];
   const watched = fakeAgent({ round: async (job) => (builds.push(job.item.name), { status: "pass", cause: "none" }) }).agent;
   await assert.rejects(run(repo, watched, { auto: true }, gitOps, backlog, { now }), (e) => e instanceof Paused && e.message === "paused: usage five_hour at 90%, resets 2026-12-14T12:00:00.000Z");
   assert.deepEqual(log(), []);
   assert.deepEqual(builds, [], "paused before the pick");
-  assert.deepEqual(readdirSync(join(repo, ".zunft/state")), ["usage.json"]);
+  assert.deepEqual(readdirSync(join(repo, ".zunft/state")), ["usage"]);
   assert.equal(existsSync(join(repo, ".zunft/state/lock")), false);
   const later = () => Date.parse("2026-12-14T12:00:01Z");
-  assert.equal(await run(repo, fakeAgent().agent, { auto: true }, gitOps, backlog, { now: later }), "queue empty", "usage.json is no item's state");
+  assert.equal(await run(repo, fakeAgent().agent, { auto: true }, gitOps, backlog, { now: later }), "queue empty", "the usage record is no item's state");
 });
 
 
@@ -874,7 +874,7 @@ test("usage that crosses the threshold mid-item pauses before the next round, wh
   const { agent, calls } = fakeAgent({
     round: async (job) => {
       calls.push({ step: "round" });
-      write(repo, ".zunft/state/usage.json", JSON.stringify({ seven_day: { utilization: 0.8, resetsAt: now() / 1000 + 60, status: "allowed" } }));
+      write(repo, ".zunft/state/usage", JSON.stringify({ seven_day: { utilization: 0.8, resetsAt: now() / 1000 + 60, status: "allowed" } }));
       return { status: "fail", cause: "x" };
     },
   });
@@ -888,7 +888,7 @@ test("usage that crosses the threshold in the last round lets the item ship; in 
   const { repo } = setUp(t);
   const now = () => Date.parse("2026-12-14T10:00:00Z");
   const later = () => now() + 120_000;
-  const over = (at: number) => write(repo, ".zunft/state/usage.json", JSON.stringify({ seven_day: { utilization: 0.9, resetsAt: at / 1000 + 60, status: "allowed" } }));
+  const over = (at: number) => write(repo, ".zunft/state/usage", JSON.stringify({ seven_day: { utilization: 0.9, resetsAt: at / 1000 + 60, status: "allowed" } }));
   const base = fakeAgent();
   const shipping = fakeAgent({ round: async (job) => (over(now()), base.agent.round(job)) });
   assert.match(await run(repo, shipping.agent, { item: "011-a" }, gitOps, backlog, { now }), /^011-a shipped/);
@@ -1237,6 +1237,105 @@ test("a close killed after the worktree's .git went finishes on the next run, an
   untouched();
   assert.deepEqual(log(), ["Build A"]);
   assert.equal(existsSync(wt), false);
+});
+
+test("a close killed anywhere in the worktree's removal names the ship's commit on the next run, or none, never someone else's", async (t) => {
+  const cuts: [string, (wt: string, repo: string) => void][] = [
+    ["without .git", (wt) => rmSync(join(wt, ".git"))],
+    ["some files gone, .git not", (wt) => rmSync(join(wt, "README.md"))],
+    ["all gone", (wt, repo) => git(repo, "worktree", "remove", wt)],
+  ];
+  for (const [what, cut] of cuts)
+    for (const removedByHand of [false, true]) {
+      const { repo, log, pushElsewhere, removeElsewhere } = setUp(t);
+      const wt = join(repo, ".zunft/state/worktrees/011-a");
+      const review = async (job: { reviewer: string }): Promise<ReviewReport> => {
+        if (removedByHand && job.reviewer === "code-review") removeElsewhere(".brain/queue/011-a.md");
+        return { status: "done", findings: [] };
+      };
+      const killed: Git = { ...gitOps, removeWorktree: async () => (cut(wt, repo), Promise.reject(new Error("killed in close"))) };
+      await assert.rejects(run(repo, fakeAgent({ review }).agent, { item: "011-a" }, killed), /killed in close/, what);
+      git(repo, "fetch", "-q");
+      const ship = git(repo, "rev-parse", "origin/main");
+      pushElsewhere("other", "1");
+      const commits = log();
+      const { agent, calls } = fakeAgent();
+      if (what === "some files gone, .git not" && removedByHand) await assert.rejects(run(repo, agent), /factory\/011-a/, "a worktree with changes that nothing shows as shipped is not deleted");
+      else {
+        const closing = removedByHand ? "011-a closed: its queue file and branch are gone, and no commit on origin/main shows its ship" : `011-a shipped at ${ship}`;
+        assert.equal(await run(repo, agent), closing, what);
+        assertClean(repo, "011-a", false);
+      }
+      assert.deepEqual(calls, [], what);
+      assert.deepEqual(log(), commits, what);
+    }
+});
+
+test("an item still in the queue ships though its worktree and branch were deleted before the ship", async (t) => {
+  const { repo, log, onOrigin } = setUp(t);
+  await assert.rejects(run(repo, fakeAgent({ ship: async () => Promise.reject(new Error("killed")) }).agent), /^Error: killed$/);
+  git(repo, "worktree", "remove", join(repo, ".zunft/state/worktrees/011-a"));
+  git(repo, "branch", "-D", "factory/011-a");
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  assert.deepEqual(log(), ["Build A"]);
+  assert.ok(onOrigin("src/011-a-1.ts"));
+});
+
+test("a cut-off ship of a withdrawn item stays unshipped while the user has its branch checked out", async (t) => {
+  const { repo, removeElsewhere } = setUp(t);
+  await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, once("addAll", async () => Promise.reject(new Error("killed")))), /^Error: killed$/);
+  removeElsewhere(".brain/queue/011-a.md");
+  git(repo, "checkout", "-q", "factory/011-a");
+  const told: string[] = [];
+  const tracker: Tracker = { ...backlog, markShipped: async (_d, i) => void told.push(i.name) };
+  for (let i = 0; i < 2; i++) await assert.rejects(run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, tracker), /factory\/011-a/);
+  git(repo, "checkout", "-q", "main");
+  assert.equal(await run(repo, fakeAgent().agent, { item: "011-a" }, gitOps, tracker), "011-a stuck at ship: its queue file is gone from origin/main");
+  assert.deepEqual(told, []);
+  assertClean(repo, "011-a", true);
+});
+
+test("a worktree whose making was killed halfway is made again before the first build", async (t) => {
+  const { repo } = setUp(t);
+  const wt = join(repo, ".zunft/state/worktrees/011-a");
+  // What a SIGKILL during the checkout leaves: some files, no index, its lock file, and git's own lock on the worktree.
+  git(repo, "worktree", "add", "-q", "--no-checkout", "--lock", "-b", "factory/011-a", wt, "origin/main");
+  write(wt, "README.md", "se");
+  write(repo, ".git/worktrees/011-a/index.lock", "");
+  const base = fakeAgent();
+  const { agent } = fakeAgent({ round: async (job) => (assert.equal(git(job.worktree, "status", "--short"), ""), base.agent.round(job)) });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assertClean(repo, "011-a", false);
+});
+
+test("a worktree the user locked keeps its uncommitted work", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const wt = join(repo, ".zunft/state/worktrees/011-a");
+  git(repo, "worktree", "add", "-q", "--lock", "-b", "factory/011-a", wt, "origin/main");
+  write(wt, "src/mine.ts", "x\n");
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  assert.ok(onOrigin("src/mine.ts"));
+});
+
+test("an item named like one of the program's own files in .zunft/state resumes, and the file stays", async (t) => {
+  for (const name of ["usage", "lock", "log", "worktrees"]) {
+    const { repo } = setUp(t, undefined, { [`.brain/queue/${name}.md`]: item("Build it") });
+    const record = JSON.stringify({ five_hour: { utilization: 0.1, resetsAt: 1, status: "allowed" } });
+    write(repo, ".zunft/state/usage", record);
+    await assert.rejects(run(repo, fakeAgent({ review: async () => Promise.reject(new Paused("paused: usage")) }).agent, { item: name }), Paused);
+    const { agent, calls } = fakeAgent();
+    assert.match(await run(repo, agent, { item: name }), new RegExp(`^${name} shipped`));
+    assert.equal(builds(calls).length, 0, `${name}: carried on at the review`);
+    assert.equal(readFileSync(join(repo, ".zunft/state/usage"), "utf8"), record);
+    assertClean(repo, name, false);
+  }
+});
+
+test("the usage record an older zunft left in usage.json stops no run", async (t) => {
+  const { repo } = setUp(t);
+  write(repo, ".zunft/state/usage.json", '{"utilization":0.9,"resetsAt":1,"status":"allowed"}');
+  assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
+  assert.equal(existsSync(join(repo, ".zunft/state/usage.json")), false);
 });
 
 test("a checkout of main that a killed run left, in whatever state, stops no later run and goes with it", async (t) => {
