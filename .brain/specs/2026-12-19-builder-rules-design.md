@@ -1,6 +1,6 @@
 # Builder and reviewer rules, plugin set-up and the release run
 
-Settled with the user on 2026-12-19, in three rounds of questions, for plugin 0.6.0. The loop's steps, edges, cap, report formats and config keys stay as `2026-12-18-simple-loop-design.md` has them.
+Settled with the user on 2026-12-19, in four rounds of questions, for plugin 0.6.0. The loop's steps, edges, cap, report formats and config keys stay as `2026-12-18-simple-loop-design.md` has them.
 
 ## Why
 
@@ -20,13 +20,14 @@ Rules that are the same for every item go into the system prompt of the builder'
 4. New or changed logic and every bug fix get a test that fails without the change. A trivial change (a typo, a renamed label, a moved constant) needs none.
 5. Update the docs the change makes wrong, in the same item.
 6. Update existing e2e tests for a flow the item changes, or add one where the `Tests:` line asks. Never set up an e2e framework on its own.
-7. Commit all work before reporting.
+7. When the tests are green, read the whole diff once and cut what the item does not need, with what the change leaves unused: dead code, helpers nobody calls any more, options without a purpose. The tests stay green. Other code worth simplifying is left alone.
+8. Commit all work before reporting.
 
 The program does not check that a skill was loaded.
 
 ## Reviewers
 
-Their prompt carries the same bar, so that they do not send back what the builder was allowed to leave out. Tagged `fix`: new or changed logic or a bug fix without a test that would fail without it; a feature, option or refactoring the item did not ask for; a document the change makes wrong, `.md` files included. Wording and style of a document stay `follow-up`, and so does a missing test for a trivial change, if it is reported at all. The severity stays the skill's.
+Their prompt carries the same bar, so that they do not send back what the builder was allowed to leave out. Tagged `fix`: new or changed logic or a bug fix without a test that would fail without it; a feature, option or refactoring the item did not ask for; a document the change makes wrong, `.md` files included; code that could be simpler, only where the reviewer names the simpler version and it does the same job, such as a helper the repo already has. A vaguer remark on complexity stays `follow-up`. Wording and style of a document stay `follow-up`, and so does a missing test for a trivial change, if it is reported at all. The severity stays the skill's.
 
 ## Start check
 
@@ -44,4 +45,4 @@ Before a release, next to `npm run mutate`: one paid run with real agents. In a 
 
 ## Not in scope
 
-Agent definitions (016, refined again later), tests of prompt wording, and any check of what order the builder worked in.
+The built-in `simplify` skill as a further step of the builder: it comes back only if the release run shows bloated changes. Agent definitions (016, refined again later), tests of prompt wording, and any check of what order the builder worked in.
