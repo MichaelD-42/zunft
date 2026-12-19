@@ -74,5 +74,4 @@ test("this repo's .zunft/config.json parses", () => {
   const config = parseConfig(readFileSync(join(root, ".zunft/config.json"), "utf8"));
   assert.ok(!("error" in config), "error" in config ? config.error : "");
   assert.deepEqual(config.reviewers, ["mattpocock-skills:code-review", "code-review"]);
-  assert.ok(config.ci.some((c) => c.includes("npm run mutate")), "mutation testing is one of the ci commands");
 });

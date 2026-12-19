@@ -37,7 +37,7 @@ A ship that lands and a stuck note end the item.
 - The Schaumeister's records (test edits, unplanned paths), the Skill log and denial counting; `planPaths`.
 - The ruling: `rule`, its schema and prompt, the `Requeue` state, `ruled:` and `resume:` queue lines, and `rulingAllowed`.
 - Fix checks and `fixLines.ts`; the second fix round's own steps.
-- The program's checks on a green build: `skillCheck`, `testsFirst`, `mutation` (`checks.ts`). Test-first stays an instruction in the build prompt, and the reviewers judge it. A repo that wants mutation testing puts its command in `ci`; zunft's config does (`npm run mutate`).
+- The program's checks on a green build: `skillCheck`, `testsFirst`, `mutation` (`checks.ts`). Test-first stays an instruction in the build prompt, and the reviewers judge it. A repo that wants mutation testing puts its command in `ci`. zunft runs its own (`npm run mutate`) before each release instead, changed on 2026-12-19.
 - Filing CI runs on GitHub as `000-ci-*` defects (`gh` leaves `Deps`), and filing `000-red-suite`.
 - The baseline agent session: the program runs `ci` itself.
 - The round report's `suite` counts and the no-progress rule.

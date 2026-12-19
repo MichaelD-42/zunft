@@ -18,7 +18,7 @@ Spec: `.brain/specs/2026-12-18-simple-loop-design.md`. Built attended in a sessi
 - `src/serve.ts`: the in-flight card shows rounds only (no fix rounds, denials or veto); the step track follows the new `STEPS`.
 - `src/cli.ts`, `src/doctor.ts` (from 015): any use of retired config keys or `gh` for the ci step.
 - Tests: `test/route.test.ts`, `test/main.test.ts`, `test/state.test.ts`, `test/config.test.ts`, `test/schemas.test.ts`, `test/sdk.test.ts`, `test/schaumeister.test.ts` (becomes `test/guard.test.ts`), `test/serve.test.ts`, `test/cli.test.ts`, `test/helpers.ts`.
-- `.zunft/config.json`: retired keys out, `npm run mutate` into `ci`, `maxRounds` left at its default.
+- `.zunft/config.json`: retired keys out, `npm run mutate` not in `ci` but run before each release (changed on 2026-12-19), `maxRounds` left at its default.
 - Docs: `README.md` (plugin), `docs/factory-loop.md`, `.brain/glossary.md` (Beschau, Fix check, Schaumeister go; Round, Stuck, Tunable rewritten), `.brain/decisions.md`, `.brain/capabilities.md`, `.brain/journal/`, `.claude-plugin/plugin.json` (0.6.0).
 
 ## Tasks

@@ -93,3 +93,6 @@ brain 0.9.0 is one skill, with no setup, factory or hooks, so `/zunft:setup` wri
 
 ## 2026-12-18: `.brain/capabilities.md` is gone
 The brain 0.9 format no longer has the file, and its setup offers to delete it. The ship commit and its journal entry record what shipped. Lost: one list of what the project can do.
+
+## 2026-12-19: zunft runs mutation testing before each release, not in the factory's `ci`
+A full `npm run mutate` took 47 minutes on the user's machine on 2026-12-18, at concurrency 8, and the loop runs `ci` at least three times per item: before the first build, after every passing build and at ship. That is about 2 hours 20 minutes per item. The threshold of 100 stays. Lost: a weak test can reach main and shows up only at the next release run.
