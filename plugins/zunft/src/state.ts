@@ -46,8 +46,7 @@ const obj =
 
 const finding = obj({
   reviewer: str,
-  severity: oneOf("Critical", "Important", "Minor"),
-  tag: oneOf("fix", "follow-up"),
+  tag: oneOf("fix", "old-bug", "cosmetic"),
   file: str,
   line: nat,
   summary: str,
@@ -60,7 +59,7 @@ const at: Check = (v) => {
   if (v.step === "ship") return obj({ step: str, commit: str })(v);
   return obj({ step: oneOf("review") })(v);
 };
-const history = obj({ name: str, rounds: nat, open: list(finding), followUps: list(finding), closing: maybe(str) });
+const history = obj({ name: str, rounds: nat, open: list(finding), toFile: list(finding), closing: maybe(str) });
 const state = obj({ name: str, at, worktree: str, sessionId: maybe(str), history });
 
 const window = obj({

@@ -35,11 +35,6 @@ export function github(gh: Gh, labels: Config["labels"]): Tracker {
   const view = async (dir: string, n: string) => JSON.parse(await gh(dir, ["issue", "view", n, "--json", "state,labels,comments"])) as Viewed;
   const list = async (dir: string) =>
     JSON.parse(await gh(dir, ["issue", "list", "--state", "all", "--limit", "1000", "--json", "number,title,body,state"])) as Listed[];
-  /** An open needs-triage issue with this title and body, created when there is none. */
-  async function ensure(dir: string, title: string, body: string): Promise<void> {
-    if ((await list(dir)).some((i) => i.state === "OPEN" && i.title === title && i.body === body)) return;
-    await gh(dir, ["issue", "create", "--title", title, "--body", body, "--label", labels.needsTriage]);
-  }
 
   return {
     listReady: backlog.listReady,
@@ -66,9 +61,11 @@ export function github(gh: Gh, labels: Config["labels"]): Tracker {
       if (issue.labels.some((l) => l.name === labels.readyForAgent))
         await gh(dir, ["issue", "edit", n, "--add-label", labels.needsTriage, "--remove-label", labels.readyForAgent]);
     },
-    async fileFollowUp(dir, item, f) {
-      const body = `${f.file}:${f.line} (${f.severity} ${f.tag}, ${f.reviewer}, item ${item.name})`;
-      await ensure(dir, f.summary, body);
+    async fileTicket(dir, text) {
+      if ((await list(dir)).some((i) => i.state === "OPEN" && i.body === text)) return;
+      // GitHub takes titles of at most 256 characters.
+      const title = [...text].slice(0, 256).join("").trimEnd();
+      await gh(dir, ["issue", "create", "--title", title, "--body", text, "--label", labels.needsTriage]);
     },
   };
 }

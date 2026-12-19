@@ -3,12 +3,12 @@
 import type { Config } from "./config.ts";
 import type { Item } from "./queue.ts";
 
-export type Severity = "Critical" | "Important" | "Minor";
+/** `fix` goes back to the builder; the ship files an `old-bug`, from before the change, and a `cosmetic` remark. */
+export type Tag = "fix" | "old-bug" | "cosmetic";
 
 export type Finding = {
   reviewer: string;
-  severity: Severity;
-  tag: "fix" | "follow-up";
+  tag: Tag;
   file: string;
   line: number;
   summary: string;

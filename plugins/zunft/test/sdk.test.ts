@@ -75,7 +75,7 @@ function setUp(t: T) {
 }
 
 const round = { findings: [], rejected: null };
-const finding = { reviewer: "code-review", severity: "Important" as const, tag: "fix" as const, file: "src/a.ts", line: 3, summary: "breaks the resume rule" };
+const finding = { reviewer: "code-review", tag: "fix" as const, file: "src/a.ts", line: 3, summary: "breaks the resume rule" };
 
 test("the builder's first call stores its session id before the report, and every later call resumes it", async (t) => {
   const s = setUp(t);
@@ -163,7 +163,7 @@ test("a reviewer runs its skill on the range through the Skill tool; its finding
   const report = await agent.review({ ...s.job, reviewer: "mattpocock-skills:code-review", from: "abc1234" });
   assert.deepEqual(report, {
     status: "done",
-    findings: [{ reviewer: "mattpocock-skills:code-review", severity: "Important", tag: "fix", file: "src/a.ts", line: 3, summary: "breaks the spec's resume rule" }],
+    findings: [{ reviewer: "mattpocock-skills:code-review", tag: "fix", file: "src/a.ts", line: 3, summary: "breaks the spec's resume rule" }],
   });
   // A slash command would run a forked skill as the fork, whose report never reaches this session: the Skill tool instead.
   assert.doesNotMatch(seen[0].prompt, /^\//);
@@ -203,8 +203,8 @@ test("the first build is told the item, a later one the open findings and why th
   await agent.round({ ...s.job, findings: [finding], rejected: "CI failed: npm test" });
   await agent.round({ ...s.job, findings: [], rejected: "CI failed: npm test" });
   assert.ok(seen[0].prompt.includes("Body of X.") && !seen[0].prompt.includes("did not count"));
-  for (const part of ["Important fix src/a.ts:3 breaks the resume rule", "The last build did not count: CI failed: npm test"]) assert.ok(seen[1].prompt.includes(part), part);
-  assert.ok(!seen[1].prompt.includes("Body of X."), "a fix build resumes the session that read the item");
+  for (const part of ["Fix each of these findings", "src/a.ts:3 breaks the resume rule", "The last build did not count: CI failed: npm test"]) assert.ok(seen[1].prompt.includes(part), part);
+  assert.ok(seen[1].prompt.includes("Body of X.") && seen[1].prompt.includes("spec: spec.md"), "a fix build may run in a new session, which never read the item");
   const paragraphs = (i: number) => seen[i].prompt.split("\n\n").length;
   assert.equal(paragraphs(2), paragraphs(0) + 1, "the rejection adds a paragraph, and only when given");
 });

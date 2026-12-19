@@ -13,13 +13,13 @@ function tempDir(t: { after(fn: () => void): void }) {
   return join(dir, ".zunft", "state");
 }
 
-const finding = { reviewer: "code-review", severity: "Important", tag: "fix", file: "a.ts", line: 3, summary: "s" } as const;
+const finding = { reviewer: "code-review", tag: "fix", file: "a.ts", line: 3, summary: "s" } as const;
 const state: State = {
   name: "011-x",
   at: { step: "build", rejected: "CI failed: npm test" },
   worktree: "/tmp/w",
   sessionId: "5f1c2a9e-0b7d-4e44-9a51-2f7c0e8d1b33",
-  history: { ...fresh("011-x"), rounds: 3, open: [finding], followUps: [{ ...finding, tag: "follow-up" }] },
+  history: { ...fresh("011-x"), rounds: 3, open: [finding], toFile: [{ ...finding, tag: "old-bug" }] },
 };
 
 test("a written state reads back the same", async (t) => {
@@ -54,11 +54,10 @@ test("every step and reason the schema allows parses", () => {
     ...(["needs-approval", "cap", "reviewer-failed", "ship-failed", "no-item"] as const).map((kind) => ({ step: "stuck", why: { kind, step: "review", text: "" } })),
   ] as State["at"][];
   for (const at of ats) assert.deepEqual(parseState(JSON.stringify({ ...state, at })), { ...state, at }, JSON.stringify(at));
-  for (const severity of ["Critical", "Important", "Minor"] as const)
-    for (const tag of ["fix", "follow-up"] as const) {
-      const s = { ...state, sessionId: null, history: { ...state.history, rounds: 0, open: [{ ...finding, severity, tag }], closing: "x" } };
-      assert.deepEqual(parseState(JSON.stringify(s)), s, `${severity} ${tag}`);
-    }
+  for (const tag of ["fix", "old-bug", "cosmetic"] as const) {
+    const s = { ...state, sessionId: null, history: { ...state.history, rounds: 0, open: [{ ...finding, tag }], closing: "x" } };
+    assert.deepEqual(parseState(JSON.stringify(s)), s, tag);
+  }
 });
 
 test("a state of the wrong shape is a typed error", () => {
@@ -84,7 +83,7 @@ test("a state of the wrong shape is a typed error", () => {
     JSON.stringify({ ...good, history: { ...good.history, rounds: 1.5 } }),
     JSON.stringify({ ...good, history: { ...good.history, rounds: -1 } }),
     JSON.stringify({ ...good, history: { ...good.history, open: [{ file: "a.ts" }] } }),
-    JSON.stringify({ ...good, history: { ...good.history, followUps: [{ ...finding, severity: "Huge" }] } }),
+    JSON.stringify({ ...good, history: { ...good.history, toFile: [{ ...finding, tag: "follow-up" }] } }),
     JSON.stringify({ ...good, history: { ...good.history, closing: 1 } }),
   ];
   for (const json of broken) assert.deepEqual(parseState(json), { error: "state does not match its schema" }, json);

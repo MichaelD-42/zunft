@@ -6,9 +6,12 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 
 ## The four steps
 
-- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass`, left nothing uncommitted and is on the item's branch, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, a last look over the diff for what can go, and a small clean-up of the functions it had to change, in a commit of its own.
-- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. Afterwards the worktree goes back to the commit they started from. They tag a finding `fix` when the change breaks what the item asked for or adds what it did not, lacks a test it needs, leaves a document wrong, or has a simpler version the reviewer names. The builder's small clean-ups are no such addition. A decision, rubric or principle alone makes a `fix` only from Important up. The rest is `follow-up`; a Minor one is dropped.
-- **ship:** the commits the reviewers read, and nothing added since, become one commit on top of `origin/main`, with the journal entry and the follow-ups of all its reviews. The `ci` commands run again on it before the push.
+- **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass`, left nothing uncommitted and is on the item's branch, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, a last look over the diff for what can go, and, in the functions it had to change, a fix for an old bug and a small clean-up, each in a commit of its own.
+- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. Afterwards the worktree goes back to the commit they started from. Each finding gets one of three tags and no severity:
+  - `fix` goes back to the builder: the change breaks what the item asked for, a recorded decision, a rubric or a principle (outside Markdown files), brings a bug, lacks a test it needs, adds what nobody asked for, leaves a document wrong, has a simpler version the reviewer names, or leaves an old bug in a function it changes.
+  - `old-bug` is a bug from before the change anywhere else. The ship files each as a ticket of its own, marked `Defect:`.
+  - `cosmetic` is names, wording and style. The ship files all of an item's as one ticket.
+- **ship:** the commits the reviewers read, and nothing added since, become one commit on top of `origin/main`, with the journal entry and the tickets for what its reviews found beyond the item. The `ci` commands run again on it before the push.
 - **stuck:** the source tracker gets a note with the reason and the branch, and the item leaves the queue. A person decides what happens next.
 
 | From | To | When |
@@ -16,7 +19,7 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 | build | build | the builder did not report `pass`, left work uncommitted or off the branch, or CI is red |
 | build | review | `pass` and CI is green |
 | build | stuck | the builder reports `needs-approval`, or the last allowed build failed |
-| review | build | a finding is tagged `fix`, whatever its severity |
+| review | build | a finding is tagged `fix` |
 | review | ship | no such finding |
 | review | stuck | a reviewer failed twice, or there are `fix` findings and no build is left |
 | ship | stuck | the rebase conflicts, git or a hook refuses the commit, CI is red, the diff holds a credential, or the push fails |

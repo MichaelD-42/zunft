@@ -26,7 +26,5 @@ export const backlog: Tracker = {
     await note(dir, `${title} (stuck: ${why}; branch factory/${item.name})`);
     await rm(queueFile(dir, item.name), { force: true });
   },
-  async fileFollowUp(dir, item, f) {
-    await note(dir, `${f.summary}: ${f.file}:${f.line} (${f.severity} ${f.tag}, ${f.reviewer}, item ${item.name})`);
-  },
+  fileTicket: note,
 };

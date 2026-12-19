@@ -29,18 +29,11 @@ test("backlog: notes go to the top of the list, in today's wording", async (t) =
   const h = await harness(t);
   await h.ready("011-a", "# Build A\nkind: feature\ndone when: x\nspec: none\n\nB\n");
   await backlog.markStuck(h.dir, item, "needs-approval: departs from the spec");
-  await backlog.fileFollowUp(h.dir, item, {
-    reviewer: "code-review",
-    severity: "Important",
-    tag: "follow-up",
-    file: "src/a.ts",
-    line: 7,
-    summary: "the retry has no cap",
-  });
+  await backlog.fileTicket(h.dir, "Defect: the retry has no cap");
   assert.equal(
     lines(h.dir),
     header +
-      "- [ ] the retry has no cap: src/a.ts:7 (Important follow-up, code-review, item 011-a)\n" +
+      "- [ ] Defect: the retry has no cap\n" +
       "- [ ] Build A (stuck: needs-approval: departs from the spec; branch factory/011-a)\n" +
       "- [ ] an older line\n",
   );

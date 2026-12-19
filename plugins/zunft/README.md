@@ -34,7 +34,7 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 | `maxRounds` | `4` | builds per item, the first included; after the last one the item goes to stuck |
 | `reviewers` | `["mattpocock-skills:code-review", "code-review"]` | the review skills, all run on every review |
 | `usageThreshold` | `0.8` | the used share of any Claude usage window, the five-hour or the weekly one, from which the factory pauses until that window resets; it also pauses when Claude refuses a session, or warns without giving a number |
-| `tracker` | `"backlog"` | where stuck notes and follow-ups go: `"backlog"` or `"github"` |
+| `tracker` | `"backlog"` | where stuck notes and the tickets for old bugs and cosmetic remarks go: `"backlog"` or `"github"` |
 | `protectedPaths` | `[".github/**"]` | paths, as globs, that an agent's file tools may not write |
 | `labels` | `{"readyForAgent": "ready-for-agent", "needsTriage": "needs-triage"}` | the GitHub tracker's labels |
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { KINDS, parseReport, ReportError, schema, type Kind, type Reports } from "../src/schemas.ts";
 
-const finding = { reviewer: "code-review", severity: "Important", tag: "fix", file: "src/a.ts", line: 1, summary: "breaks the spec" } as const;
+const finding = { reviewer: "code-review", tag: "fix", file: "src/a.ts", line: 1, summary: "breaks the spec" } as const;
 
 /** Every report shape the fake agent of 011's main.test.ts returns, per kind. */
 const SAMPLES: { [K in Kind]: Reports[K][] } = {
@@ -12,7 +12,7 @@ const SAMPLES: { [K in Kind]: Reports[K][] } = {
     { status: "needs-approval", cause: "departs" },
   ],
   review: [
-    { status: "done", findings: [finding, { ...finding, severity: "Critical", tag: "follow-up" }, { ...finding, severity: "Minor", line: 0 }] },
+    { status: "done", findings: [finding, { ...finding, tag: "old-bug" }, { ...finding, tag: "cosmetic", line: 0 }] },
     { status: "done", findings: [] },
     { status: "reviewer failed", reason: "no skill" },
   ],
@@ -56,7 +56,8 @@ test("a report off its schema is a typed error naming the kind", () => {
     ["round", { report: { status: "won", cause: "" } }],
     ["round", { report: { status: "pass", cause: "", suite: { passed: 1, total: 1 } } }],
     ["round", { status: "pass", cause: "" }],
-    ["review", { report: { status: "done", findings: [{ ...finding, severity: "Blocker" }] } }],
+    ["review", { report: { status: "done", findings: [{ ...finding, tag: "follow-up" }] } }],
+    ["review", { report: { status: "done", findings: [{ ...finding, severity: "Minor" }] } }],
     ["review", { report: { status: "done", findings: [{ ...finding, line: -1 }] } }],
     ["review", { report: { status: "done", findings: [{ ...finding, line: 1.5 }] } }],
     ["review", { report: { status: "done", findings: "none" } }],

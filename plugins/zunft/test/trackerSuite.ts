@@ -1,7 +1,6 @@
 // The shared tracker suite: every Tracker implementation passes it (the backlog now, GitHub Issues in item 2).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Finding } from "../src/agent.ts";
 import { parseItem, type Item } from "../src/queue.ts";
 import type { Tracker } from "../src/tracker.ts";
 import type { T } from "./helpers.ts";
@@ -17,14 +16,6 @@ export type Harness = {
 
 const text = (title: string, kind = "feature") => `# ${title}\nkind: ${kind}\ndone when: green\nspec: none\n\nBody.\n`;
 const item = (name: string, title: string) => parseItem(name, text(title)) as Item;
-const finding: Finding = {
-  reviewer: "code-review",
-  severity: "Important",
-  tag: "follow-up",
-  file: "src/a.ts",
-  line: 7,
-  summary: "the retry has no cap",
-};
 
 export function trackerSuite(label: string, make: (t: T) => Promise<Harness>): void {
   test(`${label}: lists ready items lowest name first, a malformed one as its error`, async (t) => {
@@ -57,11 +48,10 @@ export function trackerSuite(label: string, make: (t: T) => Promise<Harness>): v
     assert.equal(notes.length, 1);
   });
 
-  test(`${label}: a follow-up is filed once, naming the finding, its reviewer and the item`, async (t) => {
+  test(`${label}: a ticket is filed once, whole, however long it is`, async (t) => {
     const h = await make(t);
-    for (let i = 0; i < 2; i++) await h.tracker.fileFollowUp(h.dir, item("011-a", "A"), finding);
-    const filed = (await h.tickets()).filter((s) => s.includes("the retry has no cap"));
-    assert.equal(filed.length, 1);
-    for (const part of ["src/a.ts:7", "code-review", "011-a"]) assert.ok(filed[0].includes(part), part);
+    const long = `Defect: the retry ${"never ends ".repeat(40)}in src/a.ts`;
+    for (let i = 0; i < 2; i++) for (const ticket of [long, "Cosmetics from 011-a: rename x"]) await h.tracker.fileTicket(h.dir, ticket);
+    for (const ticket of [long, "Cosmetics from 011-a: rename x"]) assert.equal((await h.tickets()).filter((s) => s.includes(ticket)).length, 1, ticket);
   });
 }

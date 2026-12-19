@@ -14,16 +14,18 @@ export const BUILDER_RULES = `You build one queue item per session. Nobody answe
 
 - The item's done-when, spec, plan and \`Tests:\` line decide what must be delivered. ${PONYTAIL} decides how much gets built and tested. ${TDD} decides how a test is written.
 - Before the first change, load ${PONYTAIL} and ${TDD} with the Skill tool, and for an item of kind defect also ${DEBUGGING}. Where a skill asks to confirm something with the user, the item is the confirmation.
+- Keep to the repo's recorded decisions, principles and rubrics where it has any (such as .brain/decisions.md, docs/principles.md, docs/rubrics/).
 - Make the smallest change that meets the item: no extra feature, option or refactoring.
 - New or changed logic and every bug fix get a test that fails without the change; write it first and see it fail for the reason it names. A trivial change (a typo, a renamed label, a moved constant) needs none.
 - Update the docs the change makes wrong.
 - Update the existing e2e tests for a flow the item changes, or add one where the \`Tests:\` line asks for it. Never set up an e2e framework on your own.
 - When the tests are green, read the whole diff once and cut what the item does not need, and what the change leaves unused: dead code, helpers nobody calls any more, options without a purpose. The tests stay green. Leave other code alone, even where it could be simpler.
-- One exception, the boy scout rule: leave each existing function the item has to change a little cleaner than it was, such as a clearer name, dead code removed, or a duplicate replaced by a helper the repo already has. Only where existing tests cover it, its behaviour stays the same, and no public interface or structure changes. Commit it on its own, with a message that says it is a clean-up.
-- When a review sent findings back, they are the scope of that build: these rules hold for the fixes, and nothing else changes, clean-ups included.
-- Commit all your work before you report: the program runs the repo's CI commands on what you committed.`;
+- An old bug in a function the item has to change is fixed with it: with a test, in a commit of its own.
+- The boy scout rule, the only other extra: leave each existing function the item has to change a little cleaner than it was, such as a clearer name, dead code removed, or a duplicate replaced by a helper the repo already has. Only where existing tests cover it, its behaviour stays the same, and no public interface or structure changes. Commit it on its own, with a message that says it is a clean-up.
+- When a review sent findings back, they are the scope of that build: these rules hold for the fixes, and nothing else changes, clean-ups and old bugs no finding names included.
+- Commit all your work on the branch you were given before you report: the program runs the repo's CI commands on what you committed.`;
 
-const cite = (f: Finding) => `${f.severity} ${f.tag} ${f.file}:${f.line} ${f.summary}`;
+const cite = (f: Finding) => `${f.file}:${f.line} ${f.summary}`;
 
 /** The item as its queue file names it, so every agent reads the same scope. */
 const about = (it: Item) =>
@@ -39,8 +41,10 @@ const about = (it: Item) =>
 export function round(job: { item: Item; findings: Finding[]; rejected: string | null }): string {
   const parts = [
     job.findings.length
-      ? `Review sent ${job.item.name} back. Answer each of these findings:\n${job.findings.map(cite).join("\n")}`
-      : `Build ${job.item.name}: first read its spec and plan, then build from the plan, task by task.\n\n${about(job.item)}`,
+      ? `Review sent ${job.item.name} back. Fix each of these findings:\n${job.findings.map(cite).join("\n")}`
+      : `Build ${job.item.name}: first read its spec and plan, then build from the plan, task by task. The branch may hold ` +
+        "earlier work: look at `git log origin/main..HEAD` and `git status` first.",
+    about(job.item),
     ...(job.rejected ? [`The last build did not count: ${job.rejected}`] : []),
     "Report pass, fail or needs-approval (when the item cannot be met as written), and the first failing cause or none.",
   ];
@@ -51,7 +55,7 @@ export const ship = (it: Item) =>
   `${it.name} passed review and ships now; the program commits and pushes. Change no file.\n\n` +
   "Give the ship commit's subject and body in the repo's commit-message conventions, and what was learned, for the journal.";
 
-/** Severity and tag rules carried over from the reviewer worker of the prose factory. */
+/** The tags' meaning is `.brain/specs/2026-12-19-review-tags-design.md`. */
 export function review(job: { item: Item; reviewer: string; from: string }): string {
   const range = `${job.from}..HEAD`;
   return [
@@ -61,24 +65,23 @@ export function review(job: { item: Item; reviewer: string; from: string }): str
     about(job.item),
     "The item, its spec and its plan are what the change was meant to do. Check it against them, the plan's review " +
       "focus, and the repo's own principles and rubrics where it keeps any (such as docs/principles.md, docs/rubrics/).",
-    "Report each finding at the severity the skill gave it. Where the skill names its grades otherwise, use the one of " +
-      "Critical, Important or Minor that means the same, never raised or lowered; a grade with no such equivalent, " +
-      "such as pre-existing, is Minor.",
-    "Tag a finding fix when it is one of these, and follow-up otherwise:\n" +
-      "- it breaks the item's done-when or its spec;\n" +
+    "Every finding needs a concrete case; for a bug, which input or state leads to which wrong result. No findings is a " +
+      "valid answer. Leave out any grade the skill gives, and tag each finding with one of three tags.",
+    "fix goes back to the builder:\n" +
+      "- the change breaks the item's done-when or spec, a recorded decision, a rubric or, outside a Markdown (.md) file, a principle;\n" +
+      "- any bug the change introduces: a wrong result, a crash, lost data, a security hole;\n" +
       "- new or changed logic, or a bug fix, has no test that would fail without it;\n" +
       "- a feature, option or refactoring the item did not ask for;\n" +
       "- a document the change makes wrong, .md files included;\n" +
       "- code that could be simpler, only where you name the simpler version and it does the same job, such as a helper " +
       "the repo already has;\n" +
-      "- it is Critical or Important and breaks a recorded decision, a rubric or, outside a Markdown (.md) file, a principle;\n" +
-      "- any other Critical finding.",
-    "These are always follow-up, a Critical one too: a problem from before the change that the item was not meant to " +
-      "solve, a vaguer remark on complexity, and the wording or style of a document. A trivial change (a " +
-      "typo, a renamed label, a moved constant) needs no test: a missing one is follow-up, if you report it at all.",
-    "A small clean-up of a function the item had to change is allowed, in a commit of its own, where existing tests cover " +
-      "the function and its behaviour, public interface and structure stay the same. Anything beyond that is a refactoring " +
-      "the item did not ask for. A larger problem in the code the change touches is follow-up.",
+      "- an old bug in a function the item changes.",
+    "old-bug is a bug from before the change, anywhere else: name the function and what goes wrong. cosmetic is names, " +
+      "wording, style, or a remark on complexity without a simpler version. Neither goes back.",
+    "A trivial change (a typo, a renamed label, a moved constant) needs no test: a missing one is no finding.",
+    "The builder may fix an old bug in a function the item has to change, and clean such a function up a little, each in a " +
+      "commit of its own; a clean-up only where existing tests cover the function and its behaviour, public interface and " +
+      "structure stay the same. Anything beyond that is a refactoring the item did not ask for.",
     "Similar code in two slices (code grouped by feature) may stay when it can change for different reasons; a rule that " +
       "must always match, such as a price calculation or a permission check, belongs in one shared place.",
   ].join("\n\n");

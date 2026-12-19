@@ -22,8 +22,8 @@ export type WhyKind = "needs-approval" | "cap" | "reviewer-failed" | "ship-faile
 /** Why an item went to stuck, and from which step. */
 export type Why = { kind: WhyKind; step: Step; text: string };
 
-/** The item's history: builds so far, the fix findings the next build answers, the follow-ups ship files. */
-export type History = { name: string; rounds: number; open: Finding[]; followUps: Finding[]; closing: string | null };
+/** The item's history: builds so far, the fix findings the next build answers, the other findings, which the ship files. */
+export type History = { name: string; rounds: number; open: Finding[]; toFile: Finding[]; closing: string | null };
 
 /** `ci`: what the program's own check found: uncommitted work, or the first failing CI command with its output's tail. Null when none. */
 export type Build = { report: RoundReport; ci: string | null };
@@ -41,14 +41,12 @@ export type Outcomes = {
 /** The next step (null: the item ends), and the updated history. */
 export type Decision = { at: At | null; history: History };
 
-export const fresh = (name: string): History => ({ name, rounds: 0, open: [], followUps: [], closing: null });
+export const fresh = (name: string): History => ({ name, rounds: 0, open: [], toFile: [], closing: null });
 
 const to = (at: At | null, history: History): Decision => ({ at, history });
 const stuck = (h: History, kind: WhyKind, step: Step, text: string): Decision => to({ step: "stuck", why: { kind, step, text } }, h);
 const end = (h: History, closing: string): Decision => to(null, { ...h, closing });
 
-/** Only a Minor follow-up is dropped. */
-const counts = (f: Finding) => f.tag === "fix" || f.severity !== "Minor";
 const same = (a: Finding, b: Finding) => a.file === b.file && a.line === b.line && a.summary === b.summary;
 const cite = (fs: Finding[]) => fs.map((f) => `${f.file}:${f.line} ${f.summary} (${f.reviewer})`).join("; ");
 
@@ -69,11 +67,11 @@ const routes: { [S in Step]: Route<S> } = {
     const findings: Finding[] = [];
     for (const { reviewer, report } of o.reports) {
       if (report.status !== "done") return stuck(h, "reviewer-failed", "review", `${reviewer} failed twice: ${report.reason}`);
-      findings.push(...report.findings.filter(counts));
+      findings.push(...report.findings);
     }
-    // Every review's follow-ups: a later one need not repeat what an earlier one found.
-    const followUps = [...h.followUps, ...findings.filter((f) => f.tag === "follow-up")];
-    const history = { ...h, followUps: followUps.filter((f, i) => followUps.findIndex((g) => same(f, g)) === i) };
+    // Every review's: a later one need not repeat what an earlier one found.
+    const toFile = [...h.toFile, ...findings.filter((f) => f.tag !== "fix")];
+    const history = { ...h, toFile: toFile.filter((f, i) => toFile.findIndex((g) => same(f, g)) === i) };
     const fixes = findings.filter((f) => f.tag === "fix");
     if (!fixes.length) return to({ step: "ship", commit: o.commit }, { ...history, open: [] });
     if (h.rounds >= c.maxRounds) return stuck(history, "cap", "review", `${h.rounds} builds and review still finds: ${cite(fixes)}`);

@@ -114,7 +114,6 @@ const once = <K extends keyof Git>(op: K, fn: Git[K]): Git => {
 
 const finding = (over: Partial<Finding> = {}): Finding => ({
   reviewer: "code-review",
-  severity: "Important",
   tag: "fix",
   file: "src/011-a-1.ts",
   line: 1,
@@ -188,10 +187,10 @@ test("review findings go back to the builder, and the next review reads the whol
   assert.match(onOrigin(`.brain/journal/${TODAY}.md`)!, /factory: 2 builds, shipped$/);
 });
 
-test("follow-ups send nothing back", async (t) => {
+test("old bugs and cosmetic remarks send nothing back", async (t) => {
   const { repo } = setUp(t);
   const { agent, calls } = fakeAgent({
-    review: async () => ({ status: "done", findings: [finding({ severity: "Minor", tag: "follow-up" }), finding({ tag: "follow-up" })] }),
+    review: async () => ({ status: "done", findings: [finding({ tag: "old-bug" }), finding({ tag: "cosmetic" })] }),
   });
   assert.match(await run(repo, agent), /shipped/);
   assert.equal(builds(calls).length, 1);
@@ -628,14 +627,27 @@ test("a stale worktree that refuses removal stops the run, and stays", async (t)
 });
 
 
-test("follow-up findings are filed in the ship commit", async (t) => {
+test("the ship commit files each old bug as a defect of its own and all cosmetic remarks as one ticket", async (t) => {
   const { repo, onOrigin, log } = setUp(t);
   const { agent } = fakeAgent({
-    review: async () => ({ status: "done", findings: [finding({ tag: "follow-up", summary: "the retry has no cap" })] }),
+    review: async (job) => ({
+      status: "done",
+      findings:
+        job.reviewer === "code-review"
+          ? [finding({ tag: "cosmetic", summary: "x says little" }), finding({ tag: "old-bug", summary: "retry never ends" }), finding({ tag: "old-bug", summary: "load drops a row" })]
+          : [finding({ tag: "cosmetic", summary: "two names for one thing", file: "b.ts" })],
+    }),
   });
   assert.match(await run(repo, agent), /shipped/);
   assert.deepEqual(log(), ["Build A"]);
-  assert.match(onOrigin(".brain/backlog.md")!, /the retry has no cap: src\/011-a-1\.ts:1 \(Important follow-up, code-review, item 011-a\)/);
+  assert.equal(
+    onOrigin(".brain/backlog.md"),
+    "# Backlog\n\n" +
+      "- [ ] Cosmetics from 011-a: two names for one thing (b.ts); x says little (src/011-a-1.ts)\n" +
+      "- [ ] Defect: load drops a row (src/011-a-1.ts, found by code-review in 011-a)\n" +
+      "- [ ] Defect: retry never ends (src/011-a-1.ts, found by code-review in 011-a)\n" +
+      "- [ ] an older line",
+  );
 });
 
 
@@ -1065,11 +1077,11 @@ test("a kept clean worktree without work of its own moves up to main before the 
   assert.match(await run(repo, fakeAgent().agent), /^011-a shipped/);
 });
 
-test("follow-ups of every review are filed at the ship", async (t) => {
+test("old bugs of every review are filed at the ship", async (t) => {
   const { repo, onOrigin } = setUp(t);
   let reviews = 0;
   const { agent } = fakeAgent({
-    review: async (job) => ({ status: "done", findings: job.reviewer === "code-review" && ++reviews === 1 ? [finding(), finding({ tag: "follow-up", summary: "the retry has no cap" })] : [] }),
+    review: async (job) => ({ status: "done", findings: job.reviewer === "code-review" && ++reviews === 1 ? [finding(), finding({ tag: "old-bug", summary: "the retry has no cap" })] : [] }),
   });
   assert.match(await run(repo, agent), /^011-a shipped/);
   assert.match(onOrigin(".brain/backlog.md")!, /the retry has no cap/);
@@ -1371,10 +1383,10 @@ test("a ship commit git refuses is stuck with git's message, keeping the branch"
   assert.deepEqual(hooked.log(), ["Stuck: 011-a"]);
 });
 
-test("a follow-up's summary reaches the tracker as one line, without a credential", async (t) => {
+test("a ticket's text reaches the tracker as one line, without a credential", async (t) => {
   const { repo, onOrigin } = setUp(t);
   const summary = "the retry\n  has no cap, see sk-" + "ant-" + "api03-abc";
-  const { agent } = fakeAgent({ review: async () => ({ status: "done", findings: [finding({ tag: "follow-up", summary })] }) });
+  const { agent } = fakeAgent({ review: async () => ({ status: "done", findings: [finding({ tag: "old-bug", summary })] }) });
   assert.match(await run(repo, agent), /shipped/);
-  assert.ok(onOrigin(".brain/backlog.md")!.includes("- [ ] the retry has no cap, see sk-" + "ant ***: src/011-a-1.ts:1 "));
+  assert.ok(onOrigin(".brain/backlog.md")!.includes("- [ ] Defect: the retry has no cap, see sk-" + "ant *** (src/011-a-1.ts, "));
 });

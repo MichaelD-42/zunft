@@ -28,6 +28,8 @@ The program does not check that a skill was loaded.
 
 ## Reviewers
 
+The tags and severities below are replaced by `2026-12-19-review-tags-design.md`, which also adds two builder rules: keep to the recorded decisions, principles and rubrics, and fix an old bug in a function the item has to change.
+
 Their prompt carries the same bar, so that they do not send back what the builder was allowed to leave out. Tagged `fix`: new or changed logic or a bug fix without a test that would fail without it; a feature, option or refactoring the item did not ask for; a document the change makes wrong, `.md` files included; code that could be simpler, only where the reviewer names the simpler version and it does the same job, such as a helper the repo already has. A vaguer remark on complexity stays `follow-up`. A clean-up within the builder's rule 8 is accepted, and one beyond it is an unrequested refactoring. A larger problem in the code the change touches is a `follow-up`, so that it reaches the tracker. Wording and style of a document stay `follow-up`, and so does a missing test for a trivial change, if it is reported at all. The severity stays the skill's.
 
 A finding tagged `fix` goes back whatever its severity; only a Minor `follow-up` is dropped. So that small nits do not use up the builds, a Minor finding is `fix` only when it breaks the item's done-when or spec, or is one of the four kinds above. Against a recorded decision, a rubric or a principle alone it is `follow-up`. A problem from before the change is always `follow-up`, a Critical one too, unless the item was meant to solve it.

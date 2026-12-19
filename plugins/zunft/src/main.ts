@@ -295,6 +295,13 @@ async function checkout(r: Run, ...ref: string[]): Promise<void> {
   await r.git.run(wt, "checkout", "-q", "-f", ...ref);
 }
 
+/** What the ship files: each old bug as a defect of its own, without its line number, which goes stale, and all cosmetic remarks as one ticket. */
+function tickets({ name, toFile }: History): string[] {
+  const bugs = toFile.filter((f) => f.tag === "old-bug").map((f) => `Defect: ${f.summary} (${f.file}, found by ${f.reviewer} in ${name})`);
+  const remarks = toFile.filter((f) => f.tag === "cosmetic").map((f) => `${f.summary} (${f.file})`);
+  return remarks.length ? [...bugs, `Cosmetics from ${name}: ${remarks.join("; ")}`] : bugs;
+}
+
 /**
  * One attempt: the reviewed commits squashed onto a fresh origin/main with the journal line. Null when ready to push.
  * It works on a detached HEAD: the branch keeps the builder's commits through a crash or a failure.
@@ -309,7 +316,7 @@ async function squash(r: Run, it: Item, report: ShipReport, reviewed: string): P
   await r.git.resetSoft(wt, onto);
   await rm(join(wt, queuePath(it.name)), { force: true });
   await addJournal(wt, r.today(), it.title, report.learned, factoryLine(r.h, "shipped"));
-  for (const f of r.h.followUps) await r.tracker.fileFollowUp(wt, it, { ...f, summary: clean(f.summary) });
+  for (const ticket of tickets(r.h)) await r.tracker.fileTicket(wt, clean(ticket));
   await r.git.addAll(wt);
   if (findSecret(await r.git.stagedDiff(wt))) return "the staged diff holds a credential; commit refused";
   try {

@@ -20,7 +20,7 @@ const obj = (properties: Record<string, Schema>): Schema => ({
   additionalProperties: false,
 });
 
-const finding = obj({ reviewer: str, severity: oneOf("Critical", "Important", "Minor"), tag: oneOf("fix", "follow-up"), file: str, line: nat, summary: str });
+const finding = obj({ reviewer: str, tag: oneOf("fix", "old-bug", "cosmetic"), file: str, line: nat, summary: str });
 
 const VARIANTS: { [K in Kind]: Schema[] } = {
   round: [obj({ status: oneOf("pass", "fail", "needs-approval"), cause: str })],

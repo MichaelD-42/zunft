@@ -12,7 +12,6 @@ const why = (d: Decision) => (d.at?.step === "stuck" ? d.at.why : null);
 const built = (status: "pass" | "fail" | "needs-approval", ci: string | null = null): Build => ({ report: { status, cause: `cause of ${status}` }, ci });
 const finding = (over: Partial<Finding> = {}): Finding => ({
   reviewer: "code-review",
-  severity: "Important",
   tag: "fix",
   file: "src/a.ts",
   line: 3,
@@ -24,7 +23,7 @@ const failed = (reviewer = "code-review") => ({ reviewer, report: { status: "rev
 const BUILD: At = { step: "build", rejected: null };
 
 test("fresh: no rounds, nothing open", () => {
-  assert.deepEqual(fresh("011-x"), { name: "011-x", rounds: 0, open: [], followUps: [], closing: null });
+  assert.deepEqual(fresh("011-x"), { name: "011-x", rounds: 0, open: [], toFile: [], closing: null });
 });
 
 test("build -> review: CI green and a pass, counted", () => {
@@ -65,37 +64,37 @@ test("build: open findings stay open through a red rebuild", () => {
   assert.deepEqual(go(BUILD, built("fail"), h({ open })).history.open, open);
 });
 
-test("review -> ship: no fix finding, with the reviewed commit; Minor follow-ups are dropped", () => {
-  const follow = finding({ tag: "follow-up", summary: "rename it" });
-  const d = go({ step: "review" }, { reports: [done(follow, finding({ severity: "Minor", tag: "follow-up" }))], commit: "c0ffee" }, h({ open: [finding()] }));
+test("review -> ship: old bugs and cosmetic remarks send nothing back, and both are kept for the ship", () => {
+  const rest = [finding({ tag: "old-bug", summary: "f loses the last row" }), finding({ tag: "cosmetic", summary: "rename it" })];
+  const d = go({ step: "review" }, { reports: [done(...rest)], commit: "c0ffee" }, h({ open: [finding()] }));
   assert.deepEqual(d.at, { step: "ship", commit: "c0ffee" });
   assert.deepEqual(d.history.open, []);
-  assert.deepEqual(d.history.followUps, [follow]);
+  assert.deepEqual(d.history.toFile, rest);
 });
 
-test("follow-ups add up over the item's reviews, without exact repeats", () => {
-  const older = finding({ tag: "follow-up", summary: "older" });
+test("findings to file add up over the item's reviews, without exact repeats", () => {
+  const older = finding({ tag: "old-bug", summary: "older" });
   const near = [{ file: "src/b.ts" }, { line: 4 }, { summary: "newer" }].map((over) => ({ ...older, ...over }));
   const repeat = { ...older, reviewer: "mattpocock-skills:code-review" };
-  const d = go({ step: "review" }, { reports: [done(repeat, ...near, near[0])], commit: "c0ffee" }, h({ followUps: [older] }));
-  assert.deepEqual(d.history.followUps, [older, ...near]);
+  const d = go({ step: "review" }, { reports: [done(repeat, ...near, near[0])], commit: "c0ffee" }, h({ toFile: [older] }));
+  assert.deepEqual(d.history.toFile, [older, ...near]);
 });
 
-test("review -> build: fix findings of any severity, from every reviewer, open", () => {
+test("review -> build: fix findings from every reviewer open", () => {
   const a = finding();
-  const b = finding({ reviewer: "mattpocock-skills:code-review", severity: "Critical", line: 9 });
-  const c = finding({ severity: "Minor", summary: "no test" });
+  const b = finding({ reviewer: "mattpocock-skills:code-review", line: 9 });
+  const c = finding({ summary: "no test" });
   const d = go({ step: "review" }, { reports: [done(a, c), { reviewer: b.reviewer, report: { status: "done", findings: [b] } }], commit: "c0ffee" }, h({ rounds: 1 }));
   assert.deepEqual(d.at, { step: "build", rejected: null });
   assert.deepEqual(d.history.open, [a, c, b]);
 });
 
-test("review -> build: a pass with fixes and follow-ups opens the fixes and keeps only the follow-ups", () => {
+test("review -> build: a review with fixes and others opens the fixes and keeps only the others", () => {
   const fix = finding();
-  const follow = finding({ tag: "follow-up", summary: "later" });
-  const d = go({ step: "review" }, { reports: [done(fix, follow)], commit: "c0ffee" }, h({ rounds: 1 }));
+  const other = finding({ tag: "cosmetic", summary: "later" });
+  const d = go({ step: "review" }, { reports: [done(fix, other)], commit: "c0ffee" }, h({ rounds: 1 }));
   assert.deepEqual(d.history.open, [fix]);
-  assert.deepEqual(d.history.followUps, [follow]);
+  assert.deepEqual(d.history.toFile, [other]);
 });
 
 test("review -> stuck: fix findings when no build is left, each cited", () => {
