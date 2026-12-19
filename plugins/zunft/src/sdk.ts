@@ -53,7 +53,7 @@ function hooks(ctx: Ctx): Options["hooks"] {
 /** A reviewer's name as a file name part: `mattpocock-skills:code-review` -> `mattpocock-skills_code-review`. */
 const fileSafe = (name: string) => name.replace(/[^\w-]/g, "_");
 
-/** `dir` is `.zunft/state`, for the logs and the usage record; `repo` the checkout the reviewer check starts in. */
+/** `dir` is `.zunft/state`, for the logs and the usage record; `repo` the checkout the skill check starts in. */
 export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): Agent {
   const { query, dir, repo } = deps;
 
@@ -112,15 +112,15 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
   }
 
   return {
-    async reviewersInstalled(reviewers) {
+    async missingSkills(skills) {
       const abortController = new AbortController();
       try {
         for await (const m of query({ prompt: "Reply OK.", options: { cwd: repo, abortController } }))
           if (m.type === "system" && m.subtype === "init") {
             const known = new Set([...m.skills, ...m.slash_commands]);
-            return reviewers.every((r) => known.has(r));
+            return skills.filter((s) => !known.has(s));
           }
-        return false;
+        throw new Error("the skill check's session did not start");
       } finally {
         abortController.abort(); // the init message is all it needs: no model turn
       }

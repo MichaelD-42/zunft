@@ -8,6 +8,7 @@ import type { Agent, Job, ShipReport, Watch } from "./agent.ts";
 import { addJournal } from "./brain.ts";
 import { DEFAULTS, parseConfig, type Config } from "./config.ts";
 import { sh, type Git } from "./git.ts";
+import { BUILDER_SKILLS } from "./prompts.ts";
 import { parseItem, type Item, type ParseError } from "./queue.ts";
 import { fresh, next, type At, type Decision, type History, type Outcomes, type Reviews, type Step } from "./route.ts";
 import { findSecret } from "./secrets.ts";
@@ -32,7 +33,7 @@ export type Target = { item: string } | { auto: true };
 
 const PUSH_ATTEMPTS = 3;
 
-/** The run could not start: a held lock, a config missing or invalid, or no reviewer. Nothing is wrong with an item. */
+/** The run could not start: a held lock, a config missing or invalid, or a missing skill. Nothing is wrong with an item. */
 export class NotStarted extends Error {}
 
 /**
@@ -46,8 +47,8 @@ export async function main(deps: Deps, target: Target): Promise<string> {
   const held = await acquireLock(dir);
   if (held) throw new NotStarted(`locked: pid ${held.held} holds .zunft/state/lock`);
   try {
-    for (;;) {
-      const { closing, ran } = await runOnce(deps, dir, target);
+    for (let first = true; ; first = false) {
+      const { closing, ran } = await runOnce(deps, dir, target, first);
       if (ran === null || ("item" in target && ran === target.item)) return closing;
     }
   } finally {
@@ -333,7 +334,8 @@ function step<S extends Step>(r: Run, at: At & { step: S }): Promise<Decision> {
   return run(r, at);
 }
 
-async function runOnce(deps: Deps, dir: string, target: Target): Promise<{ closing: string; ran: string | null }> {
+/** One item, or none when the queue is empty; the run's `first` also checks the skills. */
+async function runOnce(deps: Deps, dir: string, target: Target, first: boolean): Promise<{ closing: string; ran: string | null }> {
   const watch: Watch = { sessionId: null, save: () => saveState(r, r.at) };
   // Stryker disable next-line StringLiteral,ObjectLiteral: placeholders; resume or start sets h and the loop sets at before anything reads them
   const r: Run & { at: At } = { ...deps, dir, config: DEFAULTS, item: null, h: fresh(""), watch, at: { step: "build", rejected: null } };
@@ -342,7 +344,8 @@ async function runOnce(deps: Deps, dir: string, target: Target): Promise<{ closi
   const config = text === null ? { error: "no .zunft/config.json on origin/main" } : parseConfig(text);
   if ("error" in config) throw new NotStarted(config.error);
   r.config = config;
-  if (!(await deps.agent.reviewersInstalled(config.reviewers))) throw new NotStarted("no reviewer installed");
+  const missing = first ? await deps.agent.missingSkills([...config.reviewers, ...BUILDER_SKILLS]) : [];
+  if (missing.length) throw new NotStarted(`skills missing: ${missing.join(", ")}; run /zunft:setup`);
 
   const resumed = await resume(r);
   const begun = resumed ?? (await start(r, target));

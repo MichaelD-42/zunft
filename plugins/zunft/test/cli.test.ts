@@ -29,7 +29,7 @@ function emptyQueue(t: T, files: Record<string, string> = { ".zunft/config.json"
 }
 
 const idle: Agent = {
-  reviewersInstalled: async () => true,
+  missingSkills: async () => [],
   round: async () => assert.fail("no item to build"),
   review: async () => assert.fail("no item to build"),
   ship: async () => assert.fail("no item to build"),
@@ -227,13 +227,13 @@ test("a held lock exits 1 with the locked line", async (t) => {
   assert.equal(out.at(-1), `locked: pid ${process.pid} holds .zunft/state/lock`);
 });
 
-test("a run that cannot start exits 1 with the reason alone: an invalid config, no reviewer", async (t) => {
+test("a run that cannot start exits 1 with the reason alone: an invalid config, missing skills", async (t) => {
   const invalid = deps(emptyQueue(t, { ".zunft/config.json": JSON.stringify({ apiKey: "x" }) }));
   assert.equal(await run(["work", "--auto"], invalid.d), 1);
   assert.deepEqual(loopLines(invalid.out).slice(1), ['config.json: unknown key "apiKey"']);
-  const none = deps(emptyQueue(t), { agent: async () => ({ ...idle, reviewersInstalled: async () => false }) });
+  const none = deps(emptyQueue(t), { agent: async () => ({ ...idle, missingSkills: async () => ["code-review", "ponytail:ponytail"] }) });
   assert.equal(await run(["work", "--auto"], none.d), 1);
-  assert.deepEqual(loopLines(none.out).slice(1), ["no reviewer installed"]);
+  assert.deepEqual(loopLines(none.out).slice(1), ["skills missing: code-review, ponytail:ponytail; run /zunft:setup"]);
 });
 
 test("a failed install exits 1 and loads no SDK", async (t) => {

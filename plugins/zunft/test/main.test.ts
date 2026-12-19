@@ -75,7 +75,7 @@ type Calls = { step: string; detail?: unknown }[];
 function fakeAgent(over: Partial<Agent> = {}) {
   const calls: Calls = [];
   const agent: Agent = {
-    reviewersInstalled: async () => true,
+    missingSkills: async () => [],
     round: async (job): Promise<RoundReport> => {
       calls.push({ step: "round", detail: { findings: job.findings, rejected: job.rejected } });
       write(job.worktree, `src/${job.item.name}-${calls.length}.ts`, "export const x = 1;\n");
@@ -379,10 +379,21 @@ test("a second run refuses while the lock is held", async (t) => {
 });
 
 
-test("no reviewer installed closes before picking", async (t) => {
+test("a missing reviewer or builder skill stops the run before picking, naming each", async (t) => {
+  const { repo, log } = setUp(t, { ci: [], reviewers: ["my:review", "code-review"] });
+  const { agent, calls } = fakeAgent({ missingSkills: async (skills) => skills.filter((s) => s !== "code-review") });
+  const message = "skills missing: my:review, ponytail:ponytail, mattpocock-skills:tdd, mattpocock-skills:diagnosing-bugs; run /zunft:setup";
+  await assert.rejects(run(repo, agent), notStarted(message));
+  assert.deepEqual([log(), calls], [[], []]);
+});
+
+
+test("the skills are checked once per run, not per item", async (t) => {
   const { repo, log } = setUp(t);
-  await assert.rejects(run(repo, fakeAgent({ reviewersInstalled: async () => false }).agent), notStarted("no reviewer installed"));
-  assert.deepEqual(log(), []);
+  let checks = 0;
+  const { agent } = fakeAgent({ missingSkills: async () => (checks++, []) });
+  assert.equal(await run(repo, agent, { auto: true }), "queue empty");
+  assert.deepEqual([log().length, checks], [2, 1]);
 });
 
 

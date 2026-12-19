@@ -254,12 +254,12 @@ test("a builder call that fails is an error naming the step, not a report", asyn
   await assert.rejects(makeAgent({ query, dir: s.dir, repo: s.worktree }).round({ ...s.job, ...round }), /^Error: build: error_max_turns: Reached maximum number of turns \(50\)$/);
 });
 
-test("reviewersInstalled reads the init message's skills and commands", async (t) => {
+test("missingSkills names each skill that is neither among the init message's skills nor its commands", async (t) => {
   const s = setUp(t);
   const { query } = fakeQuery(["review", "review"]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  assert.equal(await agent.reviewersInstalled(["mattpocock-skills:code-review", "code-review"]), true);
-  assert.equal(await agent.reviewersInstalled(["mattpocock-skills:code-review", "ponytail:ponytail-review"]), false);
+  assert.deepEqual(await agent.missingSkills(["mattpocock-skills:code-review", "code-review"]), []);
+  assert.deepEqual(await agent.missingSkills(["a:b", "mattpocock-skills:code-review", "ponytail:ponytail"]), ["a:b", "ponytail:ponytail"]);
 });
 
 test("the recorded streams hold the fields the SDK's types require", () => {
@@ -354,15 +354,15 @@ test("a fresh call that never started, or ended without a result, is an error wi
   await assert.rejects(agent.round({ ...s.job, ...round }), /^Error: build: error_max_turns: first; second$/);
 });
 
-test("reviewersInstalled asks in the repo, reads only the init message, and stops the session there", async (t) => {
+test("missingSkills asks in the repo, reads only the init message, and stops the session there", async (t) => {
   const s = setUp(t);
   const { query, seen } = fakeQuery([[status, decoy, ...load("review")], [status]]);
   const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
-  assert.equal(await agent.reviewersInstalled(["mattpocock-skills:code-review"]), true);
+  assert.deepEqual(await agent.missingSkills(["mattpocock-skills:code-review"]), []);
   assert.equal(seen[0].prompt, "Reply OK.");
   assert.equal(seen[0].options.cwd, s.worktree);
   assert.equal(seen[0].options.abortController?.signal.aborted, true);
-  assert.equal(await agent.reviewersInstalled([]), false, "a stream without init");
+  await assert.rejects(agent.missingSkills([]), /^Error: the skill check's session did not start$/);
 });
 
 test("a reviewer's own reviewer failed passes through, and a rate-limited review pauses", async (t) => {

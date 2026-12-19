@@ -27,8 +27,8 @@ export type Watch = { sessionId: string | null; save(): Promise<void> };
 export type Job = { item: Item; worktree: string; config: Config; watch: Watch };
 
 export type Agent = {
-  /** Whether each reviewer skill can run here; the run stops without one. */
-  reviewersInstalled(reviewers: string[]): Promise<boolean>;
+  /** Those of the skills that no session here has; the run stops when there is one. */
+  missingSkills(skills: string[]): Promise<string[]>;
   /** One build: the open review findings to answer, and why the last build did not count, when there are any. */
   round(job: Job & { findings: Finding[]; rejected: string | null }): Promise<RoundReport>;
   /** Reviews `from..HEAD` in the worktree. */
