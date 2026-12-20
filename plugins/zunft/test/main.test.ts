@@ -20,7 +20,7 @@ function setUp(t: T, config: object | null = { ci: ["git --version"] }, extra: R
   const origin = join(root, "origin.git");
   git(root, "init", "-q", "--bare", "-b", "main", origin);
   const seed = join(root, "seed");
-  git(root, "clone", "-q", origin, seed);
+  git(root, "clone", "-q", "-c", "core.autocrlf=false", origin, seed);
   for (const dir of [seed]) {
     git(dir, "config", "user.email", "t@example.invalid");
     git(dir, "config", "user.name", "t");
@@ -35,7 +35,7 @@ function setUp(t: T, config: object | null = { ci: ["git --version"] }, extra: R
   git(seed, "commit", "-qm", "seed");
   git(seed, "push", "-q", "origin", "HEAD:main");
   const repo = join(root, "repo");
-  git(root, "clone", "-q", origin, repo);
+  git(root, "clone", "-q", "-c", "core.autocrlf=false", origin, repo);
   git(repo, "config", "user.email", "t@example.invalid");
   git(repo, "config", "user.name", "t");
   git(repo, "config", "core.autocrlf", "false");

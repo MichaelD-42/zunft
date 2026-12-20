@@ -72,7 +72,7 @@ test("a rebase that conflicts is aborted, leaving no rebase in progress", async 
   const origin = join(root, "origin.git");
   git(root, "init", "-q", "--bare", "-b", "main", origin);
   const dir = join(root, "w");
-  git(root, "clone", "-q", origin, dir);
+  git(root, "clone", "-q", "-c", "core.autocrlf=false", origin, dir);
   for (const [k, v] of [["user.email", "t@example.invalid"], ["user.name", "t"]]) git(dir, "config", k, v);
   write(dir, "a", "base\n");
   git(dir, "add", "a");

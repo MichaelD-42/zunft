@@ -17,7 +17,7 @@ function emptyQueue(t: T, files: Record<string, string> = { ".zunft/config.json"
   const origin = join(root, "origin.git");
   git(root, "init", "-q", "--bare", "-b", "main", origin);
   const seed = join(root, "seed");
-  git(root, "clone", "-q", origin, seed);
+  git(root, "clone", "-q", "-c", "core.autocrlf=false", origin, seed);
   git(seed, "config", "user.email", "t@example.invalid");
   git(seed, "config", "user.name", "t");
   for (const [path, text] of Object.entries(files)) write(seed, path, text);
@@ -25,7 +25,7 @@ function emptyQueue(t: T, files: Record<string, string> = { ".zunft/config.json"
   git(seed, "commit", "-qm", "seed");
   git(seed, "push", "-q", "origin", "HEAD:main");
   const repo = join(root, "repo");
-  git(root, "clone", "-q", origin, repo);
+  git(root, "clone", "-q", "-c", "core.autocrlf=false", origin, repo);
   return repo;
 }
 
