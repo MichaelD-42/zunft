@@ -62,9 +62,14 @@ async function startServe(port: number, deps: CliDeps): Promise<number> {
     deps.out(`error: no .zunft/ in ${repo}`);
     return 2;
   }
-  const server = await serve(repo, port, () => new Date(deps.now()));
-  deps.out(`serving http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
-  return 0;
+  try {
+    const server = await serve(repo, port, () => new Date(deps.now()));
+    deps.out(`serving http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+    return 0;
+  } catch (e) {
+    deps.out(`error: ${(e as Error).message}`);
+    return 1;
+  }
 }
 
 /** Doctor's lines for the repo, or for the current directory outside one; `all` false keeps only those not ok. */

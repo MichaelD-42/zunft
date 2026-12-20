@@ -16,7 +16,11 @@ export const backlog: Tracker = {
   async listReady(dir) {
     // Stryker disable next-line MethodExpression: the test's file systems list in name order already; others need the sort
     const names = (await readdir(queue(dir)).catch(() => [] as string[])).filter((f) => f.endsWith(".md")).sort();
-    return Promise.all(names.map(async (f) => parseItem(f.slice(0, -3), (await read(join(queue(dir), f)))!)));
+    const items = names.map(async (f) => {
+      const text = await read(join(queue(dir), f));
+      return text === null ? [] : [parseItem(f.slice(0, -3), text)]; // removed since the listing
+    });
+    return (await Promise.all(items)).flat();
   },
   async markShipped(dir, item) {
     await rm(queueFile(dir, item.name), { force: true });

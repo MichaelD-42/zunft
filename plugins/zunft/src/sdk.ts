@@ -51,7 +51,7 @@ function hooks(ctx: Ctx): Options["hooks"] {
 }
 
 /** A reviewer's name as a file name part: `mattpocock-skills:code-review` -> `mattpocock-skills_code-review`. */
-const fileSafe = (name: string) => name.replace(/[^\w-]/g, "_");
+export const fileSafe = (name: string) => name.replace(/[^\w-]/g, "_");
 
 /** `dir` is `.zunft/state`, for the logs and the usage record; `repo` the checkout the skill check starts in. */
 export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): Agent {

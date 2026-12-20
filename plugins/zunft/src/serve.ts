@@ -1,163 +1,173 @@
-// `node src/cli.ts serve`: a read-only page on 127.0.0.1 showing the run, the queue, the open backlog and today's
-// journal. Every request reads the files afresh; nothing is cached and nothing is written.
-import { readdir } from "node:fs/promises";
+// The status page on 127.0.0.1: what the files in `.zunft/state/`, the queue and the backlog say right now. It only
+// reads. `/` is the page, `/item` one item's side panel, `/state.json` the page's data.
+import { readdir, stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { read } from "./brain.ts";
 import { DEFAULTS, parseConfig } from "./config.ts";
-import { STEPS } from "./route.ts";
-import { parseState } from "./state.ts";
+import { gitOps } from "./git.ts";
+import { page, panel } from "./page.ts";
+import { parseItem, type Item, type ParseError } from "./queue.ts";
+import type { Step } from "./route.ts";
+import { builds, readSessions, spent, type Build, type Session } from "./sessions.ts";
+import { alive, parseState, type Usage } from "./state.ts";
+import { readLines, type Line } from "./steps.ts";
 import { backlog } from "./trackers/backlog.ts";
 import { pausedBy, readUsage } from "./usage.ts";
 
-export type RunItem = { name: string; step: string; round: number };
+/** A build with what the program decided after it; `line` is missing while it runs and for a run before 0.7.0. */
+export type BuildView = Build & { line: Line | null; time: number; cost: number };
 
-export type Status = {
-  today: string;
-  /** The pid in the lock file, as written. */
-  lock: string | null;
-  paused: string | null;
-  run: (RunItem | { name: string; error: string })[];
-  queue: ({ name: string; title: string; kind: string } | { name: string; error: string })[];
-  backlog: string[];
-  journal: string[];
+/** Everything the page shows of one item that has run. */
+export type ItemView = {
+  name: string;
+  title: string;
+  item: Item | ParseError | null;
+  /** The step it is at; null once it ended. */
+  step: Step | null;
+  builds: BuildView[];
+  sessions: Session[];
+  /** The lines since the item was last picked: how it got to where it is. */
+  path: Line[];
+  time: number;
+  cost: number;
+  /** A session that has not reported its cost yet. */
+  open: boolean;
+  closing: { at: string; text: string; result: "shipped" | "stuck" | "closed" } | null;
 };
 
-const lines = (text: string | null, prefix: string) =>
-  text?.split(/\r?\n/).flatMap((l) => (l.startsWith(prefix) ? [l.slice(prefix.length)] : [])) ?? [];
+export type Status = {
+  /** `stopped`: an item is in progress, but no run is going. */
+  run: "running" | "paused" | "stopped" | "idle";
+  paused: string | null;
+  usage: Usage;
+  threshold: number;
+  reviewers: string[];
+  now: number;
+  current: ItemView | { name: string; error: string } | null;
+  backlog: string[];
+  queue: (Item | ParseError)[];
+  /** The last ten that ended, stuck ones first. */
+  done: ItemView[];
+};
 
-// The page puts file text only between tags, never in an attribute, so quotes need no escape.
-const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+const DONE = 10;
 
-// Stryker disable next-line StringLiteral: the stylesheet is presentation; a test on its text would pin every rule
-const CSS = `
-:root{--bg:#0e1116;--panel:#151a21;--line:#252c36;--text:#d9dee5;--dim:#7c8693;--ember:#ff8a3d;--ok:#3fb68b;--warn:#e8b339;--err:#ef5b5b}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;align-items:center;gap:28px;padding:18px 28px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#141920,#0e1116)}
-.brand{font-weight:700;font-size:20px;letter-spacing:.02em}
-.brand span{color:var(--ember)}
-.date{color:var(--dim)}
-.lights{display:flex;gap:22px;margin-left:auto}
-.light{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
-.light b{color:var(--text);font-weight:600}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--dim)}
-.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-.dot.busy{background:var(--ember);box-shadow:0 0 10px var(--ember)}
-.dot.err{background:var(--err);box-shadow:0 0 10px var(--err)}
-.alert{margin:16px 28px 0;padding:12px 16px;border:1px solid var(--warn);border-left-width:4px;border-radius:6px;background:#2a2312;color:var(--warn)}
-main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;padding:18px 28px 28px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px}
-h2{margin:0 0 12px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between}
-h2 b{color:var(--text)}
-.flight{grid-row:span 2}
-.item{border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:12px;background:#11161c}
-.item h3{margin:0 0 10px;font-size:16px;display:flex;gap:10px;align-items:baseline}
-.item h3 small{color:var(--ember);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-.track{display:flex;gap:3px;margin-bottom:12px}
-.step{flex:1;min-width:0;padding-top:8px;border-top:4px solid var(--line);font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.step.done{border-color:#4a5563;color:#9aa4b1}
-.step.now{border-color:var(--ember);color:var(--ember);font-weight:700}
-.step.stuck{border-color:var(--err);color:var(--err);font-weight:700}
-.stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
-.stats b{display:block;font-size:20px;color:var(--text);font-weight:600}
-.bad{color:var(--err)}
-ul{list-style:none;margin:0;padding:0}
-li{padding:8px 0;border-top:1px solid var(--line)}
-li:first-child{border-top:0}
-.next{color:var(--ember);font-weight:600}
-.tag{display:inline-block;margin-left:8px;padding:1px 6px;border:1px solid var(--line);border-radius:3px;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
-.name{color:var(--dim);margin-right:8px}
-.empty{color:var(--dim)}
-.scroll{max-height:320px;overflow:auto}
-`;
-
-const empty = (text: string) => `<p class="empty">${text}</p>`;
-
-/** The item's place on the loop: every step before the current one done, the current one lit; stuck lit alone. */
-function track(step: string): string {
-  const at = STEPS.indexOf(step as (typeof STEPS)[number]);
-  return `<div class="track">${STEPS.map((name, i) => {
-    const cls = step === "stuck" ? (i === at ? "stuck" : "") : i < at ? "done" : i > at ? "" : "now";
-    return `<div class="step ${cls}">${name}</div>`;
-  }).join("")}</div>`;
+/** The time from each pick to its end; `until` ends the last one when no closing line does. */
+function elapsed(lines: Line[], sessions: Session[], until: number): number {
+  if (!lines.length) return sessions.length ? until - sessions[0].started : 0; // a run before 0.7.0
+  const times = lines.map((l) => Date.parse(l.at));
+  const picks = lines.flatMap((l, i) => (i === 0 || l.step === null ? [i] : []));
+  return picks.reduce((sum, start, p) => {
+    const end = (picks[p + 1] ?? lines.length) - 1;
+    return sum + (p === picks.length - 1 && lines[end].closing === undefined ? until : times[end]) - times[start];
+  }, 0);
 }
 
-function flight(r: Status["run"][number]): string {
-  if ("error" in r) return `<div class="item"><h3>${esc(r.name)}</h3><p class="bad">${esc(r.error)}</p></div>`;
-  const stat = (label: string, value: number) => `<div><b>${value}</b>${label}</div>`;
-  return `<div class="item"><h3>${esc(r.name)} <small>${esc(r.step)}</small></h3>${track(r.step)}<div class="stats">${stat("builds", r.round)}</div></div>`;
+/** `step` is where the state file says the item is; `now` is null when no run is going on. */
+async function itemView(dir: string, name: string, step: Step | null, now: number | null): Promise<ItemView> {
+  const [lines, sessions] = await Promise.all([readLines(dir, name), readSessions(dir, name)]);
+  const ended = Math.max(0, ...sessions.map((s) => s.last), ...lines.map((l) => Date.parse(l.at)));
+  const all = builds(sessions);
+  const decisions = lines.filter((l) => l.step === "build");
+  const views = all.map((b, i): BuildView => {
+    const next = all[i + 1]?.builder.started ?? Infinity;
+    const line = decisions.findLast((l) => Date.parse(l.at) >= b.builder.started && Date.parse(l.at) < next) ?? null;
+    const last = Math.max(...b.sessions.map((s) => s.last), line ? Date.parse(line.at) : 0);
+    const running = now !== null && i === all.length - 1 && (step === "build" || step === "review");
+    return { ...b, line, time: (running ? now : last) - b.sessions[0].started, cost: spent(b.sessions) };
+  });
+  const picked = lines.findLastIndex((l) => l.step === null);
+  const item = lines[picked]?.item ?? null;
+  const last = lines.at(-1);
+  const text = last?.closing;
+  return {
+    name,
+    title: item && "title" in item ? item.title : name,
+    item,
+    step,
+    builds: views,
+    sessions,
+    path: lines.slice(Math.max(picked, 0)),
+    time: elapsed(lines, sessions, now ?? ended),
+    cost: spent(sessions),
+    open: sessions.some((s) => s.cost === null),
+    closing: last && text !== undefined ? { at: last.at, text, result: /^\S+ shipped /.test(text) ? "shipped" : /^\S+ closed:/.test(text) ? "closed" : "stuck" } : null,
+  };
 }
 
-const light = (state: string, label: string, value: string) => `<div class="light"><span class="dot ${state}"></span>${label} <b>${value}</b></div>`;
-
-function page(s: Status): string {
-  const ready = s.queue.filter((q) => !("error" in q)).length;
-  const queue = s.queue.map((q, i) =>
-    "error" in q
-      ? `<li><span class="name">${esc(q.name)}</span><span class="bad">${esc(q.error)}</span></li>`
-      : `<li${i === s.queue.findIndex((x) => !("error" in x)) ? ' class="next"' : ""}><span class="name">${esc(q.name)}</span>${esc(q.title)}<span class="tag">${esc(q.kind)}</span></li>`,
-  );
-  const items = (xs: string[]) => `<ul>${xs.map((x) => `<li>${x}</li>`).join("")}</ul>`;
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="5"><meta name="viewport" content="width=device-width,initial-scale=1"><title>zunft mission control</title><style>${CSS}</style></head>
-<body>
-<header><div class="brand">zunft <span>mission control</span></div><div class="date">${esc(s.today)}</div>
-<div class="lights">${light(s.lock ? "busy" : "ok", "lock", s.lock ? `held by ${esc(s.lock)}` : "free")}${light(s.paused ? "err" : "ok", "usage", s.paused ? "paused" : "not paused")}${light(s.run.length ? "busy" : "", "in flight", String(s.run.length))}${light(ready ? "ok" : "", "queued", String(ready))}</div></header>
-${s.paused ? `<div class="alert">${esc(s.paused)}</div>` : ""}
-<main>
-<section class="flight"><h2>In flight <b>${s.run.length}</b></h2>${s.run.length ? s.run.map(flight).join("") : empty("No item in flight.")}</section>
-<section><h2>Queue <b>${s.queue.length}</b></h2>${queue.length ? `<ul>${queue.join("")}</ul>` : empty("Queue empty.")}</section>
-<section><h2>Shipped and noted today <b>${s.journal.length}</b></h2>${s.journal.length ? items(s.journal.map(esc)) : empty("Nothing yet today.")}</section>
-<section><h2>Backlog <b>${s.backlog.length}</b></h2>${s.backlog.length ? `<div class="scroll">${items(s.backlog.map(esc))}</div>` : empty("Backlog empty.")}</section>
-</main>
-</body></html>
-`;
+/** The items whose log changed last, newest first: enough of them to fill the list. */
+async function ended(dir: string, skip: Set<string>): Promise<ItemView[]> {
+  const logs = join(dir, "log");
+  const names = (await readdir(logs).catch(() => [] as string[])).filter((n) => !skip.has(n));
+  const dated = await Promise.all(names.map(async (n) => ({ n, at: await stat(join(logs, n, "steps.jsonl")).then((s) => s.mtimeMs, () => 0) })));
+  const newest = dated.filter((d) => d.at).sort((a, b) => b.at - a.at).slice(0, DONE);
+  const views = await Promise.all(newest.map((d) => itemView(dir, d.n, null, null)));
+  return views.filter((v) => v.closing).sort((a, b) => Number(b.closing!.result === "stuck") - Number(a.closing!.result === "stuck"));
 }
 
-/** Listens on 127.0.0.1 only; `port` 0 picks a free one. Two routes and no file served by path. */
+/** What the loop works from: the files on origin/main as of the last fetch or push. Without that branch, the checkout's. */
+async function onMain(repo: string): Promise<{ text: (path: string) => Promise<string | null>; queue: (Item | ParseError)[] }> {
+  // One commit for every read: a push in between would mix two queues.
+  const commit = await gitOps.head(repo, "origin/main").catch(() => null);
+  if (commit === null) return { text: (path) => read(join(repo, path)), queue: await backlog.listReady(repo) };
+  const show = (path: string) => gitOps.run(repo, "show", `${commit}:${path}`);
+  const paths = (await gitOps.run(repo, "ls-tree", "--name-only", commit, ".brain/queue/")).split("\n").filter((p) => p.endsWith(".md"));
+  const items = paths.map(async (p) => parseItem(basename(p, ".md"), await show(p)));
+  return { text: (path) => show(path).catch(() => null), queue: await Promise.all(items) };
+}
+
+export async function statusData(repo: string, clock: () => Date): Promise<Status> {
+  const dir = join(repo, ".zunft", "state");
+  const now = clock().getTime();
+  const main = await onMain(repo);
+  // Stryker disable next-line StringLiteral: no config and a config that does not parse both give the defaults
+  const config = parseConfig((await main.text(".zunft/config.json")) ?? "{}");
+  const { usageThreshold: threshold, reviewers } = "error" in config ? DEFAULTS : config;
+  const usage = (await readUsage(dir)) ?? {};
+  const paused = pausedBy(usage, threshold, now);
+  const lock = Number(await read(join(dir, "lock")));
+  const live = lock > 0 && alive(lock); // no lock file reads as 0, which would ask for this process's own group
+  // `<name>.json.tmp` is a write in flight: the rename makes it whole, so only `.json` files are read.
+  const file = (await readdir(dir).catch(() => [] as string[])).find((f) => f.endsWith(".json"));
+  const text = file ? await read(join(dir, file)) : null; // null: the item ended since the listing
+  const state = text === null ? null : parseState(text);
+  const current = !state ? null : "error" in state ? { name: file!.slice(0, -5), error: state.error } : await itemView(dir, state.name, state.at.step, live ? now : null);
+  const queued = main.queue.filter((i) => i.name !== current?.name);
+  return {
+    run: live ? "running" : paused ? "paused" : current ? "stopped" : "idle",
+    paused,
+    usage,
+    threshold,
+    reviewers,
+    now,
+    current,
+    backlog: ((await main.text(".brain/backlog.md")) ?? "").split(/\r?\n/).flatMap((l) => (l.startsWith("- [ ] ") ? [l.slice(6)] : [])),
+    queue: queued,
+    // One that is queued again waits there.
+    done: await ended(dir, new Set([...queued.map((i) => i.name), ...(current ? [current.name] : [])])),
+  };
+}
+
+/** Listens on 127.0.0.1 only; `port` 0 picks a free one. No file is served by its path. */
 export async function serve(repo: string, port: number, clock: () => Date): Promise<Server> {
   const server = createServer(async (req, res) => {
-    const route = req.url === "/" ? "html" : req.url === "/state.json" ? "json" : null;
-    if (!route) return res.writeHead(404).end();
+    const send = (code: number, type: string, body: string) => void res.writeHead(code, { "content-type": `${type}; charset=utf-8` }).end(body);
+    // A website can point its own name at 127.0.0.1 and have the browser read the page for it.
+    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? "")) return send(403, "text/plain", "wrong Host header");
+    const url = new URL(`http://127.0.0.1${req.url}`);
+    if (!["/", "/item", "/state.json"].includes(url.pathname)) return res.writeHead(404).end();
     if (req.method !== "GET") return res.writeHead(405, { allow: "GET" }).end();
     try {
       const s = await statusData(repo, clock);
-      if (route === "json") res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(s));
-      else res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page(s));
+      if (url.pathname === "/") send(200, "text/html", page(s));
+      else if (url.pathname === "/item") send(200, "text/html", panel(s, url.searchParams.get("name") ?? "", url.searchParams.get("doc") ?? ""));
+      else send(200, "application/json", JSON.stringify(s));
     } catch (e) {
-      res.writeHead(500, { "content-type": "text/plain; charset=utf-8" }).end((e as Error).message);
+      send(500, "text/plain", (e as Error).message);
     }
   });
   await new Promise<void>((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", done));
   return server;
 }
 
-export async function statusData(repo: string, clock: () => Date): Promise<Status> {
-  const dir = join(repo, ".zunft", "state");
-  const now = clock();
-  const today = now.toISOString().slice(0, 10);
-  // `<name>.json.tmp` is a write in flight: the rename makes it whole, so only `.json` files are read.
-  // Stryker disable next-line MethodExpression: the test's file systems list in name order already; others need the sort
-  const files = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(".json")).sort();
-  const run = await Promise.all(
-    files.map(async (f) => {
-      // Stryker disable next-line StringLiteral: a file removed since the listing reads as any text that is not JSON
-      const s = parseState((await read(join(dir, f))) ?? "");
-      if ("error" in s) return { name: f.slice(0, -5), error: s.error };
-      return { name: s.name, step: s.at.step, round: s.history.rounds };
-    }),
-  );
-  // Stryker disable next-line StringLiteral: no config and a config that does not parse both give the defaults
-  const config = parseConfig((await read(join(repo, ".zunft", "config.json"))) ?? "{}");
-  const threshold = "error" in config ? DEFAULTS.usageThreshold : config.usageThreshold;
-  return {
-    today,
-    lock: await read(join(dir, "lock")),
-    paused: pausedBy(await readUsage(dir), threshold, now.getTime()),
-    run,
-    queue: (await backlog.listReady(repo)).map((i) => ("error" in i ? i : { name: i.name, title: i.title, kind: i.kind })),
-    backlog: lines(await read(join(repo, ".brain", "backlog.md")), "- [ ] "),
-    journal: lines(await read(join(repo, ".brain", "journal", `${today}.md`)), "## "),
-  };
-}
