@@ -1,7 +1,7 @@
 // The behaviour test: the whole loop on a temp repo with a bare origin, every agent step played by a scripted fake.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent, Finding, ReviewReport, RoundReport } from "../src/agent.ts";
 import { gitOps, type Git } from "../src/git.ts";
@@ -704,7 +704,7 @@ test("a stale worktree that refuses removal stops the run, and stays", async (t)
   const stale = join(temp(t), "stale");
   git(repo, "worktree", "add", "-q", "-b", "factory/011-a", stale, "origin/main");
   write(stale, "dirty.txt", "uncommitted\n");
-  await assert.rejects(run(repo, fakeAgent().agent), (e: Error) => e.message === `011-a: stale worktree ${stale} refuses removal`);
+  await assert.rejects(run(repo, fakeAgent().agent), (e: Error) => e.message === `011-a: stale worktree ${realpathSync.native(stale)} refuses removal`); // git names Windows folders in full, not as RUNNER~1
   assert.ok(existsSync(join(stale, "dirty.txt")));
 });
 
@@ -785,7 +785,7 @@ test("a hook of the repo's that refuses the stuck note fails the run with the it
     const { agent } = fakeAgent({ round: async () => ({ status: "needs-approval", cause: "no" }) });
     await assert.rejects(run(repo, agent), /chore: stuck 011-a: [^]*no ticket/, hook);
     assert.deepEqual(log(), []);
-    chmodSync(path, 0o644);
+    rmSync(path); // Windows runs a hook whatever its mode
     assert.equal(await run(repo, agent), "011-a stuck at build: no", "the next run writes the note once the hook lets it");
     assert.deepEqual(log(), ["chore: stuck 011-a"]);
   }
@@ -1045,7 +1045,7 @@ test("a crash after the close removed a shipped item's worktree finishes on the 
     ...gitOps,
     removeWorktree: async (dir, path) => {
       const removed = await gitOps.removeWorktree(dir, path);
-      if (crash && path.endsWith("worktrees/011-a")) {
+      if (crash && path.endsWith(join("worktrees", "011-a"))) {
         crash = false;
         throw new Error("killed in close");
       }
@@ -1303,7 +1303,7 @@ test("a worktree folder a killed removal left without its .git is made again, an
     rmSync(join(wt, ".git"), { force: true });
     pushElsewhere("other", "1");
     const base = fakeAgent();
-    const { agent } = fakeAgent({ round: async (job) => (assert.equal(git(job.worktree, "rev-parse", "--show-toplevel"), wt), base.agent.round(job)) });
+    const { agent } = fakeAgent({ round: async (job) => (assert.equal(realpathSync.native(git(job.worktree, "rev-parse", "--show-toplevel")), realpathSync.native(wt)), base.agent.round(job)) });
     assert.match(await run(repo, agent), /^011-a shipped/);
     untouched();
   }
