@@ -2,11 +2,12 @@
 // reads. `/` is the page, `/item` one item's side panel, `/state.json` the page's data.
 import { readdir, stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { read } from "./brain.ts";
 import { DEFAULTS, parseConfig } from "./config.ts";
+import { gitOps } from "./git.ts";
 import { page, panel } from "./page.ts";
-import type { Item, ParseError } from "./queue.ts";
+import { parseItem, type Item, type ParseError } from "./queue.ts";
 import type { Step } from "./route.ts";
 import { builds, readSessions, spent, type Build, type Session } from "./sessions.ts";
 import { alive, parseState, type Usage } from "./state.ts";
@@ -105,11 +106,23 @@ async function ended(dir: string, skip: Set<string>): Promise<ItemView[]> {
   return views.filter((v) => v.closing).sort((a, b) => Number(b.closing!.result === "stuck") - Number(a.closing!.result === "stuck"));
 }
 
+/** What the loop works from: the files on origin/main as of the last fetch or push. Without that branch, the checkout's. */
+async function onMain(repo: string): Promise<{ text: (path: string) => Promise<string | null>; queue: (Item | ParseError)[] }> {
+  // One commit for every read: a push in between would mix two queues.
+  const commit = await gitOps.head(repo, "origin/main").catch(() => null);
+  if (commit === null) return { text: (path) => read(join(repo, path)), queue: await backlog.listReady(repo) };
+  const show = (path: string) => gitOps.run(repo, "show", `${commit}:${path}`);
+  const paths = (await gitOps.run(repo, "ls-tree", "--name-only", commit, ".brain/queue/")).split("\n").filter((p) => p.endsWith(".md"));
+  const items = paths.map(async (p) => parseItem(basename(p, ".md"), await show(p)));
+  return { text: (path) => show(path).catch(() => null), queue: await Promise.all(items) };
+}
+
 export async function statusData(repo: string, clock: () => Date): Promise<Status> {
   const dir = join(repo, ".zunft", "state");
   const now = clock().getTime();
+  const main = await onMain(repo);
   // Stryker disable next-line StringLiteral: no config and a config that does not parse both give the defaults
-  const config = parseConfig((await read(join(repo, ".zunft", "config.json"))) ?? "{}");
+  const config = parseConfig((await main.text(".zunft/config.json")) ?? "{}");
   const { usageThreshold: threshold, reviewers } = "error" in config ? DEFAULTS : config;
   const usage = (await readUsage(dir)) ?? {};
   const paused = pausedBy(usage, threshold, now);
@@ -120,8 +133,7 @@ export async function statusData(repo: string, clock: () => Date): Promise<Statu
   const text = file ? await read(join(dir, file)) : null; // null: the item ended since the listing
   const state = text === null ? null : parseState(text);
   const current = !state ? null : "error" in state ? { name: file!.slice(0, -5), error: state.error } : await itemView(dir, state.name, state.at.step, live ? now : null);
-  const queue = await backlog.listReady(repo);
-  const queued = queue.filter((i) => i.name !== current?.name);
+  const queued = main.queue.filter((i) => i.name !== current?.name);
   return {
     run: live ? "running" : paused ? "paused" : current ? "stopped" : "idle",
     paused,
@@ -130,7 +142,7 @@ export async function statusData(repo: string, clock: () => Date): Promise<Statu
     reviewers,
     now,
     current,
-    backlog: ((await read(join(repo, ".brain", "backlog.md"))) ?? "").split(/\r?\n/).flatMap((l) => (l.startsWith("- [ ] ") ? [l.slice(6)] : [])),
+    backlog: ((await main.text(".brain/backlog.md")) ?? "").split(/\r?\n/).flatMap((l) => (l.startsWith("- [ ] ") ? [l.slice(6)] : [])),
     queue: queued,
     // One that is queued again waits there.
     done: await ended(dir, new Set([...queued.map((i) => i.name), ...(current ? [current.name] : [])])),

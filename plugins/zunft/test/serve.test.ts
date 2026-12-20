@@ -9,7 +9,7 @@ import { fresh } from "../src/route.ts";
 import { serve, statusData, type ItemView } from "../src/serve.ts";
 import type { State } from "../src/state.ts";
 import type { Line } from "../src/steps.ts";
-import { temp, write, type T } from "./helpers.ts";
+import { git, temp, write, type T } from "./helpers.ts";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 8, minute)).toISOString();
 const ms = (minute: number) => Date.parse(at(minute));
@@ -71,6 +71,26 @@ test("an empty repo has nothing to show, and a config that cannot be read gives 
   assert.deepEqual(await statusData(repo, clock), {
     run: "idle", paused: null, usage: {}, threshold: DEFAULTS.usageThreshold, reviewers: DEFAULTS.reviewers, now: ms(60), current: null, backlog: [], queue: [], done: [],
   });
+});
+
+test("queue, backlog and config are the ones on origin/main, which the loop reads, not the checkout's", async (t) => {
+  const repo = fixture(t);
+  const origin = join(temp(t), "origin.git");
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "init", "-q", "--bare", "-b", "main", origin);
+  for (const args of [["config", "user.email", "t@example.invalid"], ["config", "user.name", "t"], ["remote", "add", "origin", origin]]) git(repo, ...args);
+  write(repo, ".brain/queue/notes.txt", "not an item");
+  git(repo, "add", ".brain", ".zunft/config.json");
+  git(repo, "commit", "-qm", "x");
+  git(repo, "push", "-q", "origin", "main");
+  // The checkout goes its own way: an item taken out, one not pushed yet, another backlog, another config.
+  rmSync(join(repo, ".brain/queue/011-a.md"));
+  write(repo, ".brain/queue/013-local.md", ITEM);
+  write(repo, ".brain/backlog.md", "- [ ] local\n");
+  write(repo, ".zunft/config.json", "{}");
+  const s = await statusData(repo, clock);
+  assert.deepEqual(s.queue.map((q) => [q.name, "error" in q]), [["010-bad", true], ["011-a", false]]);
+  assert.deepEqual([s.backlog, s.threshold, s.reviewers], [["open one", "open two"], 0.5, ["code-review"]]);
 });
 
 test("a run is going only while the process in the lock lives; without one it is paused, stopped or idle", async (t) => {
