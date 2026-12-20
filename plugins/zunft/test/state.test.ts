@@ -19,7 +19,7 @@ const state: State = {
   at: { step: "build", rejected: "CI failed: npm test" },
   worktree: "/tmp/w",
   sessionId: "5f1c2a9e-0b7d-4e44-9a51-2f7c0e8d1b33",
-  history: { ...fresh("011-x"), rounds: 3, open: [finding], toFile: [{ ...finding, tag: "old-bug" }] },
+  history: { ...fresh("011-x"), rounds: 3, open: [finding], toFile: [{ ...finding, tag: "old-bug" }], reviewed: ["c0ffee"] },
 };
 
 test("a written state reads back the same", async (t) => {
@@ -102,6 +102,14 @@ test("a state of 0.5.0 at a step this version also has is from an older zunft to
     assert.deepEqual(parseState(JSON.stringify({ name: "011-x", at, worktree: "/w", sessionId: null, records: [], skills: [], denials: 0, history: {}, requeue: null })), {
       error: "state is from an older zunft: delete it to start the item over; its branch keeps the work",
     });
+});
+
+test("a state of 0.7.0, which does not say what was reviewed, is from an older zunft", () => {
+  const { reviewed: _, ...history } = state.history;
+  assert.deepEqual(parseState(JSON.stringify({ ...state, history })), {
+    error: "state is from an older zunft: delete it to start the item over; its branch keeps the work",
+  });
+  assert.deepEqual(parseState(JSON.stringify({ ...state, history: { ...history, reviewed: [7] } })), { error: "state does not match its schema" });
 });
 
 test("a state file that cannot be read throws rather than reading as missing", async (t) => {

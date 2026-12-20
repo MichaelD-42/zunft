@@ -32,16 +32,19 @@ Auth is your own: an `ANTHROPIC_API_KEY` in the environment, or your local Claud
 |-----|---------|-------|
 | `ci` | `[]` | shell commands, run from the repo root after every passing build, before a new item's first build and before its push; files they leave that git does not ignore are discarded; without any, nothing but the reviews checks a build |
 | `maxRounds` | `4` | builds per item, the first included; after the last one the item goes to stuck |
-| `reviewers` | `["mattpocock-skills:code-review", "code-review"]` | the review skills, all run on every review |
+| `reviewers` | `["mattpocock-skills:code-review", "code-review"]` | the review skills, all run on an item's one full review; the fix checks after it need none |
 | `usageThreshold` | `0.8` | the used share of any Claude usage window, the five-hour or the weekly one, from which the factory pauses until that window resets; it also pauses when Claude refuses a session, or warns without giving a number |
-| `tracker` | `"backlog"` | where stuck notes and the tickets for old bugs and cosmetic remarks go: `"backlog"` or `"github"` |
+| `tracker` | `"backlog"` | where stuck notes and the tickets for old bugs and smaller findings go: `"backlog"` or `"github"` |
 | `protectedPaths` | `[".github/**"]` | paths, as globs, that an agent's file tools may not write |
 | `labels` | `{"readyForAgent": "ready-for-agent", "needsTriage": "needs-triage"}` | the GitHub tracker's labels |
 
+## Upgrading to 0.8.0
+
+An item in progress under an older version stops the run with `state is from an older zunft`. Delete the state file it names to start the item over; its branch keeps the work.
+
 ## Upgrading to 0.6.0
 
-- Remove these keys from `.zunft/config.json`: `parallel`, `beschauModel`, `noProgressRounds`, `maxFixRounds`, `reviewerFailures`, `denialsPerRound`, `beschauVetoes`, `mutation`, `testFirstSkills`, `debugSkills`. `maxRounds` is the only cap, and a mutation run is one more `ci` command.
-- An item in progress under an older version stops the run with `state is from an older zunft`. Delete the state file it names to start the item over; its branch keeps the work.
+- Remove these keys from `.zunft/config.json`: `parallel`, `beschauModel`, `noProgressRounds`, `maxFixRounds`, `reviewerFailures`, `denialsPerRound`, `beschauVetoes`, `mutation`, `testFirstSkills`, `debugSkills`. `maxRounds` is the only cap on builds, and a mutation run is one more `ci` command.
 
 ## Old names
 

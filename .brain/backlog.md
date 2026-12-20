@@ -1,7 +1,10 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it. -->
-- [ ] Refine plugin 0.8.0, pull requests as a setting per repo: GitHub Issues as the queue, nothing pushed to main, items wait for the merge of the one they need, requested changes go back to build (.brain/decisions.md, 2026-12-19)
+- [ ] Keep a reviewer from reporting before its own agents answer: `mattpocock-skills:code-review` starts two in the background, and in the 0.8.0 release run the session answered "reviewer failed" while both still ran; the one retry covered it, but twice in a row sends the item to stuck (`review` in plugins/zunft/src/prompts.ts and `once` in src/sdk.ts)
+- [ ] Plan and build the roast and acceptance cases in refine for plugin 0.9.0, after one factory loop has run on 0.8.0 (.brain/specs/2026-12-20-acceptance-cases-design.md)
+- [ ] Set up the second benchmark after 0.9.0: agree the setups with the user first; hidden acceptance cases, each setup more than once, a queue of small tickets in an existing repo
+- [ ] Refine pull requests, after acceptance cases (first planned as plugin 0.8.0): a setting per repo: GitHub Issues as the queue, nothing pushed to main, items wait for the merge of the one they need, requested changes go back to build (.brain/decisions.md, 2026-12-19)
 - [ ] Plan the new status page for plugin 0.7.0; it settles the four lines below about the Host header, the tracker's queue, `serve` that cannot start and a queue file removed mid-read (.brain/specs/2026-12-19-status-page-design.md)
 - [ ] Refine plugin 0.7.0, backlog and refine: a cold read of each item before it is queued, a sweep of the backlog, sizing and splitting, `after: <item>` so that an item waits for the one it needs, and a retro recommended after a rough item (.brain/specs/2026-12-19-backlog-refine-research.md)
 - [ ] Refine 016-node-factory-agent-definitions again on top of the simplified loop (plugin 0.6.0): it was refined for the 13-step machine and defines Beschau and Schaumeister roles that 0.6.0 deletes, so it shrinks to builder and reviewer or folds into 0.6.0; restore its queue file from commit 2d2186c, and its partial build is on branch factory/016-node-factory-agent-definitions (.brain/specs/2026-12-17-agent-definitions-design.md)

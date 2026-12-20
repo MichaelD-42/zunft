@@ -22,8 +22,14 @@ export type WhyKind = "needs-approval" | "cap" | "reviewer-failed" | "ship-faile
 /** Why an item went to stuck, and from which step. */
 export type Why = { kind: WhyKind; step: Step; text: string };
 
-/** The item's history: builds so far, the fix findings the next build answers, the other findings, which the ship files. */
-export type History = { name: string; rounds: number; open: Finding[]; toFile: Finding[]; closing: string | null };
+/**
+ * The item's history: builds so far, the fix findings the next build answers, the other findings, which the ship files,
+ * and the commit each review read. The first review reads the whole branch, a later one only what changed since the last.
+ */
+export type History = { name: string; rounds: number; open: Finding[]; toFile: Finding[]; reviewed: string[]; closing: string | null };
+
+/** One full review and two fix checks; a fix finding in the last sends the item to stuck. */
+const MAX_REVIEWS = 3;
 
 /** `ci`: what the program's own check found: uncommitted work, or the first failing CI command with its output's tail. Null when none. */
 export type Build = { report: RoundReport; ci: string | null };
@@ -41,7 +47,7 @@ export type Outcomes = {
 /** The next step (null: the item ends), and the updated history. */
 export type Decision = { at: At | null; history: History };
 
-export const fresh = (name: string): History => ({ name, rounds: 0, open: [], toFile: [], closing: null });
+export const fresh = (name: string): History => ({ name, rounds: 0, open: [], toFile: [], reviewed: [], closing: null });
 
 const to = (at: At | null, history: History): Decision => ({ at, history });
 const stuck = (h: History, kind: WhyKind, step: Step, text: string): Decision => to({ step: "stuck", why: { kind, step, text } }, h);
@@ -71,10 +77,10 @@ const routes: { [S in Step]: Route<S> } = {
     }
     // Every review's: a later one need not repeat what an earlier one found.
     const toFile = [...h.toFile, ...findings.filter((f) => f.tag !== "fix")];
-    const history = { ...h, toFile: toFile.filter((f, i) => toFile.findIndex((g) => same(f, g)) === i) };
+    const history = { ...h, toFile: toFile.filter((f, i) => toFile.findIndex((g) => same(f, g)) === i), reviewed: [...h.reviewed, o.commit] };
     const fixes = findings.filter((f) => f.tag === "fix");
     if (!fixes.length) return to({ step: "ship", commit: o.commit }, { ...history, open: [] });
-    if (h.rounds >= c.maxRounds) return stuck(history, "cap", "review", `${h.rounds} builds and review still finds: ${cite(fixes)}`);
+    if (h.rounds >= c.maxRounds || history.reviewed.length >= MAX_REVIEWS) return stuck(history, "cap", "review", `${h.rounds} builds and review still finds: ${cite(fixes)}`);
     return to({ step: "build", rejected: null }, { ...history, open: fixes });
   },
   ship: (_, o, h) => {

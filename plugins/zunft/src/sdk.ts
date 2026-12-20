@@ -3,7 +3,7 @@
 import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { HookCallback, Options, PreToolUseHookInput, SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
-import type { Agent, Job, Watch } from "./agent.ts";
+import { FIX_CHECK, type Agent, type Job, type ReviewReport, type Watch } from "./agent.ts";
 import * as prompts from "./prompts.ts";
 import { onPreToolUse, type Ctx } from "./guard.ts";
 import { parseReport, schema, type Kind, type Reports } from "./schemas.ts";
@@ -111,6 +111,18 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
     return ask({ kind, step, name: job.item.name, cwd: job.worktree, prompt, builder, watch: job.watch, ctx });
   }
 
+  /** A review or a fix check; one that fails is a report too, which the loop answers with a retry. */
+  async function reviewed(job: Job, reviewer: string, prompt: string): Promise<ReviewReport> {
+    try {
+      const report = await call("review", `review-${fileSafe(reviewer)}`, job, prompt, false);
+      if (report.status === "reviewer failed") return report;
+      return { status: "done", findings: report.findings.map((f) => ({ ...f, reviewer })) };
+    } catch (e) {
+      if (e instanceof Paused) throw e;
+      return { status: "reviewer failed", reason: (e as Error).message };
+    }
+  }
+
   return {
     async missingSkills(skills) {
       const abortController = new AbortController();
@@ -126,16 +138,8 @@ export function makeAgent(deps: { query: QueryFn; dir: string; repo: string }): 
       }
     },
     round: (job) => call("round", "build", job, prompts.round(job), true),
-    async review(job) {
-      try {
-        const report = await call("review", `review-${fileSafe(job.reviewer)}`, job, prompts.review(job), false);
-        if (report.status === "reviewer failed") return report;
-        return { status: "done", findings: report.findings.map((f) => ({ ...f, reviewer: job.reviewer })) };
-      } catch (e) {
-        if (e instanceof Paused) throw e;
-        return { status: "reviewer failed", reason: (e as Error).message };
-      }
-    },
+    review: (job) => reviewed(job, job.reviewer, prompts.review(job)),
+    check: (job) => reviewed(job, FIX_CHECK, prompts.check(job)),
     ship: (job) => call("ship", "ship", job, prompts.ship(job.item), true),
   };
 }

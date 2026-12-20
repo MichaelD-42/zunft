@@ -87,6 +87,10 @@ function fakeAgent(over: Partial<Agent> = {}) {
       calls.push({ step: "review", detail: { reviewer: job.reviewer, from: job.from } });
       return { status: "done", findings: [] };
     },
+    check: async (job): Promise<ReviewReport> => {
+      calls.push({ step: "check", detail: { findings: job.findings, from: job.from } });
+      return { status: "done", findings: [] };
+    },
     ship: async (job) => ({ commitSubject: `${job.item.title}`, commitBody: "What shipped.", learned: "Learned a thing." }),
     ...over,
   };
@@ -169,22 +173,100 @@ test("the reviewers run at the same time", async (t) => {
   assert.equal(most, 2);
 });
 
-test("review findings go back to the builder, and the next review reads the whole branch again", async (t) => {
+const checks = (calls: Calls) => calls.filter((c) => c.step === "check").map((c) => c.detail as { findings: Finding[]; from: string });
+/** Reviewers of which one always finds `found`. */
+const finds = (...found: Finding[]): Agent["review"] => async (job) => ({ status: "done", findings: job.reviewer === "code-review" ? found : [] });
+
+test("review findings go back to the builder, and then only what changed since is checked, against them", async (t) => {
   const { repo, log, onOrigin, seedSha } = setUp(t);
-  let reviews = 0;
-  const base = fakeAgent();
+  const heads: string[] = [];
   const { agent, calls } = fakeAgent({
-    round: base.agent.round,
     review: async (job) => {
       calls.push({ step: "review", detail: { from: job.from } });
-      return { status: "done", findings: ++reviews <= 2 && job.reviewer === "code-review" ? [finding()] : [] };
+      heads.push(git(job.worktree, "rev-parse", "HEAD"));
+      return finds(finding())(job);
     },
   });
   assert.match(await run(repo, agent), /shipped/);
-  assert.deepEqual(builds(base.calls), [{ findings: [], rejected: null }, { findings: [finding()], rejected: null }]);
-  assert.deepEqual(calls.map((c) => (c.detail as { from: string }).from), [seedSha, seedSha, seedSha, seedSha]);
+  assert.deepEqual(builds(calls), [{ findings: [], rejected: null }, { findings: [finding()], rejected: null }]);
+  assert.deepEqual(calls.filter((c) => c.step === "review").map((c) => c.detail), [{ from: seedSha }, { from: seedSha }], "one full review by each reviewer");
+  assert.deepEqual(checks(calls), [{ findings: [finding()], from: heads[0] }]);
   assert.deepEqual(log(), ["Build A"]);
   assert.match(onOrigin(`.brain/journal/${TODAY}.md`)!, /factory: 2 builds, shipped$/);
+});
+
+test("a fix check that still finds something gets one more build, and a second check with its own findings", async (t) => {
+  const { repo } = setUp(t);
+  const left = finding({ reviewer: "fix-check", summary: "loses the last row" });
+  const heads: string[] = [];
+  const check = (found: Finding[][]) =>
+    fakeAgent({
+      review: finds(finding()),
+      check: async (job) => {
+        heads.push(git(job.worktree, "rev-parse", "HEAD"));
+        c.push({ step: "check", detail: { findings: job.findings, from: job.from } });
+        return { status: "done", findings: found.shift()! };
+      },
+    });
+  const c: Calls = [];
+  const { agent, calls } = check([[left], []]);
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(builds(calls).map((b) => b.findings), [[], [finding()], [left]]);
+  assert.deepEqual(checks(c).map((x) => x.findings), [[finding()], [left]]);
+  assert.equal(checks(c)[1].from, heads[0], "from the commit the first check read");
+  const again = check([[left], [left]]);
+  assert.equal(await run(repo, again.agent, { item: "012-b" }), "012-b stuck at review: 3 builds and review still finds: src/011-a-1.ts:1 loses the last row (fix-check)");
+});
+
+test("a fix build that is red first is checked from the last reviewed commit, against the same findings", async (t) => {
+  const { repo } = setUp(t, { ci: [ci("process.exit(f.existsSync('red')?1:0)")] });
+  let n = 0;
+  const heads: string[] = [];
+  const { agent, calls } = fakeAgent({
+    round: async (job) => {
+      if (++n === 2) commit(job.worktree, "red");
+      else if (n === 3) (git(job.worktree, "rm", "-q", "red"), git(job.worktree, "commit", "-qm", "green"));
+      else commit(job.worktree, `src/${n}.ts`);
+      return PASS;
+    },
+    review: async (job) => (heads.push(git(job.worktree, "rev-parse", "HEAD")), finds(finding())(job)),
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.equal(n, 3);
+  assert.deepEqual(checks(calls), [{ findings: [finding()], from: heads[0] }]);
+});
+
+test("what a fix check leaves open ships with the item and is filed in its one ticket", async (t) => {
+  const { repo, onOrigin } = setUp(t);
+  const { agent } = fakeAgent({
+    review: finds(finding(), finding({ tag: "cosmetic", summary: "x says little" })),
+    check: async () => ({ status: "done", findings: [finding({ reviewer: "fix-check", tag: "cosmetic", summary: "still no test for the empty list" })] }),
+  });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.match(onOrigin(".brain/backlog.md")!, /- \[ \] Left over from 011-a: x says little \(src\/011-a-1\.ts\); still no test for the empty list \(src\/011-a-1\.ts\)\n/);
+});
+
+test("a run paused in a fix check goes on with the check, not with a full review", async (t) => {
+  const { repo } = setUp(t);
+  await assert.rejects(run(repo, fakeAgent({ review: finds(finding()), check: async () => Promise.reject(new Paused("paused: usage")) }).agent), Paused);
+  const { agent, calls } = fakeAgent();
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(calls.map((c) => c.step), ["check"]);
+  assert.deepEqual(checks(calls)[0].findings, [finding()]);
+});
+
+test("a fix check that fails runs once more; one that fails twice sends the item to stuck, and a requeued item is reviewed in full", async (t) => {
+  const { repo, pushElsewhere } = setUp(t);
+  let tries = 0;
+  const failing = (until: number) => fakeAgent({ review: finds(finding()), check: async () => (++tries < until ? { status: "reviewer failed", reason: "no report" } : { status: "done", findings: [] }) });
+  assert.match(await run(repo, failing(2).agent, { item: "012-b" }), /^012-b shipped/);
+  tries = 0;
+  assert.equal(await run(repo, failing(9).agent), "011-a stuck at review: fix-check failed twice: no report");
+  assert.equal(tries, 2);
+  pushElsewhere(".brain/queue/011-a.md", item("Build A"));
+  const { agent, calls } = fakeAgent({ round: async () => PASS });
+  assert.match(await run(repo, agent), /^011-a shipped/);
+  assert.deepEqual(calls.map((c) => c.step), ["review", "review"]);
 });
 
 test("old bugs and cosmetic remarks send nothing back", async (t) => {
@@ -251,7 +333,7 @@ test("a stuck item leaves its note and keeps its branch, and main holds no work"
 
 test("review findings at the cap are stuck, naming them", async (t) => {
   const { repo } = setUp(t, { ci: ["git --version"], maxRounds: 2 });
-  const { agent, calls } = fakeAgent({ review: async (job) => ({ status: "done", findings: job.reviewer === "code-review" ? [finding()] : [] }) });
+  const { agent, calls } = fakeAgent({ review: finds(finding()), check: async () => ({ status: "done", findings: [finding()] }) });
   assert.equal(await run(repo, agent), "011-a stuck at review: 2 builds and review still finds: src/011-a-1.ts:1 breaks the spec (code-review)");
   assert.equal(builds(calls).length, 2);
 });
@@ -627,7 +709,7 @@ test("a stale worktree that refuses removal stops the run, and stays", async (t)
 });
 
 
-test("the ship commit files each old bug as a defect of its own and all cosmetic remarks as one ticket", async (t) => {
+test("the ship commit files each old bug as a defect of its own and all the rest as one ticket", async (t) => {
   const { repo, onOrigin, log } = setUp(t);
   const { agent } = fakeAgent({
     review: async (job) => ({
@@ -643,7 +725,7 @@ test("the ship commit files each old bug as a defect of its own and all cosmetic
   assert.equal(
     onOrigin(".brain/backlog.md"),
     "# Backlog\n\n" +
-      "- [ ] Cosmetics from 011-a: two names for one thing (b.ts); x says little (src/011-a-1.ts)\n" +
+      "- [ ] Left over from 011-a: two names for one thing (b.ts); x says little (src/011-a-1.ts)\n" +
       "- [ ] Defect: load drops a row (src/011-a-1.ts, found by code-review in 011-a)\n" +
       "- [ ] Defect: retry never ends (src/011-a-1.ts, found by code-review in 011-a)\n" +
       "- [ ] an older line",
@@ -1109,7 +1191,7 @@ test("old bugs of every review are filed at the ship", async (t) => {
   });
   assert.match(await run(repo, agent), /^011-a shipped/);
   assert.match(onOrigin(".brain/backlog.md")!, /the retry has no cap/);
-  assert.doesNotMatch(onOrigin(".brain/backlog.md")!, /Cosmetics/, "no remarks, no ticket for them");
+  assert.doesNotMatch(onOrigin(".brain/backlog.md")!, /Left over/, "no remarks, no ticket for them");
 });
 
 test("only the commit the reviewers started on ships, whatever a reviewer or the ship session commits", async (t) => {
