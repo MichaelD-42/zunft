@@ -1,17 +1,14 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "zunft",
-  "description": "A software factory for Claude Code: refine, queue, build, review, ship.",
+  "description": "Retired: zunft, a software factory for Claude Code, is no longer offered. The repository holds benchmarks of ways of working with Claude Code.",
   "owner": {
     "name": "Michael Dold",
     "url": "https://github.com/MichaelD-42"
   },
-  "plugins": [
-    {
-      "name": "zunft",
-      "source": "./plugins/zunft",
-      "description": "Refines backlog items into .brain/queue/ and builds them to trunk with the Node program through Claude Code sessions, asking nothing.",
-      "category": "development"
-    }
-  ]
+  "forceRemoveDeletedPlugins": true,
+  "plugins": [],
+  "renames": {
+    "zunft": null
+  }
 }
