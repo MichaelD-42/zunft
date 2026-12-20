@@ -50,15 +50,17 @@ How much does a way of working change what Claude Code builds? On 19 December 20
 
 | Method | Overall | Quality | Cost | Claude worked | Your inputs | Blind rating | Outcome |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Pocock's questions, then straight to code | 86 | 80 | $6.50 | 15 min | 6 | 4 of 10 | finished |
 | Claude Code without plugins | 85 | 82 | $6.96 | 17 min | 2 | 8 of 10 | finished |
-| [superpowers](https://github.com/obra/superpowers) with [ponytail](https://github.com/DietrichGebert/ponytail) | 72 | 87 | $17.46 | 37 min | 9 | 9 of 10 | finished |
-| [Pocock's skills](https://github.com/mattpocock/skills), whole flow | 65 | 88 | $55.50 | 1 h 40 | 25 | 2 of 10 | finished |
-| zunft 0.6.0 | 57 | 77 | $63.12 | 1 h 52 | 10 | 3 of 10 | stuck twice |
+| Pocock's questions, then straight to code | 73 | 62 | $6.50 | 15 min | 6 | 4 of 10 | finished |
+| [superpowers](https://github.com/obra/superpowers) with [ponytail](https://github.com/DietrichGebert/ponytail) | 70 | 84 | $17.46 | 37 min | 9 | 9 of 10 | finished |
+| [Pocock's skills](https://github.com/mattpocock/skills), whole flow | 66 | 88 | $55.50 | 1 h 40 | 25 | 2 of 10 | finished |
+| zunft 0.6.0 | 57 | 76 | $63.12 | 1 h 52 | 10 | 3 of 10 | stuck twice |
 
-Overall is 70 % quality, 20 % cost and 10 % working time; the cheapest and the fastest run get full marks for theirs, the others proportionally less. These weights were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so the first four are level.
+Overall is 70 % quality, 20 % cost and 10 % working time; the cheapest and the fastest run get full marks for theirs, the others proportionally less. These weights were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so it is level with superpowers and with Claude Code without plugins. The test plan had said that quality and cost would never be mixed into one number.
 
-zunft came last on both: its two reviewers found something new after each of eight builds, and it never shipped by itself. For one small new project, the test gives no reason to use it. It did not test what zunft is made for, a queue of many small tickets worked off unattended.
+Pocock's questions alone lost 20 points at once: one empty cell in a spreadsheet the program had never seen stops its build. With that cell filled it would lead with 86.
+
+zunft came last overall: its two reviewers found something new after each of eight builds, and it never shipped by itself. For one small new project, the test gives no reason to use it. It did not test what zunft is made for, a queue of many small tickets worked off unattended.
 
 Working time in minutes. The first three columns are the model thinking and writing, tool calls are waiting for commands, files and tests:
 
@@ -70,7 +72,7 @@ Working time in minutes. The first three columns are the model thinking and writ
 | Pocock, questions only | 3.3 | 10.4 | none | 0.9 |
 | zunft | 8.1 | 53.5 | 34.5 | 16.4 |
 
-**How it was judged.** The quality points were fixed before the first line of code: right numbers 40, requirements 25, bugs 15, build and tests from a fresh clone 10, one person's blind rating 10. Fresh Claude sessions judged pages that carried only a letter, and a second session tried to disprove every bug.
+**How it was judged.** Right numbers 40 (half on the known spreadsheet, half on a hidden one), requirements 25, bugs 15, build and tests from a fresh clone 10, design 10 (half one person's blind rating, half a style review by three Claude sessions with the rules of [impeccable](https://github.com/pbakaus/impeccable)). Fresh Claude sessions judged pages that carried only a letter, and a second session tried to disprove every bug. The first version of the points was fixed before the first line of code; the hidden spreadsheet and the style review were added after its results were known. The report shows both scores, and which skills each run used in which order.
 
 **What limits it.** Each method ran once, on one small new project, and zunft's author ran the test. The [report](https://michaeld-42.github.io/zunft/#limits) lists the rest.
 
