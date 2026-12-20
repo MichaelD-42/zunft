@@ -50,14 +50,14 @@ The program pauses, with exit code 3, when one of your Claude usage windows, the
 
 ## Watching and steering
 
-- **Watch:** `work` prints one line per step, one when an item ends with the commit or the reason, and the address of a local status page, which shows the item in progress, the queue, the backlog and today's journal. Afterwards, read `git log` on `main` and the journal, where each entry ends with a `factory:` line counting the builds.
+- **Watch:** `work` prints one line per step, one when an item ends with the commit or the reason, and the address of a local status page. It shows the backlog, the queue and the last ten items that ended, stuck ones first, and the item in progress: the steps it took, every build with its CI and reviews, its time and its cost at list prices. A card or a field opens the details. `Retro` marks an item that got stuck or took more than one build. Afterwards, read `git log` on `main` and the journal, where each entry ends with a `factory:` line counting the builds.
 - **Steer:** add, rename, edit or delete queue files and push. The program reads the queue from `origin/main` before each pick. A file name becomes a branch name, so it must be one git takes: letters of any script are fine; spaces, any of `~^:?*[\`, `..`, `@{`, a dot at either end or `.lock` at the end are not, and send the item to stuck.
 - **Settle a stuck item:** put your ruling into the item's text and queue it again under the same name. The builder finds its earlier work, uncommitted files included.
 - **Stop:** Ctrl-C. The next run carries on from the step it had reached.
 
 ## State and logs
 
-Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest numbers of every usage window in `usage`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git`, or was never finished, gets a new worktree from its branch. After you change the Claude login or API key, delete `.zunft/state/usage`: its numbers belong to the old one and can pause every run until their window resets. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. A second run exits at once while a live one holds the lock.
+Everything the program keeps on your machine is in `.zunft/state/`, which it excludes from git: one `<name>.json` for the item in progress, the `lock`, the latest numbers of every usage window in `usage`, a `<name>.baseline` while the first `ci` run goes on, and the worktrees in `worktrees/`. An item whose worktree folder has lost its `.git`, or was never finished, gets a new worktree from its branch. After you change the Claude login or API key, delete `.zunft/state/usage`: its numbers belong to the old one and can pause every run until their window resets. Every session's messages are in `log/<name>/`, one file per session, and stay after the item ends. `steps.jsonl` beside them has one line per decision of the program, with the output of the CI commands; the status page reads both. A second run exits at once while a live one holds the lock.
 
 ## Scope
 

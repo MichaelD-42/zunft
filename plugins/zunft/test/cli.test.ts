@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { symlinkSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { Agent } from "../src/agent.ts";
 import { run, USAGE, type CliDeps } from "../src/cli.ts";
@@ -145,15 +146,25 @@ test("work serves its status page on a free port first, and stops it when the ru
   }
 });
 
-test("the page is up during the run and shows the run's date", async (t) => {
+test("the page is up during the run and has the run's clock", async (t) => {
   let url = "";
-  let html = "";
+  let now = 0;
   const { d } = deps(emptyQueue(t), {
     out: (line) => void (line.startsWith("serving ") && (url = line.slice("serving ".length))),
-    agent: async () => ((html = await (await fetch(url)).text()), idle),
+    agent: async () => ((now = (await (await fetch(`${url}state.json`)).json()).now), idle),
   });
   assert.equal(await run(["work"], d), 0);
-  assert.ok(html.includes(">2026-12-15<"), html);
+  assert.equal(now, d.now());
+});
+
+test("serve on a port in use prints the error and exits 1", async (t) => {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => server.close());
+  const { port } = server.address() as AddressInfo;
+  const { d, out } = deps(emptyQueue(t));
+  assert.equal(await run(["serve", "--port", String(port)], d), 1);
+  assert.match(out.join("\n"), /^error: listen EADDRINUSE[^\n]*$/);
 });
 
 test("work in a repo without .zunft/ serves no page", async (t) => {
