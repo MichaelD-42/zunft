@@ -48,17 +48,19 @@ How much does a way of working change what Claude Code builds? On 19 December 20
 
 ![The five dashboards: superpowers, vanilla, pocock with questions only, pocock-flow, zunft](site/img/overview.webp)
 
-| Method | Overall | Quality | Cost | Claude worked | Your inputs | Blind rating | Outcome |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Claude Code without plugins | 82 | 79 | $6.96 | 17 min | 2 | 8 of 10 | finished |
-| Pocock's questions, then straight to code | 71 | 59 | $6.50 | 15 min | 6 | 4 of 10 | finished |
-| [superpowers](https://github.com/obra/superpowers) with [ponytail](https://github.com/DietrichGebert/ponytail) | 68 | 82 | $17.46 | 37 min | 9 | 9 of 10 | finished |
-| [Pocock's skills](https://github.com/mattpocock/skills), whole flow | 64 | 86 | $55.50 | 1 h 40 | 25 | 2 of 10 | finished |
-| zunft 0.6.0 | 56 | 75 | $63.12 | 1 h 52 | 10 | 3 of 10 | stuck twice |
+| Method | Overall | Quality | Cost | Tokens | Claude worked | Your inputs | Blind rating | Outcome |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Claude Code without plugins | 85 | 79 | $6.96 | 5.9 M | 17 min | 2 | 8 of 10 | finished |
+| [superpowers](https://github.com/obra/superpowers) with [ponytail](https://github.com/DietrichGebert/ponytail) | 80 | 82 | $17.46 | 19.5 M | 37 min | 9 | 9 of 10 | finished |
+| Pocock's questions, then straight to code | 71 | 59 | $6.50 | 8.9 M | 15 min | 6 | 4 of 10 | finished |
+| [Pocock's skills](https://github.com/mattpocock/skills), whole flow | 68 | 86 | $55.50 | 61.8 M | 1 h 40 | 25 | 2 of 10 | finished |
+| zunft 0.6.0 | 60 | 75 | $63.12 | 99.7 M | 1 h 52 | 10 | 3 of 10 | stuck twice |
 
-Overall is 70 % quality, 20 % cost and 10 % working time; the cheapest and the fastest run get full marks for theirs, the others proportionally less. These weights were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so it is level with superpowers and with Claude Code without plugins. The test plan had said that quality and cost would never be mixed into one number.
+Overall is 70 % quality, 20 % cost and 10 % working time; cost and time are scored in fixed categories, such as up to $10 or up to 20 minutes for full marks. Weights and limits were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so it is level with superpowers and with Claude Code without plugins. The test plan had said that quality and cost would never be mixed into one number.
 
-Pocock's questions alone lost 20 points at once: one empty cell in a spreadsheet the program had never seen stops its build. With that cell filled it would lead with 84.
+Pocock's questions alone lost 20 points at once: one empty cell in a spreadsheet the program had never seen stops its build. With that cell filled it would reach 84, almost level with the plain run.
+
+Tokens are input, output and cache together; more than nine in ten are cache reads, which cost a fraction of the rest.
 
 zunft came last overall: its two reviewers found something new after each of eight builds, and it never shipped by itself. For one small new project, the test gives no reason to use it. It did not test what zunft is made for, a queue of many small tickets worked off unattended.
 
