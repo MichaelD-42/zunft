@@ -362,7 +362,7 @@ test("--auto drains two items, then exits with queue empty", async (t) => {
   const { agent } = fakeAgent();
   assert.equal(await run(repo, agent, { auto: true }), "queue empty");
   assert.deepEqual(log(), ["Build B", "Build A"]);
-  assert.deepEqual(readdirSync(join(repo, ".zunft/state")).filter((f) => f !== "worktrees"), [], "no state or lock left");
+  assert.deepEqual(readdirSync(join(repo, ".zunft/state")).filter((f) => f !== "worktrees"), ["log"], "no state or lock left, only the log");
   assert.equal(onOrigin(".brain/queue/012-b.md"), null);
 });
 
@@ -1539,4 +1539,32 @@ test("a ticket's text reaches the tracker as one line, without a credential", as
   const { agent } = fakeAgent({ review: async () => ({ status: "done", findings: [finding({ tag: "old-bug", summary })] }) });
   assert.match(await run(repo, agent), /shipped/);
   assert.ok(onOrigin(".brain/backlog.md")!.includes("- [ ] Defect: the retry has no cap, see sk-" + "ant *** (src/011-a-1.ts, "));
+});
+
+const stepLines = (repo: string, name = "011-a") => readFileSync(join(repo, ".zunft/state/log", name, "steps.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+test("steps.jsonl holds the item as picked and one line per decision, with CI's output and the closing line", async (t) => {
+  const { repo } = setUp(t, { ci: [ci("console.log('ran')"), ci("process.exit(f.existsSync('src/011-a-1.ts')&&!f.existsSync('src/011-a-2.ts')?1:0)")] });
+  const { agent } = fakeAgent();
+  const now = () => Date.parse("2026-12-14T08:00:00Z");
+  const closing = await run(repo, agent, { item: "011-a" }, gitOps, backlog, { now });
+  const lines = stepLines(repo);
+  assert.deepEqual(lines.map((l) => [l.step, l.next]), [[null, "build"], ["build", "build"], ["build", "review"], ["review", "ship"], ["ship", null]]);
+  assert.equal(lines[0].at, "2026-12-14T08:00:00.000Z");
+  assert.equal(lines[0].item.title, "Build A");
+  assert.deepEqual(lines[1].ci.map((c: { ok: boolean }) => c.ok), [true, false]);
+  assert.equal(lines[1].ci[0].output, "ran\n");
+  assert.match(lines[1].rejected, /^CI failed: /);
+  assert.equal(lines[2].rejected, undefined);
+  assert.equal(lines[3].ci, undefined, "a review runs no CI");
+  assert.equal(lines[4].ci.length, 2, "the ship runs it once more");
+  assert.deepEqual(lines.map((l) => l.closing), [undefined, undefined, undefined, undefined, closing]);
+});
+
+test("an item that cannot be read leaves its closing line in steps.jsonl too", async (t) => {
+  const { repo } = setUp(t, undefined, { ".brain/queue/010-bad.md": "no title\n" });
+  const closing = await run(repo, fakeAgent().agent, { item: "010-bad" });
+  const [line] = stepLines(repo, "010-bad");
+  assert.deepEqual([line.step, line.next, line.closing], [null, null, closing]);
+  assert.match(line.item.error, /^line 1/);
 });

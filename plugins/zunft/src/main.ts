@@ -12,6 +12,7 @@ import { BUILDER_SKILLS } from "./prompts.ts";
 import { parseItem, type Item, type ParseError } from "./queue.ts";
 import { fresh, next, type At, type Decision, type History, type Outcomes, type Reviews, type Step } from "./route.ts";
 import { findSecret, mask } from "./secrets.ts";
+import { record, type CiRun, type Line } from "./steps.ts";
 import { Paused, pausedBy, readUsage } from "./usage.ts";
 import { acquireLock, parseState, readState, releaseLock, writeState } from "./state.ts";
 import type { Tracker } from "./tracker.ts";
@@ -66,8 +67,8 @@ const clean = (s: string) => mask(oneLine(s));
 /** The end of a command's output, where the error is. Masked before the cut, which could leave half a credential. */
 const tail = (s: string) => clean(s).slice(-300);
 
-/** One item's run: the config read at the start, the item (null once main no longer has it) and its history. */
-type Run = Omit<Deps, "tracker"> & { tracker: Tracker; dir: string; config: Config; item: Item | ParseError | null; h: History; watch: Watch };
+/** One item's run: the config read at the start, the item (null once main no longer has it), its history and the step's CI runs. */
+type Run = Omit<Deps, "tracker"> & { tracker: Tracker; dir: string; config: Config; item: Item | ParseError | null; h: History; watch: Watch; ci?: CiRun[] };
 
 const queuePath = (name: string) => `.brain/queue/${name}.md`;
 const worktree = (r: Run) => join(r.dir, "worktrees", r.h.name);
@@ -85,8 +86,11 @@ const saveState = (r: Run, at: At) => writeState(r.dir, { name: r.h.name, at, wo
  */
 async function runCi(r: Run): Promise<string | null> {
   let failed: string | null = null;
+  r.ci = [];
   for (const command of r.config.ci) {
     const result = await sh(worktree(r), command);
+    // Less than `sh` keeps, whose cut may have left half a credential at the front.
+    r.ci.push({ command, ok: result.ok, output: mask(result.output).slice(-1500) });
     if (result.ok) continue;
     failed = `CI failed: ${command}: ${tail(result.output)}`;
     break;
@@ -112,6 +116,8 @@ async function noteStuck(r: Run, fn: (d: string) => Promise<void>): Promise<void
     if (attempt === PUSH_ATTEMPTS) throw new Error(`${message}: push rejected ${attempt} times: ${refused}`);
   }
 }
+
+const log = (r: Run, line: Omit<Line, "at">) => record(r.dir, r.h.name, { at: new Date((r.now ?? Date.now)()).toISOString(), ...line });
 
 async function checkUsage(r: Run): Promise<void> {
   const paused = pausedBy(await readUsage(r.dir), r.config.usageThreshold, (r.now ?? Date.now)());
@@ -167,7 +173,9 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
   if ("error" in item) {
     const why = clean(`malformed: ${item.error}`);
     await noteStuck(r, (d) => r.tracker.markStuck(d, item, why));
-    return { closing: `${item.name} stuck: ${why}` };
+    const closing = `${item.name} stuck: ${why}`;
+    await log(r, { step: null, next: null, item, closing });
+    return { closing };
   }
   await openWorktree(r);
   const wt = worktree(r);
@@ -189,6 +197,7 @@ async function start(r: Run, target: Target): Promise<At | { closing: string } |
     await close(r, false);
     throw new Error(`red baseline: ${red}`);
   }
+  await log(r, { step: null, next: "build", item });
   return { step: "build", rejected: null };
 }
 
@@ -435,8 +444,11 @@ async function runOnce(deps: Deps, dir: string, target: Target, first: boolean):
   while (at) {
     r.at = at;
     await saveState(r, at);
+    r.ci = undefined;
     const d: Decision = await step(r, at);
     r.h = d.history;
+    const rejected = (d.at?.step === "build" && d.at.rejected) || undefined;
+    await log(r, { step: at.step, next: d.at?.step ?? null, ci: r.ci, rejected, closing: r.h.closing ?? undefined });
     deps.say?.(`${r.h.name} ${at.step} -> ${d.at?.step ?? "end"}`);
     last = at.step;
     at = d.at;

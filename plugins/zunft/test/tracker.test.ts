@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { backlog } from "../src/trackers/backlog.ts";
 import { parseItem, type Item } from "../src/queue.ts";
-import { repo, write, type T } from "./helpers.ts";
+import { repo, temp, write, type T } from "./helpers.ts";
 import { trackerSuite } from "./trackerSuite.ts";
 
 const header = "# Backlog\n\n<!-- `- [ ] item`, newest at the top. -->\n";
@@ -60,4 +60,12 @@ test("backlog: a repo with no backlog or queue yet gets them", async (t) => {
   assert.deepEqual(await backlog.listReady(dir), []);
   await backlog.markStuck(dir, item, "why");
   assert.equal(lines(dir), "# Backlog\n\n- [ ] Build A (stuck: why; branch factory/011-a)\n");
+});
+
+test("a queue file removed while the queue is read is left out", async (t) => {
+  const dir = temp(t);
+  write(dir, ".brain/queue/011-a.md", "# A\nkind: feature\ndone when: x\nspec: none\n");
+  // Listed but not readable: what a file removed since the listing looks like.
+  symlinkSync(join(dir, "gone.md"), join(dir, ".brain/queue/010-gone.md"));
+  assert.deepEqual((await backlog.listReady(dir)).map((i) => i.name), ["011-a"]);
 });
