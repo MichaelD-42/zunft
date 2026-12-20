@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zunft, a software factory we built and retired</title>
+<meta name="description" content="How zunft worked: its control plane, its loop, the principles behind it, what its runs cost and why it was retired.">
+<link rel="stylesheet" href="../report.css">
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a class="home" href="../">All benchmarks</a><nav aria-label="Sections"><a href="#work">Workflow</a><a href="#loop">Loop</a><a href="#control">Control plane</a><a href="#principles">Principles</a><a href="#cost">Cost</a><a href="#history">History</a><a href="#end">Why it ended</a></nav></div>
+<main>
+<div class="hero">
+<h1>zunft, a factory we built and retired</h1>
+<p class="sub">You agreed on the work. zunft then built, tested, reviewed and shipped it through Claude Code, without asking again. Then we measured it against plain Claude Code.</p>
+</div>
+<figure><button class="shot" data-full="../img/control-board.webp" data-name="The control plane" aria-label="Enlarge: The control plane"><img src="../img/control-board.webp" width="2160" height="1350" alt="The control plane: backlog, queue and finished items above a diagram of the loop"></button><figcaption>The control plane with the three items from the second benchmark, put together on one board: two stuck, one shipped further down the list</figcaption></figure>
+
+<section id="work">
+<h2>One session to agree, one program to build</h2>
+<div class="two"><p>The name is German for guild. Work started in a refine session, where Claude questioned you until an item had a check that anyone could confirm. The result was one file in a queue.</p><p>From there a program took over. It ran git, the tests and the push itself, and called Claude only to build and to review. You came back for what had shipped and what was stuck.</p></div>
+<ol class="lanes"><li class="you" style="grid-column:1"><i>You and Claude</i><b>Refine</b>Settle the design and the check for done</li><li class="code" style="grid-column:2"><i>Program</i><b>Pick</b>Take the next file, open a separate worktree</li><li class="claude" style="grid-column:3"><i>Claude Code</i><b>Build</b>One session, tests first</li><li class="code" style="grid-column:4"><i>Program</i><b>Test</b>Run the repo’s own checks</li><li class="claude" style="grid-column:5"><i>Claude Code</i><b>Review</b>Two reviewers at the same time</li><li class="code" style="grid-column:6"><i>Program</i><b>Ship</b>One commit on main, then the next item</li></ol>
+</section>
+
+<section id="loop">
+<h2>Thirteen steps became four</h2>
+<div class="two"><p>Each early failure had earned the loop a new safeguard, until it had 13 steps, 33 transitions and four kinds of Claude session. One more model call, the Beschau, only judged whether the work had stayed in scope.</p><p>Version 0.6.0 kept what had to be decided by a model and turned the rest into ordinary code. Four steps and seven transitions were left, with a limit on builds. Later a limit on reviews joined it.</p></div>
+<div class="pair"><figure><svg class="dia" viewBox="0 0 400 424" role="img" aria-label="Sync, pick, recovery, baseline and close became plain code. Round and fix became build. Review and fix check became review. Ship and stuck stayed. The CI filing and the Beschau were dropped."><text x="92" y="33" text-anchor="end">sync</text><path class="" d="M104 28C190 28 190 60 276 60"/><text x="92" y="64" text-anchor="end">pick</text><path class="" d="M104 59C190 59 190 60 276 60"/><text x="92" y="95" text-anchor="end">recovery</text><path class="" d="M104 90C190 90 190 60 276 60"/><text x="92" y="126" text-anchor="end">baseline</text><path class="" d="M104 121C190 121 190 60 276 60"/><text x="92" y="157" text-anchor="end">close</text><path class="" d="M104 152C190 152 190 60 276 60"/><text x="92" y="188" text-anchor="end">round</text><path class="keep" d="M104 183C190 183 190 135 276 135"/><text x="92" y="219" text-anchor="end">fix</text><path class="keep" d="M104 214C190 214 190 135 276 135"/><text x="92" y="250" text-anchor="end">review</text><path class="keep" d="M104 245C190 245 190 200 276 200"/><text x="92" y="281" text-anchor="end">fix check</text><path class="keep" d="M104 276C190 276 190 200 276 200"/><text x="92" y="312" text-anchor="end">ship</text><path class="keep" d="M104 307C190 307 190 265 276 265"/><text x="92" y="343" text-anchor="end">stuck</text><path class="keep" d="M104 338C190 338 190 320 276 320"/><text x="92" y="374" text-anchor="end">ci filing</text><path class="gone" d="M104 369C190 369 190 395 276 395"/><text x="92" y="405" text-anchor="end">Beschau</text><path class="gone" d="M104 400C190 400 190 395 276 395"/><text x="288" y="65">Plain code</text><text x="288" y="140">Build</text><text x="288" y="205">Review</text><text x="288" y="270">Ship</text><text x="288" y="325">Stuck</text><text x="288" y="400">Dropped</text></svg><figcaption>What became of the 13 steps</figcaption></figure><figure><svg class="dia" viewBox="0 0 400 300" role="img" aria-label="Build goes to review when it is green and repeats when it is not. Review goes back to build with findings to fix, or on to ship. All three can end in stuck, where a person decides."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z"/></marker></defs>
+<g marker-end="url(#a)"><path marker-end="url(#a)" d="M100 112H152"/><path marker-end="url(#a)" d="M248 112H300"/><path marker-end="url(#a)" d="M186 90C170 40 90 40 72 88"/><path marker-end="url(#a)" d="M34 134C34 172 12 172 14 136"/><path marker-end="url(#a)" d="M74 134C74 210 108 246 152 246"/><path marker-end="url(#a)" d="M200 134V222"/><path marker-end="url(#a)" d="M346 134C346 220 300 246 248 246"/></g><rect class="" x="8" y="90" width="92" height="44" rx="8"/><text x="54" y="117" text-anchor="middle">Build</text><rect class="" x="154" y="90" width="92" height="44" rx="8"/><text x="200" y="117" text-anchor="middle">Review</text><rect class="" x="302" y="90" width="92" height="44" rx="8"/><text x="348" y="117" text-anchor="middle">Ship</text><rect class="end" x="154" y="224" width="92" height="44" rx="8"/><text x="200" y="251" text-anchor="middle">Stuck</text><text class="s" x="126" y="106" text-anchor="middle">green</text><text class="s" x="274" y="106" text-anchor="middle">clean</text><text class="s" x="128" y="44" text-anchor="middle">to fix</text><text class="s" x="2" y="186">not green</text><text class="s" x="200" y="288" text-anchor="middle">a person decides</text></svg><figcaption>The loop that remained</figcaption></figure></div>
+</section>
+
+<section id="control">
+<h2>A control plane that only watched</h2>
+<p>While the factory ran, a local page showed the backlog, the queue, the item in progress and the last ten that had ended, with time and cost. It read the factory’s files and changed nothing. Open a card and you could follow every build, test run and review.</p>
+<div class="duo"><div><button class="shot" data-full="../img/control-stuck.webp" data-name="A stuck item" aria-label="Enlarge: A stuck item"><img src="../img/control-stuck.webp" width="1290" height="1080" alt="Detail of a stuck item: three builds, with reviews that still found something each time"></button><p>Stuck: the klappe fix. All five bugs were fixed, yet each check found a rarer case of quotes in a title</p></div><div><button class="shot" data-full="../img/control-shipped.webp" data-name="A shipped item" aria-label="Enlarge: A shipped item"><img src="../img/control-shipped.webp" width="1290" height="1080" alt="Detail of a shipped item: three builds, the last one clean"></button><p>Shipped: the file sorter. The first build failed its tests, the second got findings, the third was clean</p></div></div>
+</section>
+
+<section id="principles">
+<h2>Six principles it was built on</h2>
+<div class="rules"><div><h3>Enforce, don’t instruct</h3><p>A rule that matters is code the model cannot talk its way around. Writing outside the worktree, pushing and rewriting history were refused by the program, not forbidden in a prompt.</p></div><div><h3>Put the order in code</h3><p>The program picked the item, ran git and the tests, counted the rounds and decided what came next. Claude only did bounded steps and answered each with a report that had to fit a schema.</p></div><div><h3>Attack the premise</h3><p>When two fixes based on the same idea fail at the same check, question the idea before writing a third.</p></div><div><h3>Make every step repeatable</h3><p>The state was saved after each step. A crash, a Ctrl-C or a usage limit cost nothing: the next run went on where the last one had stopped.</p></div><div><h3>Decide once, write it down</h3><p>Decisions, terms and dead ends went into a folder in the repo, so no later session had to rediscover or reopen them.</p></div><div><h3>Stay on the loop, not in it</h3><p>People decided what to build and settled what got stuck. Between those two points the factory asked nothing.</p></div></div>
+<p class="note" style="margin-top:16px">The <a href="https://github.com/MichaelD-42/zunft/blob/zunft-final/docs/principles.md">full list</a> is adapted from Robert C. Martin’s <a href="https://github.com/unclebob/ub-mode">ub-mode</a>, MIT licence.</p>
+</section>
+
+<section id="cost">
+<h2>Reviews cost more than building</h2>
+<p>In the second benchmark, its three items cost $18.93. Reviews took $8.70 of that, building $7.44 and refining $2.79.</p>
+<div class="legend"><span><i class="p0"></i>Refine</span><span><i class="p1"></i>Build and ship</span><span><i class="p2"></i>Review</span></div>
+<div class="bars"><div class="bar"><div><span class="name">klappe fix, stuck</span></div><div class="track"><i class="p0" style="width:17.46%" tabindex="0" data-tip="klappe fix, stuck, refine: $1.29" aria-label="refine $1.29"><span>1.29</span></i><i class="p1" style="width:31.41%" tabindex="0" data-tip="klappe fix, stuck, build: $2.32" aria-label="build $2.32"><span>2.32</span></i><i class="p2" style="width:36.42%" tabindex="0" data-tip="klappe fix, stuck, review: $2.69" aria-label="review $2.69"><span>2.69</span></i><b>$6.30</b></div></div><div class="bar"><div><span class="name">Dashboard, stuck</span></div><div class="track"><i class="p0" style="width:11.37%" tabindex="0" data-tip="Dashboard, stuck, refine: $0.84" aria-label="refine $0.84"><span>0.84</span></i><i class="p1" style="width:30.60%" tabindex="0" data-tip="Dashboard, stuck, build: $2.26" aria-label="build $2.26"><span>2.26</span></i><i class="p2" style="width:41.83%" tabindex="0" data-tip="Dashboard, stuck, review: $3.09" aria-label="review $3.09"><span>3.09</span></i><b>$6.19</b></div></div><div class="bar"><div><span class="name">File sorter, shipped</span></div><div class="track"><i class="p0" style="width:8.94%" tabindex="0" data-tip="File sorter, shipped, refine: $0.66" aria-label="refine $0.66"><span>0.66</span></i><i class="p1" style="width:38.72%" tabindex="0" data-tip="File sorter, shipped, build: $2.86" aria-label="build $2.86"><span>2.86</span></i><i class="p2" style="width:39.53%" tabindex="0" data-tip="File sorter, shipped, review: $2.92" aria-label="review $2.92"><span>2.92</span></i><b>$6.44</b></div></div></div>
+<p class="note" style="margin-top:24px">List prices. For all three jobs together, plain Claude Code needed $4.04.</p>
+</section>
+
+<section id="history">
+<h2>Nine days from first version to last</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="History"><table class="days"><tbody><tr><th scope="row">12 December</th><td>0.1.0</td><td>The factory moves in from an earlier plugin: a long instruction that Claude follows itself</td></tr><tr><th scope="row">13 December</th><td>0.2 to 0.4</td><td>Plans, two reviewers and fix checks that read only the fix. Items keep getting stuck at those checks</td></tr><tr><th scope="row">18 December</th><td>0.5.0</td><td>A program written in TypeScript takes over the loop, with 13 steps</td></tr><tr><th scope="row">19 December</th><td>0.6.0</td><td>The loop is cut to four steps and one limit</td></tr><tr><th scope="row">20 December</th><td>0.7.0</td><td>The control plane gets its present form</td></tr><tr><th scope="row">20 December</th><td>0.8.0</td><td>One full review per item, then at most two checks of the fixes. The first benchmark had shown reviews costing more than building</td></tr><tr><th scope="row">20 December</th><td>Retired</td><td>Last in both benchmarks</td></tr></tbody></table></div>
+</section>
+
+<section id="end">
+<h2>Why it ended</h2>
+<div class="two"><p>zunft came last in <a href="../one-dashboard/">the first benchmark</a> and in <a href="../three-builds/">the second</a>. It cost several times more than plain Claude Code, and the extra steps bought no quality that we could measure. Twice in the second benchmark it did not finish by itself.</p><p>Neither benchmark tested what it was made for: a long queue of small tickets, worked off with nobody watching. It may have done better there. We stopped because it had not shown that, and because asking the question had become more useful than the factory.</p></div>
+<p style="margin-top:16px">Building it is what led to these benchmarks. The last version stays available as <a href="https://github.com/MichaelD-42/zunft/tree/zunft-final">zunft-final</a>.</p>
+</section>
+</main>
+<footer><p>The pictures of the control plane show real runs from the benchmark of 20 December 2026. Its project was an invented household, an empty folder and the public code of klappe.</p><p>Typeface: Archivo, <a href="../font/OFL.txt">SIL Open Font License</a>.</p></footer>
+</div>
+<div id="tip" role="status"></div>
+<dialog id="view" aria-labelledby="vt"><header><span id="vt"></span><button>Close</button></header><div tabindex="0"><img alt=""></div></dialog>
+<script>
+const tip = document.getElementById("tip"), view = document.getElementById("view");
+const show = (e) => {
+  const c = e.target.closest?.("[data-tip]");
+  tip.style.visibility = c ? "visible" : "hidden";
+  if (!c) return;
+  tip.textContent = c.dataset.tip;
+  const r = c.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
+  tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + "px";
+};
+for (const ev of ["pointerover", "pointerdown", "focusin"]) addEventListener(ev, show);
+addEventListener("scroll", () => (tip.style.visibility = "hidden"), { passive: true });
+addEventListener("click", (e) => {
+  const b = e.target.closest("[data-full]");
+  if (b) {
+    const img = view.querySelector("img");
+    img.src = b.dataset.full;
+    img.alt = document.getElementById("vt").textContent = b.dataset.name;
+    view.showModal();
+    view.querySelector("div").scrollTop = 0;
+  } else if (e.target === view || e.target.closest("#view button")) view.close();
+});
+</script>
+</body>
+</html>
