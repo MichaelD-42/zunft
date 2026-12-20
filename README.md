@@ -56,7 +56,7 @@ How much does a way of working change what Claude Code builds? On 19 December 20
 | [Pocock's skills](https://github.com/mattpocock/skills), whole flow | 68 | 86 | $55.50 | 61.8 M | 1 h 40 | 25 | 2 of 10 | finished |
 | zunft 0.6.0 | 60 | 75 | $63.12 | 99.7 M | 1 h 52 | 10 | 3 of 10 | stuck twice |
 
-Overall is 70 % quality, 20 % cost and 10 % working time; cost and time are scored in fixed categories, such as up to $10 or up to 20 minutes for full marks. Weights and limits were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so it is level with superpowers and with Claude Code without plugins. The test plan had said that quality and cost would never be mixed into one number.
+Overall is 70 % quality, 20 % cost and 10 % working time; cost and time are scored in fixed categories, such as up to $10 or up to 20 minutes for full marks. Weights and limits were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so it is level with superpowers and with Claude Code without plugins.
 
 Pocock's questions alone lost 20 points at once: one empty cell in a spreadsheet the program had never seen stops its build. With that cell filled it would reach 84, almost level with the plain run.
 
