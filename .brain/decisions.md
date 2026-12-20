@@ -117,3 +117,6 @@ The plan of the benchmark item named the case it later got wrong, but only as a 
 
 ## 2026-12-20: 0.8.0 goes out without a mutation run
 The user set mutation runs aside for now. The rule to score 100 before each release stays written down. Lost: a weak test in the new stop rule can go unnoticed.
+
+## 2026-12-20: The factory stops here, and the repo becomes the evaluation of ways of working
+Two benchmarks with four tasks put zunft last each time: its extra steps cost several times more than plain Claude Code and bought no measurable quality. So the factory gets no more features, 0.9.0 and the open factory items are dropped, and the repo holds the benchmarks and their reports. What happens to the plugin's code and the repo's name is still open. Lost: work on an unattended queue of many small tickets, which neither benchmark tested. Replaces: the 0.9.0 plan of "Refine has a fresh agent roast the spec and plan".
