@@ -1,6 +1,8 @@
 # Backlog
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it. -->
+- [ ] Take the built-in `code-review`'s report when its fork files it: the skill runs in a fork that has the session's StructuredOutput tool, files its findings there and hands back only "Skill execution completed", so the session answers "reviewer failed"; in the second benchmark this lost the findings of three reviews in a row and sent a finished dashboard to stuck (`once` in plugins/zunft/src/sdk.ts, `review` in src/prompts.ts)
+- [ ] Keep an item from going to stuck over a rule that refine added and the ticket never asked for: in the second benchmark the klappe item had all five fixes, and two fix checks in a row found rarer quoting cases of a `#` rule that only its spec held
 - [ ] Keep a reviewer from reporting before its own agents answer: `mattpocock-skills:code-review` starts two in the background, and in the 0.8.0 release run the session answered "reviewer failed" while both still ran; the one retry covered it, but twice in a row sends the item to stuck (`review` in plugins/zunft/src/prompts.ts and `once` in src/sdk.ts)
 - [ ] Plan and build the roast and acceptance cases in refine for plugin 0.9.0, after one factory loop has run on 0.8.0 (.brain/specs/2026-12-20-acceptance-cases-design.md)
 - [ ] Set up the second benchmark after 0.9.0: agree the setups with the user first; hidden acceptance cases, each setup more than once, a queue of small tickets in an existing repo
