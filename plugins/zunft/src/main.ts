@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Agent, Job, ShipReport, Watch } from "./agent.ts";
+import { FIX_CHECK, type Agent, type Job, type ReviewReport, type ShipReport, type Watch } from "./agent.ts";
 import { addJournal } from "./brain.ts";
 import { parseConfig, type Config } from "./config.ts";
 import { GitError, sh, type Git } from "./git.ts";
@@ -232,15 +232,20 @@ async function unseen(r: Run): Promise<string | null> {
   return `the worktree is not on ${branch(r)}: put your commits on that branch and check it out`;
 }
 
-/** Each reviewer once more when its report is missing or off its schema; a second failure stands. */
+/**
+ * The first review has every configured reviewer read the whole branch; a later one is a fix check of what changed
+ * since the last. Each runs once more when its report is missing or off its schema; a second failure stands.
+ */
 async function review(r: Run, at: At & { step: "review" }): Promise<Decision> {
   await checkout(r, branch(r)); // a review killed halfway may have moved the worktree
   const commit = await r.git.head(worktree(r));
-  const from = await r.git.run(worktree(r), "merge-base", "origin/main", commit);
-  const once = (reviewer: string) => r.agent.review({ ...job(r), reviewer, from });
+  const last = r.h.reviewed.at(-1);
+  const from = last ?? (await r.git.run(worktree(r), "merge-base", "origin/main", commit));
+  const once = (reviewer: string): Promise<ReviewReport> =>
+    last ? r.agent.check({ ...job(r), findings: r.h.open, from }) : r.agent.review({ ...job(r), reviewer, from });
   // Settled, so that no reviewer still runs when one's usage pause ends the run and frees the lock.
   const settled = await Promise.allSettled(
-    r.config.reviewers.map(async (reviewer) => {
+    (last ? [FIX_CHECK] : r.config.reviewers).map(async (reviewer) => {
       const first = await once(reviewer);
       return { reviewer, report: first.status === "done" ? first : await once(reviewer) };
     }),
@@ -328,11 +333,11 @@ async function checkout(r: Run, ...ref: string[]): Promise<void> {
   await r.git.discard(wt);
 }
 
-/** What the ship files: each old bug as a defect of its own, without its line number, which goes stale, and all cosmetic remarks as one ticket. */
+/** What the ship files: each old bug as a defect of its own, without its line number, which goes stale, and all the rest as one ticket. */
 function tickets({ name, toFile }: History): string[] {
   const bugs = toFile.filter((f) => f.tag === "old-bug").map((f) => `Defect: ${f.summary} (${f.file}, found by ${f.reviewer} in ${name})`);
-  const remarks = [...new Set(toFile.filter((f) => f.tag === "cosmetic").map((f) => `${f.summary} (${f.file})`))]; // one remark on two lines is one
-  return remarks.length ? [...bugs, `Cosmetics from ${name}: ${remarks.join("; ")}`] : bugs;
+  const rest = [...new Set(toFile.filter((f) => f.tag === "cosmetic").map((f) => `${f.summary} (${f.file})`))]; // one remark on two lines is one
+  return rest.length ? [...bugs, `Left over from ${name}: ${rest.join("; ")}`] : bugs;
 }
 
 /**

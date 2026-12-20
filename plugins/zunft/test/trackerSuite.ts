@@ -51,7 +51,7 @@ export function trackerSuite(label: string, make: (t: T) => Promise<Harness>): v
   test(`${label}: a ticket is filed once, whole, however long it is`, async (t) => {
     const h = await make(t);
     const long = `Defect: the retry ${"never ends ".repeat(40)}in src/a.ts`;
-    for (let i = 0; i < 2; i++) for (const ticket of [long, "Cosmetics from 011-a: rename x"]) await h.tracker.fileTicket(h.dir, ticket);
-    for (const ticket of [long, "Cosmetics from 011-a: rename x"]) assert.equal((await h.tickets()).filter((s) => s.includes(ticket)).length, 1, ticket);
+    for (let i = 0; i < 2; i++) for (const ticket of [long, "Left over from 011-a: rename x"]) await h.tracker.fileTicket(h.dir, ticket);
+    for (const ticket of [long, "Left over from 011-a: rename x"]) assert.equal((await h.tickets()).filter((s) => s.includes(ticket)).length, 1, ticket);
   });
 }

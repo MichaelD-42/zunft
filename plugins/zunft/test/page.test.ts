@@ -107,6 +107,15 @@ test("only the last build is under way, and a reviewer no longer configured keep
   assert.deepEqual([...html.matchAll(/<th scope="col">([^<]*(?:<wbr>[^<]*)?)</g)].map((m) => m[1]), ["Builder", "CI", "a:<wbr>b", "c", "old_one"]);
 });
 
+test("after a review sent the item back, the configured reviewers do not run on the new build", () => {
+  const back: Line = { at: at(1), step: "review", next: "build" };
+  const builds = [build(session("build"), [reviewed("a_b", finding("fix")), reviewed("c")]), build(session("build"))];
+  const last = (path: Line[], more: Session[] = []) => chips(page(status({ current: item({ path, builds: [builds[0], build(session("build"), more)] }) }))).slice(more.length ? 5 : 4);
+  assert.deepEqual(last([back]), ["ok Built", "none Not yet", "none Not run", "none Not run"]);
+  assert.deepEqual(last([back], [session("review-fix-check", { ended: false })]), ["ok Built", "ok Passed", "none Not run", "none Not run", "run Reading"]);
+  assert.deepEqual(last([{ ...back, next: "ship" }, { ...back, step: "build" }]), ["ok Built", "none Not yet", "none Not yet", "none Not yet"], "no review sent it back in this run");
+});
+
 test("a cost still missing says why", () => {
   const b = { ...build(session("build", { cost: null })), cost: 0 };
   assert.match(page(status({ current: item({ builds: [b], open: true }) })), /<b>\$2\.50, still open<\/b>[^]*data-who="Cost">still open</);
@@ -224,7 +233,7 @@ test("what a field opens", () => {
   assert.match(r({ review: { status: "reviewer failed", reason: "no diff" } }), /<p class="text">The review failed: no diff<\/p>$/);
   assert.match(r({ review: { status: "done", findings: [] } }), /<p>Nothing found\.<\/p>$/);
   const all = r({ review: { status: "done", findings: [finding("fix", "one"), finding("old-bug", "two"), finding("cosmetic", "three")] } });
-  assert.match(all, /<ul class="findings"><li class="fix"><b>To fix<\/b> <code>a\.ts:7<\/code><p>one<\/p><\/li><li class="old-bug"><b>Old bug, filed for later<\/b>[^]*<li class="cosmetic"><b>Cosmetic, filed for later<\/b>[^]*<\/ul>$/);
+  assert.match(all, /<ul class="findings"><li class="fix"><b>To fix<\/b> <code>a\.ts:7<\/code><p>one<\/p><\/li><li class="old-bug"><b>Old bug, filed for later<\/b>[^]*<li class="cosmetic"><b>Smaller, filed for later<\/b>[^]*<\/ul>$/);
 });
 
 // The markup as a whole, which the rules above only touch in places. After a change that is meant: look at the page in

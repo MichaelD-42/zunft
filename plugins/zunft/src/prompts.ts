@@ -86,3 +86,21 @@ export function review(job: { item: Item; reviewer: string; from: string }): str
       "must always match, such as a price calculation or a permission check, belongs in one shared place.",
   ].join("\n\n");
 }
+
+/** Its tags' meaning is `.brain/specs/2026-12-20-bounded-review-design.md`: stricter than a review's, so that the item comes to an end. */
+export function check(job: { item: Item; findings: Finding[]; from: string }): string {
+  return [
+    `A review of ${job.item.name} sent these findings back, and a build answered them:\n${job.findings.map(cite).join("\n")}`,
+    `Check that build. Read what it changed, ${job.from}..HEAD, and as much around it as you need. Do not review the rest of the ` +
+      "branch, and run no review skill. For each finding, see whether it is settled; then look for what the changes broke. " +
+      "Change no file in the worktree; try things out in a temporary folder.",
+    about(job.item),
+    "Report status done with what is still wrong, each with one of three tags. No findings is a valid answer. If you cannot check, report " +
+      "reviewer failed with the reason.",
+    "fix holds up the item, so use it only for what you reproduced by running it, and name the input or command and what came out:\n" +
+      "- a wrong result, a crash, lost data or a security hole, left open from the list or brought by this build;\n" +
+      "- something the item's done-when or spec asks for that does not hold, left open from the list or broken by this build.",
+    "cosmetic is everything else, a smaller finding from the list that is still open included: the item ships, and these are filed. " +
+      "old-bug is a bug from before the item: name the function and what goes wrong.",
+  ].join("\n\n");
+}

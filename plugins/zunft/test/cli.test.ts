@@ -33,6 +33,7 @@ const idle: Agent = {
   missingSkills: async () => [],
   round: async () => assert.fail("no item to build"),
   review: async () => assert.fail("no item to build"),
+  check: async () => assert.fail("no item to build"),
   ship: async () => assert.fail("no item to build"),
 };
 

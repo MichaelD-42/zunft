@@ -18,6 +18,9 @@ export type RoundReport = { status: "pass" | "fail" | "needs-approval"; cause: s
 
 export type ReviewReport = { status: "done"; findings: Finding[] } | { status: "reviewer failed"; reason: string };
 
+/** The reviewer a fix check reports as. */
+export const FIX_CHECK = "fix-check";
+
 export type ShipReport = { commitSubject: string; commitBody: string; learned: string };
 
 /** The builder's session id, written as soon as a session starts; `save` puts it in state at once. */
@@ -33,5 +36,7 @@ export type Agent = {
   round(job: Job & { findings: Finding[]; rejected: string | null }): Promise<RoundReport>;
   /** Reviews `from..HEAD` in the worktree. */
   review(job: Job & { reviewer: string; from: string }): Promise<ReviewReport>;
+  /** Reads only `from..HEAD`, what the build changed to answer `findings`. */
+  check(job: Job & { findings: Finding[]; from: string }): Promise<ReviewReport>;
   ship(job: Job): Promise<ShipReport>;
 };

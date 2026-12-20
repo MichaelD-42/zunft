@@ -95,12 +95,15 @@ function reviewChip(s: Session | undefined, live: boolean, over: boolean): Chip 
 function fields(s: Status, v: ItemView, b: BuildView, i: number): { doc: string; who: string; chip: Chip }[] {
   const live = s.run === "running" && v.step !== null && i === v.builds.length - 1;
   const names = new Map(s.reviewers.map((r) => [`review-${fileSafe(r)}`, r]));
+  const configured = new Set(names.keys());
+  // Once a review sent the item back, only a fix check reads its builds.
+  const sentBack = v.path.some((l) => l.step === "review" && l.next === "build");
   // A reviewer since taken out of the config still shows on an item it read.
   for (const x of v.sessions) if (x.step.startsWith("review-") && !names.has(x.step)) names.set(x.step, x.step.slice(7));
   return [
     { doc: `${i + 1}-build`, who: "Builder", chip: builderChip(b, live) },
     { doc: `${i + 1}-ci`, who: "CI", chip: ciChip(b, live && v.step === "build") },
-    ...[...names].map(([step, who]) => ({ doc: `${i + 1}-${step}`, who, chip: reviewChip(b.reviews.get(step), live, Boolean(b.line?.rejected) || i < v.builds.length - 1 || v.step === null) })),
+    ...[...names].map(([step, who]) => ({ doc: `${i + 1}-${step}`, who, chip: reviewChip(b.reviews.get(step), live, Boolean(b.line?.rejected) || i < v.builds.length - 1 || v.step === null || (sentBack && configured.has(step))) })),
   ];
 }
 
@@ -190,7 +193,7 @@ function lists(s: Status): { id: string; title: string; count: string; cards: st
   ];
 }
 
-const TAG: Record<Tag, string> = { fix: "To fix", "old-bug": "Old bug, filed for later", cosmetic: "Cosmetic, filed for later" };
+const TAG: Record<Tag, string> = { fix: "To fix", "old-bug": "Old bug, filed for later", cosmetic: "Smaller, filed for later" };
 const finding = (f: Finding) => `<li class="${f.tag}"><b>${TAG[f.tag]}</b> <code>${esc(f.file)}:${f.line}</code><p>${esc(f.summary)}</p></li>`;
 const said = (s: Session) => (s.text ? `<h4>Last message</h4><p class="text">${esc(s.text)}</p>` : "");
 

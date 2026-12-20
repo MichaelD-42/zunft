@@ -174,6 +174,24 @@ test("a reviewer runs its skill on the range through the Skill tool; its finding
   });
 });
 
+test("a fix check gets the findings and the range, runs no review skill, writes no file, and reports under its own name", async (t) => {
+  const s = setUp(t);
+  const { query, seen } = fakeQuery(["review", "error"]);
+  const agent = makeAgent({ query, dir: s.dir, repo: s.worktree });
+  const job = { ...s.job, findings: [finding, { ...finding, file: "src/b.ts", summary: "loses a row" }], from: "abc1234" };
+  assert.deepEqual(await agent.check(job), {
+    status: "done",
+    findings: [{ reviewer: "fix-check", tag: "fix", file: "src/a.ts", line: 3, summary: "breaks the spec's resume rule" }],
+  });
+  for (const part of ["abc1234..HEAD", "src/a.ts:3 breaks the resume rule", "src/b.ts:3 loses a row", "Body of X."]) assert.ok(seen[0].prompt.includes(part), part);
+  assert.doesNotMatch(seen[0].prompt, /Skill tool/);
+  assert.deepEqual(seen[0].options.disallowedTools, ["Write", "Edit", "NotebookEdit"]);
+  assert.equal(seen[0].options.resume, undefined, "a session of its own, not the builder's");
+  assert.deepEqual(seen[0].options.outputFormat, { type: "json_schema", schema: schema("review") });
+  assert.deepEqual(readdirSync(join(s.dir, "log", "012-x")), ["review-fix-check-1.jsonl"]);
+  assert.deepEqual(await agent.check(job), { status: "reviewer failed", reason: "review-fix-check: error_max_turns: Reached maximum number of turns (50)" });
+});
+
 test("parallel reviews each log to their own file", async (t) => {
   const s = setUp(t);
   const { query } = fakeQuery(["review", "review", "review"]);

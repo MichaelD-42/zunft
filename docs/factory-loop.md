@@ -7,10 +7,12 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 ## The four steps
 
 - **build:** one builder session gets the item, or the review findings it has to fix. If it reports `pass`, left nothing uncommitted and is on the item's branch, the program runs the repo's `ci` commands in the item's worktree. They are the only gate before review. Files they leave behind are discarded. The [builder's rules](../plugins/zunft/src/prompts.ts) are part of its system prompt: the smallest change that meets the item, a test for new logic and bug fixes, the docs the change makes wrong, a last look over the diff for what can go, and, in the functions it had to change, a fix for an old bug and a small clean-up, each in a commit of its own.
-- **review:** every configured reviewer reads the whole branch at the same time. One that returns no valid report runs once more. Afterwards the worktree goes back to the commit they started from. Each finding gets one of three tags and no severity:
+- **review:** the first review is the full one: every configured reviewer reads the whole branch at the same time. After that, a fix check, one session without a review skill, reads only what changed since the last review, against the findings the builder had to answer. An item gets one full review and at most two fix checks. A reviewer or check that returns no valid report runs once more. Afterwards the worktree goes back to the commit they started from. Each finding of the full review gets one of three tags and no severity:
   - `fix` goes back to the builder: the change breaks what the item asked for, a recorded decision, a rubric or a principle (outside Markdown files), brings a bug, lacks a test it needs, adds what nobody asked for, leaves a document wrong, has a simpler version the reviewer names, or leaves an old bug in a function it changes.
   - `old-bug` is a bug from before the change anywhere else. The ship files each as a ticket of its own, marked `Defect:`.
   - `cosmetic` is names, wording and style. The ship files all of an item's as one ticket.
+
+  In a fix check, `fix` has a higher bar: a wrong result, a crash, lost data, a security hole or an unmet requirement of the item, and only when the session reproduced it. Anything smaller, an unanswered finding included, is `cosmetic` there and goes into the same ticket.
 - **ship:** the commits the reviewers read, and nothing added since, become one commit on top of `origin/main`, with the journal entry and the tickets for what its reviews found beyond the item. The `ci` commands run again on it before the push.
 - **stuck:** the source tracker gets a note with the reason and the branch, and the item leaves the queue. A person decides what happens next.
 
@@ -21,12 +23,12 @@ It is a Node program, [`plugins/zunft/src/`](../plugins/zunft/src/). The program
 | build | stuck | the builder reports `needs-approval`, or the last allowed build failed |
 | review | build | a finding is tagged `fix` |
 | review | ship | no such finding |
-| review | stuck | a reviewer failed twice, or there are `fix` findings and no build is left |
+| review | stuck | a reviewer or fix check failed twice, or there are `fix` findings in the second fix check or with no build left |
 | ship | stuck | the rebase conflicts, git or a hook refuses the commit, CI is red, the diff holds a credential, or the push fails |
 
 An item in progress whose queue file was deleted or broken on `main` goes to stuck when the next run resumes it; a deleted one gets no note.
 
-One cap bounds the loop: `maxRounds`, 4 by default, counts every build of the item that ends with a report, whether it follows a red CI run or a review.
+Two limits bound the loop. Reviews end after the second fix check. And `maxRounds`, 4 by default, counts every build of the item that ends with a report, whether it follows a red CI run or a review.
 
 ## Before and after
 

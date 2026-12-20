@@ -59,7 +59,7 @@ const at: Check = (v) => {
   if (v.step === "ship") return obj({ step: str, commit: str })(v);
   return obj({ step: oneOf("review") })(v);
 };
-const history = obj({ name: str, rounds: nat, open: list(finding), toFile: list(finding), closing: maybe(str) });
+const history = obj({ name: str, rounds: nat, open: list(finding), toFile: list(finding), reviewed: list(str), closing: maybe(str) });
 const state = obj({ name: str, at, worktree: str, sessionId: maybe(str), history });
 
 const window = obj({
@@ -79,13 +79,13 @@ function parse<T>(what: string, check: Check, json: string): T | StateError {
   return check(raw) ? (raw as T) : { error: `${what} does not match its schema` };
 }
 
-/** A state with a step this version does not have, or with 0.5.0's `records`, was written by an older zunft. */
+/** A state with a step this version does not have, with 0.5.0's `records` or without 0.8.0's `reviewed` was written by an older zunft. */
 export function parseState(json: string): State | StateError {
   const parsed = parse<State>("state", state, json);
   if (!("error" in parsed) || parsed.error !== "state does not match its schema") return parsed; // only valid JSON gets here
-  const old = JSON.parse(json) as { at?: { step?: unknown }; records?: unknown } | null;
+  const old = JSON.parse(json) as { at?: { step?: unknown }; records?: unknown; history?: unknown } | null;
   const step = old?.at?.step;
-  const older = old?.records !== undefined || (typeof step === "string" && !(STEPS as readonly string[]).includes(step));
+  const older = old?.records !== undefined || (isRecord(old?.history) && !Object.hasOwn(old.history, "reviewed")) || (typeof step === "string" && !(STEPS as readonly string[]).includes(step));
   return older ? { error: "state is from an older zunft: delete it to start the item over; its branch keeps the work" } : parsed;
 }
 export const parseUsage = (json: string) => parse<Usage>("usage", usage, json);

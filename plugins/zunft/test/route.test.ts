@@ -23,7 +23,25 @@ const failed = (reviewer = "code-review") => ({ reviewer, report: { status: "rev
 const BUILD: At = { step: "build", rejected: null };
 
 test("fresh: no rounds, nothing open", () => {
-  assert.deepEqual(fresh("011-x"), { name: "011-x", rounds: 0, open: [], toFile: [], closing: null });
+  assert.deepEqual(fresh("011-x"), { name: "011-x", rounds: 0, open: [], toFile: [], reviewed: [], closing: null });
+});
+
+test("a review adds the commit it read, whatever it found; a build keeps them", () => {
+  for (const found of [[], [finding()], [finding({ tag: "cosmetic" })]])
+    assert.deepEqual(go({ step: "review" }, { reports: [done(...found)], commit: "c2" }, h({ rounds: 2, reviewed: ["c1"] })).history.reviewed, ["c1", "c2"]);
+  for (const ci of [null, "CI failed: x"]) assert.deepEqual(go(BUILD, built("pass", ci), h({ rounds: 1, reviewed: ["c1"] })).history.reviewed, ["c1"]);
+});
+
+test("the full review and the first fix check may send the item back, the second fix check no more", () => {
+  const review = (reviewed: string[], ...found: Finding[]) => next({ step: "review" }, { reports: [done(...found)], commit: "now" }, h({ rounds: 3, reviewed }), { ...DEFAULTS, maxRounds: 9 });
+  assert.deepEqual(review([], finding()).at, { step: "build", rejected: null });
+  assert.deepEqual(review(["c1"], finding()).at, { step: "build", rejected: null });
+  assert.deepEqual(why(review(["c1", "c2"], finding())), {
+    kind: "cap",
+    step: "review",
+    text: "3 builds and review still finds: src/a.ts:3 breaks the spec (code-review)",
+  });
+  for (const before of [[], ["c1"], ["c1", "c2"]]) assert.deepEqual(review(before, finding({ tag: "cosmetic" })).at, { step: "ship", commit: "now" });
 });
 
 test("build -> review: CI green and a pass, counted", () => {
