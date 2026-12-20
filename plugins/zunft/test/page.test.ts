@@ -244,7 +244,8 @@ test("the page and the panel of a run in review are the stored ones", () => {
     current: v, backlog: ["a line"], queue: [ready], done: [ended("stuck", 2), ended("shipped")],
   });
   const html = `${page(s).replace(/<style>[^]*?<\/style>/, "<style></style>").replace(/<script>[^]*?<\/script>/, "<script></script>")}\n${panel(s, "012-b", "2-review-a_b")}\n`.replace(/></g, ">\n<");
-  const stored = join(import.meta.dirname, "fixtures", "status-page.html");
+  // Not .html: Stryker writes a comment into the scripts of every HTML file it copies.
+  const stored = join(import.meta.dirname, "fixtures", "status-page.txt");
   if (process.env.UPDATE) writeFileSync(stored, html);
   assert.equal(html, readFileSync(stored, "utf8").replace(/\r\n/g, "\n"));
 });
