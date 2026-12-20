@@ -42,10 +42,57 @@ zunft needs Node 22.18 or later, npm, and a repo whose `origin` remote has a `ma
 
 The factory pushes nothing but one commit per shipped item and one note per stuck item, both to main. It never pushes a factory branch, never force-pushes, never skips hooks, and never asks you anything mid-loop. Your repo's git hooks apply to the program's commits and pushes too: an item whose ship commit a hook refuses goes to stuck, and a refused stuck note, `chore: stuck <name>`, ends the run with the hook's message and exit code 1. The builder commits its work on the item's own branch; the program makes the ship commit and pushes, and refuses an agent's `git push`.
 
+## Benchmark
+
+How much does a way of working change what Claude Code builds? On 19 December 2026 it built the same dashboard five times, from one prompt, one spreadsheet and one model (Claude Opus 5.5). [The full report](https://michaeld-42.github.io/zunft/) shows every dashboard, the points, the bugs and where the time went.
+
+![The five dashboards: superpowers, vanilla, pocock with questions only, pocock-flow, zunft](site/img/overview.webp)
+
+| Method | Overall | Quality | Cost | Claude worked | Your inputs | Blind rating | Outcome |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Claude Code without plugins | 82 | 79 | $6.96 | 17 min | 2 | 8 of 10 | finished |
+| Pocock's questions, then straight to code | 71 | 59 | $6.50 | 15 min | 6 | 4 of 10 | finished |
+| [superpowers](https://github.com/obra/superpowers) with [ponytail](https://github.com/DietrichGebert/ponytail) | 68 | 82 | $17.46 | 37 min | 9 | 9 of 10 | finished |
+| [Pocock's skills](https://github.com/mattpocock/skills), whole flow | 64 | 86 | $55.50 | 1 h 40 | 25 | 2 of 10 | finished |
+| zunft 0.6.0 | 56 | 75 | $63.12 | 1 h 52 | 10 | 3 of 10 | stuck twice |
+
+Overall is 70 % quality, 20 % cost and 10 % working time; the cheapest and the fastest run get full marks for theirs, the others proportionally less. These weights were set after the results were known, and they decide the order: on quality alone, the whole Pocock flow leads. There, a lead under 10 points counts as a draw, so it is level with superpowers and with Claude Code without plugins. The test plan had said that quality and cost would never be mixed into one number.
+
+Pocock's questions alone lost 20 points at once: one empty cell in a spreadsheet the program had never seen stops its build. With that cell filled it would lead with 84.
+
+zunft came last overall: its two reviewers found something new after each of eight builds, and it never shipped by itself. For one small new project, the test gives no reason to use it. It did not test what zunft is made for, a queue of many small tickets worked off unattended.
+
+The number of tests and their coverage say little about how good they are, so small mistakes were planted in each program, one at a time, and its own tests ran on each. Only zunft tests the page itself:
+
+| Method | Tests | Coverage | Caught in the calculations | Caught in the page's code |
+|---|---:|---:|---:|---:|
+| Pocock, whole flow | 149 | 99.9 % | 86 % | 0 % |
+| zunft | 174 | 99 % | 84 % | 38 % |
+| superpowers | 57 | 98 % | 78 % | 0 % |
+| Pocock, questions only | 51 | 96 % | 64 % | 0 % |
+| No plugins | 36 | 99 % | 46 % | 0 % |
+
+Working time in minutes. The first three columns are the model thinking and writing, tool calls are waiting for commands, files and tests:
+
+| Method | Refine | Implement | Review | Tool calls |
+|---|---:|---:|---:|---:|
+| Pocock, whole flow | 6.4 | 58.6 | 12.2 | 22.8 |
+| superpowers | 12.4 | 13.7 | 7.1 | 4.0 |
+| No plugins | 3.1 | 11.8 | none | 2.2 |
+| Pocock, questions only | 3.3 | 10.4 | none | 0.9 |
+| zunft | 8.1 | 53.5 | 34.5 | 16.4 |
+
+**How it was judged.** Right numbers 40 (half on the known spreadsheet, half on a hidden one), requirements 25, bugs 15, build and tests from a fresh clone 5, planted mistakes the tests catch 5, design 10 (half one person's blind rating, half a style review by three Claude sessions with the rules of [impeccable](https://github.com/pbakaus/impeccable)). Fresh Claude sessions judged pages that carried only a letter, and a second session tried to disprove every bug. The first version of the points was fixed before the first line of code; the hidden spreadsheet, the style review and the planted mistakes were added after its results were known. The report shows both scores, and which skills each run used in which order.
+
+**What limits it.** Each method ran once, on one small new project, and zunft's author ran the test. The [report](https://michaeld-42.github.io/zunft/#limits) lists the rest.
+
+The page is [`site/index.html`](site/index.html), one static file with its pictures and font beside it. A push to `main` that changes `site/` publishes it. The spreadsheet, session logs and judges' files hold a household's private data and are not in this repo; the pictures show an invented household.
+
 ## Repo layout
 
 - [`plugins/zunft/`](plugins/zunft/): the plugin, with its skills, the factory program in `src/` and its tests.
 - [`docs/`](docs/): the factory loop guide, the engineering principles and the tracker mapping agents read.
+- [`site/`](site/): the benchmark report, published with GitHub Pages.
 - [`.brain/`](.brain/): this repo's own backlog, queue, decisions and journal.
 
 ## Development
