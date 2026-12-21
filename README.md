@@ -10,7 +10,7 @@ Both benchmarks point the same way. Plain Claude Code, or a setup that goes stra
 
 On 20 December 2026 Claude Code did three small jobs once with each way of working: a finance dashboard, a command-line tool that sorts files, and five bug fixes in [klappe](https://github.com/MichaelD-42/klappe). [The report](https://michaeld-42.github.io/zunft/three-builds/) has the points, the dashboards and every confirmed bug tried on every copy.
 
-The setups cost between $3.94 and $22.16 for all three jobs, while their quality lay within a few points. The cheap direct setups came out on top. superpowers skipped its process in the first round and runs again, step by step, to show what a written plan and a driven execution add.
+The setups cost between $3.94 and $22.16 for all three jobs, while their quality lay within a few points. The cheap direct setups came out on top. superpowers ran twice: once skipping its process, once with its written design, plan, driven execution and review. The full process cost $18.03 instead of $4.21, took 67 minutes instead of 15, and ended about 3 of 70 quality points lower, which is within the noise of single runs.
 
 ### Five ways to build one dashboard
 
@@ -60,7 +60,7 @@ Working time in minutes. The first three columns are the model thinking and writ
 
 ## zunft, retired
 
-zunft was a software factory for Claude Code, built here from 12 to 20 December 2026: you refined backlog items with Claude, and a Node program built, reviewed and shipped each one without asking. In both benchmarks it came last: its reviews cost more than its builds and kept sending finished work back. It is no longer offered. [A page on the site](https://michaeld-42.github.io/zunft/zunft/) shows how it worked, and the code is kept at the tag [`zunft-final`](https://github.com/MichaelD-42/zunft/tree/zunft-final).
+zunft was a software factory for Claude Code, built here from 12 to 20 December 2026: you refined backlog items with Claude, and a Node program built, reviewed and shipped each one without asking. In both benchmarks it came last, in the second one level with superpowers: its reviews cost more than its builds and kept sending finished work back. It is no longer offered. [A page on the site](https://michaeld-42.github.io/zunft/zunft/) shows how it worked, and the code is kept at the tag [`zunft-final`](https://github.com/MichaelD-42/zunft/tree/zunft-final).
 
 If you installed it, the next update of the `zunft` marketplace removes the plugin. To remove it now:
 
