@@ -1,6 +1,6 @@
 # zunft
 
-Benchmarks of ways of working with Claude Code: the same model and the same job, with a different way of working each time, judged blind against points agreed before the first run. [The reports](https://michaeld-42.github.io/zunft/) show every result, the points and the bugs.
+Benchmarks of ways of working with Claude Code: the same starting model and the same job, with a different way of working each time, judged blind against points agreed before the first run. [The reports](https://michaeld-42.github.io/zunft/) show every result, the points and the bugs.
 
 Both benchmarks point the same way. Plain Claude Code, or a setup that goes straight to the code, gives work of about the same quality as the heavy flows, for a fraction of the cost and time.
 
@@ -10,7 +10,7 @@ Both benchmarks point the same way. Plain Claude Code, or a setup that goes stra
 
 On 20 December 2026 Claude Code did three small jobs once with each way of working: a finance dashboard, a command-line tool that sorts files, and five bug fixes in [klappe](https://github.com/MichaelD-42/klappe). [The report](https://michaeld-42.github.io/zunft/three-builds/) has the points, the dashboards and every confirmed bug tried on every copy.
 
-The setups cost between $3.94 and $22.16 for all three jobs, while their quality lay within a few points. The cheap direct setups came out on top. superpowers ran twice: once skipping its process, once with its written design, plan, driven execution and review. The full process cost $18.03 instead of $4.21, took 67 minutes instead of 15, and ended about 3 of 70 quality points lower, which is within the noise of single runs.
+The setups cost between $3.94 and $22.16 for all three jobs, while their quality lay within a few points. The cheap direct setups came out on top. superpowers ran twice: once skipping its process, once with its written design, plan, driven execution and review. The full process cost $18.03 instead of $4.21, took 67 minutes instead of 15, and ended about 3 of 70 quality points lower, which is within the noise of single runs. In one of its three full runs superpowers had Sonnet 5.5 write the code; everywhere else Opus 5.5 did.
 
 ### Five ways to build one dashboard
 
