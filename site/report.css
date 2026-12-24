@@ -78,10 +78,18 @@ details>.scroll{margin-top:0}
 .gal figcaption .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:560px){.gal{grid-template-columns:1fr}}
 /* The page where you choose */
-.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;border-top:0}
+.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:56px 32px;border-top:0}
 .card{display:flex;flex-direction:column;gap:12px;color:inherit;text-decoration:none;border-top:1px solid var(--line);padding-top:24px}
 .card h2{margin:0;font-size:24px;line-height:30px}.card p{margin:0;color:var(--soft)}.card .meta{color:var(--mute);font-size:15px;margin-top:auto}
 .card .art{border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1.44;background:var(--bg)}.card .art img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}.card .art svg{width:100%;height:100%;display:block}
 .card:hover h2,.card:focus-visible h2{color:var(--acc)}.card:focus-visible{outline:2px solid var(--acc);outline-offset:6px}
 @media(max-width:860px){.pick{grid-template-columns:1fr}}
 .mini text.s{font-size:20px}
+/* The third benchmark */
+.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:32px 56px}.panels h3{font-size:20px;line-height:28px;margin-bottom:16px}.panels+.note{margin:24px 0 56px}
+.lab{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:24px;margin-top:12px}.lab b{font-weight:500}.meter{padding:4px 0}.meter i{display:block;height:16px;border-radius:0 4px 4px 0;background:var(--acc)}
+.s-major{background:var(--bad);color:var(--bg)}.s-function{background:color-mix(in srgb,var(--bad) 45%,var(--bg));color:var(--ink)}.s-flaw{background:color-mix(in srgb,var(--bad) 18%,var(--bg));color:var(--ink)}
+.matrix i.sev{border:2px solid var(--bad);width:14px;height:14px}.matrix i.sev.major{background:var(--bad)}.matrix i.sev.function{background:linear-gradient(90deg,var(--bad) 50%,transparent 50%)}
+.say{padding:0 0 24px}.say h4{margin:0 0 8px;font-size:17px;line-height:24px;font-weight:500}.say p+p{margin-top:8px}.say .bugs{padding-left:0;padding-bottom:0}.say .bugs li{grid-template-columns:176px 1fr}
+.cmp rect{fill:var(--acc)}
+@media(max-width:860px){.panels{grid-template-columns:1fr}.say .bugs li{grid-template-columns:1fr}}
