@@ -1,10 +1,29 @@
 # zunft
 
-Benchmarks of ways of working with Claude Code: the same starting model and the same job, with a different way of working each time, judged blind against points agreed before the first run. [The reports](https://michaeld-42.github.io/zunft/) show every result, the points and the bugs.
+Benchmarks of ways of working with Claude Code: the same starting model and the same job, with a different way of working each time, judged blind. [The site](https://michaeld-42.github.io/zunft/) has the conclusion, compares every setup job by job and links the reports.
 
-Both benchmarks point the same way. Plain Claude Code, or a setup that goes straight to the code, gives work of about the same quality as the heavy flows, for a fraction of the cost and time.
+**Use plain Claude Code by default.** All three benchmarks point the same way: the full workflows cost several times as much, and none was clearly better. Over the eight jobs of the second and third benchmark:
+
+| Setup | Cost | Working time | Serious defects | All defects |
+|---|---:|---:|---:|---:|
+| Claude Code without plugins | $30 | 2 h 23 | 23 | 73 |
+| [superpowers](https://github.com/obra/superpowers) | $138 | 11 h 20 | 17 | 67 |
+| [Pocock's skills](https://github.com/mattpocock/skills) | $178 | 16 h 23 | 21 | 63 |
+
+superpowers left fewer serious defects, but half of that lead comes from one job, and in the second benchmark it did as well without its process. Every setup ran once per job, so cost and time are sure and small gaps in quality are not.
 
 ## Benchmarks
+
+### Five bigger jobs, four ways of working
+
+From 22 to 24 December 2026 Claude Code did five jobs in [klappe](https://github.com/MichaelD-42/klappe), four of them large: two features, a refactoring, a faster start and two planted bugs. [The report](https://michaeld-42.github.io/zunft/bigger-jobs/) has every rating, defect and judge's comment.
+
+| Setup | Hidden checks | Serious defects | All defects | Cost | Time |
+|---|---:|---:|---:|---:|---:|
+| Claude Code without plugins | 138 of 141 | 11 | 56 | $26.37 | 2 h 08 |
+| The same, with Claude Code's own code review on top | 132 of 141 | 10 | 51 | $43.16 | 3 h 56 |
+| superpowers | 132 of 141 | 8 | 42 | $119.64 | 10 h 12 |
+| Pocock's skills, whole flow | 136 of 141 | 11 | 45 | $156.15 | 15 h 08 |
 
 ### Three small builds, nine ways of working
 
@@ -60,7 +79,7 @@ Working time in minutes. The first three columns are the model thinking and writ
 
 ## zunft, retired
 
-zunft was a software factory for Claude Code, built here from 12 to 20 December 2026: you refined backlog items with Claude, and a Node program built, reviewed and shipped each one without asking. In both benchmarks it came last, in the second one level with superpowers: its reviews cost more than its builds and kept sending finished work back. It is no longer offered. [A page on the site](https://michaeld-42.github.io/zunft/zunft/) shows how it worked, and the code is kept at the tag [`zunft-final`](https://github.com/MichaelD-42/zunft/tree/zunft-final).
+zunft was a software factory for Claude Code, built here from 12 to 20 December 2026: you refined backlog items with Claude, and a Node program built, reviewed and shipped each one without asking. It ran in the first two benchmarks and came last in both, in the second one level with superpowers: its reviews cost more than its builds and kept sending finished work back. It is no longer offered. [A page on the site](https://michaeld-42.github.io/zunft/zunft/) shows how it worked, and the code is kept at the tag [`zunft-final`](https://github.com/MichaelD-42/zunft/tree/zunft-final).
 
 If you installed it, the next update of the `zunft` marketplace removes the plugin. To remove it now:
 
@@ -71,7 +90,8 @@ If you installed it, the next update of the `zunft` marketplace removes the plug
 
 ## Repo layout
 
-- [`site/`](site/): the reports, static HTML with their pictures and font, published with GitHub Pages on each push to `main` that changes `site/`.
+- [`site/`](site/): the reports, static HTML with their pictures and font, and `results.js` with the numbers the charts draw, published with GitHub Pages on each push to `main` that changes `site/`.
+- [`test/`](test/): holds those numbers against the tables in the reports, with `node --test test/`.
 - [`.brain/`](.brain/): decisions, glossary and journal from building zunft and running the benchmarks.
 
 The spreadsheet of the first benchmark, its session logs and its judges' files hold a household's private data and are not in this repo; the pictures show an invented household.

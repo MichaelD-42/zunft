@@ -15,38 +15,65 @@ if (location.hash && !document.getElementById(location.hash.slice(1))) location.
 <div class="wrap">
 <main>
 <div class="hero">
-<h1>Ways of working with Claude Code, measured</h1>
-<p class="sub">The same starting model and the same job, with a different way of working each time: plain Claude Code, skill collections and a factory of our own. Each benchmark was judged blind against points agreed before the first run.</p>
+<h1>Use plain Claude Code by default</h1>
+<p class="sub">Three benchmarks gave the same jobs to plain Claude Code, called vanilla here, and to skill collections with their own process. Over eight jobs superpowers cost 4.5 times as much and Pocock’s skills 5.9 times, and no setup was clearly better.</p>
 </div>
 
-<section class="pick">
-<a class="card" href="bigger-jobs/">
-<h2>Five bigger jobs, four ways of working</h2>
-<p>New features, a refactoring, a faster start and two bugs in klappe. Does planning pay off when the work is large? Plain Claude Code still came out ahead.</p>
-<div class="art"><svg class="plot mini cmp" viewBox="0 0 1136 789" role="img" aria-label="Quality is level across the four setups while the cost rises from 26 to 156 dollars"><text class="s" x="56" y="70">Quality, of 75</text><text x="56" y="130" style="font-size:28px">Vanilla</text><rect x="56" y="148" width="365" height="44" rx="4"/><text x="56" y="290" style="font-size:28px">Vanilla + code review</text><rect x="56" y="308" width="358" height="44" rx="4"/><text x="56" y="450" style="font-size:28px">superpowers</text><rect x="56" y="468" width="354" height="44" rx="4"/><text x="56" y="610" style="font-size:28px">Pocock</text><rect x="56" y="628" width="361" height="44" rx="4"/><text class="s" x="620" y="70">Cost</text><text x="620" y="130" style="font-size:28px">$26</text><rect x="620" y="148" width="78" height="44" rx="4"/><text x="620" y="290" style="font-size:28px">$43</text><rect x="620" y="308" width="127" height="44" rx="4"/><text x="620" y="450" style="font-size:28px">$120</text><rect x="620" y="468" width="352" height="44" rx="4"/><text x="620" y="610" style="font-size:28px">$156</text><rect x="620" y="628" width="460" height="44" rx="4"/></svg></div>
-<p class="meta">24 December 2026</p>
-</a>
-<a class="card" href="three-builds/">
-<h2>Three small builds, nine ways of working</h2>
-<p>A finance dashboard, a command-line tool and five fixes in klappe. superpowers ran twice: once skipping its process, once following it.</p>
-<div class="art"><!--chart--><svg class="plot hero-plot mini" viewBox="0 0 1136 789" role="img" aria-label="Quality against cost: the setups lie within a few points of each other while their cost differs fivefold"><line x1="56" x2="1000" y1="741.0" y2="741.0"/><text class="s" x="48" y="746.0" text-anchor="end">45</text><line x1="56" x2="1000" y1="598.4" y2="598.4"/><text class="s" x="48" y="603.4" text-anchor="end">50</text><line x1="56" x2="1000" y1="455.8" y2="455.8"/><text class="s" x="48" y="460.8" text-anchor="end">55</text><line x1="56" x2="1000" y1="313.2" y2="313.2"/><text class="s" x="48" y="318.2" text-anchor="end">60</text><line x1="56" x2="1000" y1="170.6" y2="170.6"/><text class="s" x="48" y="175.6" text-anchor="end">65</text><line x1="56" x2="1000" y1="28.0" y2="28.0"/><text class="s" x="48" y="33.0" text-anchor="end">70</text><text class="s" x="56.0" y="765" text-anchor="middle">$3</text><text class="s" x="265.4" y="765" text-anchor="middle">$5</text><text class="s" x="549.6" y="765" text-anchor="middle">$10</text><text class="s" x="833.8" y="765" text-anchor="middle">$20</text><text class="s" x="1000.0" y="765" text-anchor="middle">$30</text><line class="w" x1="706.1" x2="706.1" y1="180.1" y2="474.8"/><circle class="x" cx="706.1" cy="474.8" r="3.5"/><g class="pt" tabindex="0" data-tip="Built-in skills: quality 64.7 of 70, 54.3 with every bug tried on every copy; $14.65 for all three jobs"><rect x="694.1" y="168.1" width="24" height="24"/><path transform="translate(696.1 170.1) scale(.8333)" d="M12 3V21M7 9H17M7 15H17"/></g><text x="724.1" y="187.4" style="font-size:22px">Built-in skills</text><line class="w" x1="194.9" x2="194.9" y1="243.8" y2="491.0"/><circle class="x" cx="194.9" cy="491.0" r="3.5"/><g class="pt" tabindex="0" data-tip="superpowers, skipped: quality 62.4 of 70, 53.8 with every bug tried on every copy; $4.21 for all three jobs"><rect x="182.9" y="231.8" width="24" height="24"/><path transform="translate(184.9 233.8) scale(.8333)" d="M12 3V21M6 21L12 15L18 21" stroke-dasharray="3 3"/></g><text x="212.9" y="251.1" style="font-size:22px">superpowers, skipped</text><line class="w" x1="657.8" x2="657.8" y1="296.1" y2="457.7"/><circle class="x" cx="657.8" cy="457.7" r="3.5"/><g class="pt" tabindex="0" data-tip="Osmani: quality 60.6 of 70, 54.9 with every bug tried on every copy; $13.02 for all three jobs"><rect x="645.8" y="284.1" width="24" height="24"/><path transform="translate(647.8 286.1) scale(.8333)" d="M12 3L20 12L12 21L4 12Z"/></g><text x="675.8" y="303.4" style="font-size:22px">Osmani</text><line class="w" x1="167.7" x2="167.7" y1="308.4" y2="508.1"/><circle class="x" cx="167.7" cy="508.1" r="3.5"/><g class="pt" tabindex="0" data-tip="superpowers + ponytail, skipped: quality 60.2 of 70, 53.2 with every bug tried on every copy; $3.94 for all three jobs"><rect x="155.7" y="296.4" width="24" height="24"/><path transform="translate(157.7 298.4) scale(.8333)" d="M12 3V21M6 9H18M6 21L12 15L18 21" stroke-dasharray="3 3"/></g><text x="185.7" y="315.8" style="font-size:22px">superpowers + ponytail, skipped</text><line class="w" x1="875.8" x2="875.8" y1="313.2" y2="503.3"/><circle class="x" cx="875.8" cy="503.3" r="3.5"/><g class="pt" tabindex="0" data-tip="Pocock: quality 60.0 of 70, 53.3 with every bug tried on every copy; $22.16 for all three jobs"><rect x="863.8" y="301.2" width="24" height="24"/><path transform="translate(865.8 303.2) scale(.8333)" d="M12 21V10M5 3L12 10L19 3M7 21H17M7 15H17"/></g><text x="893.8" y="320.5" style="font-size:22px">Pocock</text><line class="w" x1="811.2" x2="811.2" y1="398.8" y2="598.4"/><circle class="x" cx="811.2" cy="598.4" r="3.5"/><g class="pt" tabindex="0" data-tip="zunft: quality 57.0 of 70, 50.0 with every bug tried on every copy; $18.93 for all three jobs"><rect x="799.2" y="386.8" width="24" height="24"/><path transform="translate(801.2 388.8) scale(.8333)" d="M5 4H19L5 20H19M9 12H15"/></g><text x="829.2" y="406.1" style="font-size:22px">zunft</text><line class="w" x1="791.3" x2="791.3" y1="400.7" y2="581.3"/><circle class="x" cx="791.3" cy="581.3" r="3.5"/><g class="pt hot" tabindex="0" data-tip="superpowers: quality 56.9 of 70, 50.6 with every bug tried on every copy; $18.03 for all three jobs"><rect x="779.3" y="388.7" width="24" height="24"/><path transform="translate(781.3 390.7) scale(.8333)" d="M12 3V21M6 21L12 15L18 21"/></g><text x="773.3" y="408.0" text-anchor="end" style="font-size:22px">superpowers</text><line class="w" x1="178.0" x2="178.0" y1="422.5" y2="517.6"/><circle class="x" cx="178.0" cy="517.6" r="3.5"/><g class="pt" tabindex="0" data-tip="Vanilla: quality 56.2 of 70, 52.8 with every bug tried on every copy; $4.04 for all three jobs"><rect x="166.0" y="410.5" width="24" height="24"/><path transform="translate(168.0 412.5) scale(.8333)" d="M12 3V21M7 12H17"/></g><text x="196.0" y="429.9" style="font-size:22px">Vanilla</text><line class="w" x1="558.1" x2="558.1" y1="478.6" y2="592.7"/><circle class="x" cx="558.1" cy="592.7" r="3.5"/><g class="pt hot" tabindex="0" data-tip="superpowers + ponytail: quality 54.2 of 70, 50.2 with every bug tried on every copy; $10.21 for all three jobs"><rect x="546.1" y="466.6" width="24" height="24"/><path transform="translate(548.1 468.6) scale(.8333)" d="M12 3V21M6 9H18M6 21L12 15L18 21"/></g><text x="576.1" y="485.9" style="font-size:22px">superpowers + ponytail</text><text class="s" x="56" y="16">Quality, of 70</text><text class="s" x="1000" y="785" text-anchor="end">Cost of all three jobs</text></svg><!--/chart--></div>
-<p class="meta">20 December 2026</p>
-</a>
-<a class="card" href="one-dashboard/">
-<h2>Five ways to build one dashboard</h2>
-<p>One prompt, one spreadsheet, five setups. Plain Claude Code led once cost and time counted.</p>
-<div class="art"><picture><source srcset="img/vanilla-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/vanilla-desktop.webp" width="1440" height="1000" alt="First screen of the plain Claude Code dashboard from the first benchmark"></picture></div>
-<p class="meta">19 December 2026</p>
-</a>
-<a class="card" href="zunft/">
-<h2>zunft, the factory we built and retired</h2>
-<p>How it worked, what it cost, and why the repository now holds these benchmarks instead.</p>
-<div class="art"><img src="img/control-board.webp" width="2160" height="1350" alt="The zunft control plane with its board of items"></div>
-<p class="meta">12 to 20 December 2026</p>
-</a>
+<section id="when">
+<h2>Which setup when</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Which setup when"><table class="when"><thead><tr><th scope="col">Your job</th><th scope="col">What to do</th><th scope="col">What we saw</th><th scope="col">How sure</th></tr></thead><tbody>
+<tr><th scope="row">Anything, to start with</th><td>Vanilla: the brief alone, in one session.</td><td>Eight jobs for $30. superpowers took $138 for the same eight, Pocock $178.</td><td>Sure on cost and time. Likely on quality: one run per job.</td></tr>
+<tr><th scope="row">A brief that leaves things open</th><td>Write into it: “If something is open, ask me before you build.”</td><td>On the detours job vanilla asked for 14 decisions and passed all 44 checks. superpowers asked for 2 and passed 40.</td><td>Thin: one job.</td></tr>
+<tr><th scope="row">A deep change where a serious defect is expensive</th><td>superpowers is worth a try.</td><td>17 serious defects over eight jobs, vanilla 23. Half of that lead comes from one job, the faster start. In the second benchmark superpowers did as well without its process.</td><td>Thin: one job carries it.</td></tr>
+<tr><th scope="row">A code review on top</th><td>Run it, then check again that nothing else changed.</td><td>For $17 it left 5 defects fewer over five jobs. One of its repairs also broke six checks that had passed.</td><td>Thin: one run per job.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="versus">
+<h2>Every setup against vanilla</h2>
+<p>Each dot is one job. The further it is from the line, the more the setup differed from vanilla on that job. The figure on the right is for all its jobs together.</p>
+<div class="key" aria-hidden="true"><span><b class="vs-dot"></b>One job of the third benchmark</span><span><b class="vs-dot hollow"></b>One job of the second benchmark</span><span><i class="vs-line zero"></i>Vanilla on the same job</span></div>
+<div class="vs-grid" data-versus="2 3"></div>
+<p class="note">superpowers and Pocock did all eight jobs, Vanilla + code review the five of the third benchmark, the others the three of the second. Quality in the third benchmark is worked out from its published points, less those for cost and time. Level quality is weak evidence: nearly every run passed most checks, and the points for defects stop at zero. So look at the serious defects too. Osmani left the fewest of them in the second benchmark, 8 against vanilla’s 12, for 3.2 times the cost; it did not run on the bigger jobs. The first benchmark is left out because it counted defects differently.</p>
+</section>
+
+<section id="compare">
+<h2>Compare two setups</h2>
+<p>Only the jobs that both did. Bars compare the two within one field, not from job to job.</p>
+<div class="legend"><span><i class="s-major"></i>Wrong result or loss</span><span><i class="s-function"></i>Broken function</span><span><i class="s-flaw"></i>Visible flaw</span></div>
+<div data-compare></div>
+<noscript><p class="note">The charts need JavaScript. The same figures are in the tables of the reports.</p></noscript>
+</section>
+
+<section id="reports">
+<h2>The reports</h2>
+<div class="pick small">
+<a class="card" href="bigger-jobs/"><h3>Bigger jobs did not make process pay</h3><p>Five jobs in a real app, four setups. Vanilla cost the least and passed the most checks.</p><p class="meta">Third benchmark, 24 December 2026</p></a>
+<a class="card" href="three-builds/"><h3>More process cost more, without clearly better work</h3><p>Three small jobs, nine setups. superpowers ran with its process and without.</p><p class="meta">Second benchmark, 20 December 2026</p></a>
+<a class="card" href="one-dashboard/"><h3>Eight times the money bought no clear lead</h3><p>One dashboard, five setups, with pictures of every result.</p><p class="meta">First benchmark, 19 December 2026</p></a>
+<a class="card" href="zunft/"><h3>zunft, the factory we built and retired</h3><p>How it worked, what it cost, and why the repository now holds these benchmarks.</p><p class="meta">12 to 20 December 2026</p></a>
+</div>
+<p class="note" style="margin-top:32px">Judges saw letters, never names. In the second and third benchmark the points were agreed before the first run. In the first, the weights of the overall score were chosen after the results.</p>
 </section>
 </main>
 <footer><p>Design reworked with <a href="https://github.com/heydamir/unslop">unslop</a> by Damir Sokolovsky (<a href="https://x.com/heydamir">@heydamir</a>), CC BY 4.0. Style review with the rules of <a href="https://github.com/pbakaus/impeccable">impeccable</a> by pbakaus, Apache 2.0. Typeface: Archivo, <a href="font/OFL.txt">SIL Open Font License</a>.</p></footer>
 </div>
+<div id="tip" role="status"></div>
+<script src="results.js"></script>
+<script src="charts.js"></script>
+<script>
+const tip = document.getElementById("tip");
+const show = (e) => {
+  const c = e.target.closest?.("[data-tip]");
+  tip.style.visibility = c ? "visible" : "hidden";
+  if (!c) return;
+  tip.textContent = c.dataset.tip;
+  const r = c.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
+  tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + "px";
+};
+for (const ev of ["pointerover", "pointerdown", "focusin"]) addEventListener(ev, show);
+addEventListener("scroll", () => (tip.style.visibility = "hidden"), { passive: true });
+</script>
 </body>
 </html>
